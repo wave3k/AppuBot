@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Nous écrire',
   'nav.account.logOut': 'Se déconnecter',
   'app.error.generic': 'Une erreur s’est produite',
+  'app.pageCrashed': "Cette page a rencontré un problème",
+  'app.pageRetry': "Réessayer",
   'app.error.loadThread': 'Impossible de charger le fil',
   'app.error.cloudNoAnswer': 'Votre ordinateur AppuBot n’a pas répondu à temps. Réessayez dans une minute.',
   'app.error.pin': 'Impossible d’épingler {name}',

@@ -11,7 +11,7 @@ import { ActivityBar } from './ActivityBar';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
-import { DashboardView } from '../../features/dashboard/DashboardView';
+import { PageBoundary } from './PageBoundary';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
@@ -119,6 +119,8 @@ function PageIn({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
+// the Dashboard (its charts, bodies and frames) loads when first opened, not with the window
+const DashboardView = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
 const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 
 function SettingsHost() {
@@ -189,20 +191,22 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <PageIn id={mainPage}>
+              <PageBoundary key={mainPage}>
               {mainPage === 'library' ? <LibraryView />
                 : mainPage === 'planning' ? <PlanningView />
                 : mainPage === 'marketplace' ? <MarketplaceView />
                 : mainPage === 'usage' ? <UsageView />
                 : mainPage === 'dashboard' ? <DashboardView />
                 : <SearchView />}
+              </PageBoundary>
             </PageIn>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
-              <GroupView />
+              <PageBoundary><GroupView /></PageBoundary>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1">
-              <ThreadView />
+              <PageBoundary><ThreadView /></PageBoundary>
             </div>
           )}
         </section>

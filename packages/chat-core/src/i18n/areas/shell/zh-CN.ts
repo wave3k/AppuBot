@@ -87,6 +87,8 @@ export default {
   'nav.account.email': '给我们发邮件',
   'nav.account.logOut': '退出登录',
   'app.error.generic': '出了点问题',
+  'app.pageCrashed': "此页面出现问题",
+  'app.pageRetry': "重试",
   'app.error.loadThread': '无法加载对话',
   'app.error.cloudNoAnswer': '你的 AppuBot 电脑未及时响应。请一分钟后再试。',
   'app.error.pin': '无法置顶 {name}',

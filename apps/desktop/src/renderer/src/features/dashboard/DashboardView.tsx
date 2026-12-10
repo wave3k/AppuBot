@@ -2,8 +2,8 @@
 // moved by its title row and resized from its far corner, both snapping to the grid while the rest of the board makes
 // room, and removed from its ⋯ menu. A card with a refresh nobody allowed yet shows that exact URL or command over its
 // data with Allow and Don't allow; only this computer's own window can allow it.
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Dashboard, DashboardCard, GridBox } from '@appubot/protocol';
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { DashboardCardSchema, type Dashboard, type DashboardCard, type GridBox } from '@appubot/protocol';
 import { ExternalLink, Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Badge, Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -33,7 +33,8 @@ const keep = (p: Promise<Dashboard>): void => { void p.then((d) => remember(KEY,
 export function DashboardView({ standalone = false }: { standalone?: boolean }) {
   const t = useT();
   const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
-  const cards = data?.cards ?? [];
+  // only cards of the shape this app draws: an older computer's Dashboard (another card shape) shows what fits, not a crash
+  const cards = useMemo(() => (Array.isArray(data?.cards) ? data.cards.filter((c) => DashboardCardSchema.safeParse(c).success) : []), [data]);
   const canWindow = !standalone && !!native().openDashboard;
   const openWindow = () => {
     const l = useCloudLink.getState();

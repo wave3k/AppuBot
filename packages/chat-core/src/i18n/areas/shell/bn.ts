@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'আমাদের ইমেল করুন',
   'nav.account.logOut': 'লগ আউট',
   'app.error.generic': 'কিছু একটা ভুল হয়েছে',
+  'app.pageCrashed': "এই পেজে একটি সমস্যা হয়েছে",
+  'app.pageRetry': "আবার চেষ্টা করুন",
   'app.error.loadThread': 'থ্রেড লোড করা যায়নি',
   'app.error.cloudNoAnswer': 'আপনার AppuBot কম্পিউটার সময়মতো উত্তর দেয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
   'app.error.pin': '{name} পিন করা যায়নি',

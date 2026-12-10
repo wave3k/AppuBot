@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'E-Mail an uns',
   'nav.account.logOut': 'Abmelden',
   'app.error.generic': 'Etwas ist schiefgelaufen',
+  'app.pageCrashed': "Diese Seite hatte ein Problem",
+  'app.pageRetry': "Erneut versuchen",
   'app.error.loadThread': 'Thread konnte nicht geladen werden',
   'app.error.cloudNoAnswer': 'Dein AppuBot-Computer hat nicht rechtzeitig geantwortet. Versuch es in einer Minute noch mal.',
   'app.error.pin': '{name} konnte nicht angeheftet werden',

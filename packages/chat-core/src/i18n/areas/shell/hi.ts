@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'हमें ईमेल करें',
   'nav.account.logOut': 'लॉग आउट',
   'app.error.generic': 'कुछ गड़बड़ हो गई',
+  'app.pageCrashed': "इस पेज में कोई समस्या आई",
+  'app.pageRetry': "फिर से कोशिश करें",
   'app.error.loadThread': 'थ्रेड लोड नहीं हो सका',
   'app.error.cloudNoAnswer': 'आपके AppuBot कंप्यूटर ने समय पर जवाब नहीं दिया। एक मिनट में फिर कोशिश करें।',
   'app.error.pin': '{name} को पिन नहीं कर सके',

@@ -87,6 +87,8 @@ export default {
   'nav.account.email': 'メールで問い合わせ',
   'nav.account.logOut': 'ログアウト',
   'app.error.generic': '問題が発生しました',
+  'app.pageCrashed': "このページで問題が発生しました",
+  'app.pageRetry': "再試行",
   'app.error.loadThread': 'スレッドを読み込めませんでした',
   'app.error.cloudNoAnswer': 'AppuBotコンピューターから時間内に応答がありませんでした。1分後にもう一度お試しください。',
   'app.error.pin': '{name}をピン留めできませんでした',

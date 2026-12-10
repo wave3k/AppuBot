@@ -87,6 +87,8 @@ export default {
   'nav.account.email': 'Email kami',
   'nav.account.logOut': 'Keluar',
   'app.error.generic': 'Terjadi kesalahan',
+  'app.pageCrashed': "Halaman ini mengalami masalah",
+  'app.pageRetry': "Coba lagi",
   'app.error.loadThread': 'Percakapan tidak bisa dimuat',
   'app.error.cloudNoAnswer': 'Komputer AppuBot Anda tidak menjawab tepat waktu. Coba lagi sebentar lagi.',
   'app.error.pin': 'Tidak bisa menyematkan {name}',

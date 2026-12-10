@@ -92,6 +92,8 @@ export default {
   'nav.account.email': 'راسلنا',
   'nav.account.logOut': 'تسجيل الخروج',
   'app.error.generic': 'حدث خطأ ما',
+  'app.pageCrashed': "واجهت هذه الصفحة مشكلة",
+  'app.pageRetry': "أعد المحاولة",
   'app.error.loadThread': 'تعذّر تحميل المحادثة',
   'app.error.cloudNoAnswer': 'لم يستجب حاسوب AppuBot في الوقت المحدد. حاول مرة أخرى بعد دقيقة.',
   'app.error.pin': 'تعذّر تثبيت {name}',

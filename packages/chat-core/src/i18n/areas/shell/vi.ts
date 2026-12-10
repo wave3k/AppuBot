@@ -87,6 +87,8 @@ export default {
   'nav.account.email': 'Gửi email cho chúng tôi',
   'nav.account.logOut': 'Đăng xuất',
   'app.error.generic': 'Đã xảy ra lỗi',
+  'app.pageCrashed': "Trang này gặp sự cố",
+  'app.pageRetry': "Thử lại",
   'app.error.loadThread': 'Không tải được cuộc trò chuyện',
   'app.error.cloudNoAnswer': 'Máy tính AppuBot của bạn không phản hồi kịp. Hãy thử lại sau một phút.',
   'app.error.pin': 'Không ghim được {name}',

@@ -87,6 +87,8 @@ export default {
   'nav.account.email': '이메일 문의',
   'nav.account.logOut': '로그아웃',
   'app.error.generic': '문제가 발생했습니다',
+  'app.pageCrashed': "이 페이지에 문제가 생겼습니다",
+  'app.pageRetry': "다시 시도",
   'app.error.loadThread': '스레드를 불러올 수 없습니다',
   'app.error.cloudNoAnswer': '내 AppuBot 컴퓨터가 제때 응답하지 않았습니다. 잠시 후 다시 시도하세요.',
   'app.error.pin': '{name}을(를) 고정할 수 없습니다',

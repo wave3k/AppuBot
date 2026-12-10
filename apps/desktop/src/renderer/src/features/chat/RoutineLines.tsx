@@ -22,11 +22,19 @@ function Chevron({ open }: { open: boolean }) {
 /** How a routine's run went: the reply that follows its prompt (none yet: it waits its turn, so it is running too). */
 export type RunState = 'running' | 'done' | 'failed' | 'stopped';
 
+/** each message's place in a chat's list, made once per list (the list is a new array only when messages come or go) */
+const places = new WeakMap<readonly string[], Map<string, number>>();
+function placeOf(ids: readonly string[], id: string): number {
+  let m = places.get(ids);
+  if (!m) { m = new Map(ids.map((x, i) => [x, i])); places.set(ids, m); }
+  return m.get(id) ?? -1;
+}
+
 export function useRunState(msg: Pick<Message, 'id' | 'threadId'>): RunState | null {
   return useStore((s) => {
     const c = s.convo[msg.threadId];
     if (!c) return null;
-    const at = c.ids.indexOf(msg.id);
+    const at = placeOf(c.ids, msg.id);
     if (at < 0) return null;
     const next = c.ids[at + 1] ? c.byId[c.ids[at + 1]!] : undefined;
     if (!next) return at === c.ids.length - 1 ? 'running' : null;

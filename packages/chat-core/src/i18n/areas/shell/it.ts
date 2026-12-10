@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Scrivici',
   'nav.account.logOut': 'Esci',
   'app.error.generic': 'Qualcosa è andato storto',
+  'app.pageCrashed': "Questa pagina ha avuto un problema",
+  'app.pageRetry': "Riprova",
   'app.error.loadThread': 'Impossibile caricare il thread',
   'app.error.cloudNoAnswer': 'Il tuo computer AppuBot non ha risposto in tempo. Riprova tra un minuto.',
   'app.error.pin': 'Impossibile fissare {name}',

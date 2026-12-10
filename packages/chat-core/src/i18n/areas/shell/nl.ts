@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Mail ons',
   'nav.account.logOut': 'Uitloggen',
   'app.error.generic': 'Er ging iets mis',
+  'app.pageCrashed': "Deze pagina liep tegen een probleem aan",
+  'app.pageRetry': "Opnieuw proberen",
   'app.error.loadThread': 'Gesprek kon niet worden geladen',
   'app.error.cloudNoAnswer': 'Je AppuBot-computer antwoordde niet op tijd. Probeer het over een minuut opnieuw.',
   'app.error.pin': '{name} kon niet worden vastgezet',

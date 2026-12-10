@@ -104,6 +104,8 @@ export const en = {
   'nav.account.logOut': 'Log out',
   // what the renderer’s lib shows: toasts, errors, confirmations
   'app.error.generic': 'Something went wrong',
+  'app.pageCrashed': "This page ran into a problem",
+  'app.pageRetry': "Try again",
   'app.error.loadThread': 'Could not load the thread',
   'app.error.cloudNoAnswer': 'Your AppuBot computer didn’t answer in time. Try again in a minute.',
   'app.error.pin': 'Could not pin {name}',

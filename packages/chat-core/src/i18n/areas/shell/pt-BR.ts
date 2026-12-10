@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Envie um e-mail',
   'nav.account.logOut': 'Sair',
   'app.error.generic': 'Algo deu errado',
+  'app.pageCrashed': "Esta página teve um problema",
+  'app.pageRetry': "Tentar de novo",
   'app.error.loadThread': 'Não foi possível carregar a conversa',
   'app.error.cloudNoAnswer': 'Seu computador AppuBot não respondeu a tempo. Tente de novo em um minuto.',
   'app.error.pin': 'Não foi possível fixar {name}',

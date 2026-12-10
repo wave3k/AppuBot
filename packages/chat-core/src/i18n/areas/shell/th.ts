@@ -87,6 +87,8 @@ export default {
   'nav.account.email': 'ส่งอีเมลถึงเรา',
   'nav.account.logOut': 'ออกจากระบบ',
   'app.error.generic': 'เกิดข้อผิดพลาด',
+  'app.pageCrashed': "หน้านี้เกิดปัญหา",
+  'app.pageRetry': "ลองอีกครั้ง",
   'app.error.loadThread': 'โหลดบทสนทนาไม่ได้',
   'app.error.cloudNoAnswer': 'คอมพิวเตอร์ AppuBot ของคุณไม่ตอบกลับทันเวลา ลองอีกครั้งในอีกสักครู่',
   'app.error.pin': 'ปักหมุด {name} ไม่ได้',

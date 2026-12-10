@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Escríbenos',
   'nav.account.logOut': 'Cerrar sesión',
   'app.error.generic': 'Algo salió mal',
+  'app.pageCrashed': "Esta página tuvo un problema",
+  'app.pageRetry': "Reintentar",
   'app.error.loadThread': 'No se pudo cargar el hilo',
   'app.error.cloudNoAnswer': 'Tu ordenador AppuBot no respondió a tiempo. Vuelve a intentarlo en un minuto.',
   'app.error.pin': 'No se pudo fijar {name}',

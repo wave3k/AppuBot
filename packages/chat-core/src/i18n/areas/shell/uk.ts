@@ -90,6 +90,8 @@ export default {
   'nav.account.email': 'Написати нам',
   'nav.account.logOut': 'Вийти',
   'app.error.generic': 'Щось пішло не так',
+  'app.pageCrashed': "На цій сторінці виникла проблема",
+  'app.pageRetry': "Спробувати ще раз",
   'app.error.loadThread': 'Не вдалося завантажити розмову',
   'app.error.cloudNoAnswer': 'Ваш комп\'ютер AppuBot не відповів вчасно. Спробуйте ще раз за хвилину.',
   'app.error.pin': 'Не вдалося закріпити {name}',

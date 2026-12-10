@@ -90,6 +90,8 @@ export default {
   'nav.account.email': 'Napisz e-mail',
   'nav.account.logOut': 'Wyloguj się',
   'app.error.generic': 'Coś poszło nie tak',
+  'app.pageCrashed': "Ta strona napotkała problem",
+  'app.pageRetry': "Spróbuj ponownie",
   'app.error.loadThread': 'Nie udało się wczytać wątku',
   'app.error.cloudNoAnswer': 'Twój komputer AppuBot nie odpowiedział na czas. Spróbuj ponownie za minutę.',
   'app.error.pin': 'Nie udało się przypiąć: {name}',

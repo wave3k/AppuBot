@@ -11,6 +11,7 @@ import { EmptyState, Spinner } from '../../components/ui';
 import { LayoutDashboard } from '../../components/ui/icons';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { DashboardView } from './DashboardView';
+import { PageBoundary } from '../../components/layout/PageBoundary';
 
 /** the computer this window is for, from its address */
 function target(): { team?: string } | null {
@@ -47,7 +48,7 @@ export function DashboardWindowApp() {
           <div className="grid flex-1 place-items-center"><EmptyState icon={LayoutDashboard} title={t('dashboard.unreachable')} body={failed} /></div>
         ) : hold ? (
           <div className="grid flex-1 place-items-center"><Spinner size={16} className="text-muted" /></div>
-        ) : <DashboardView standalone />}
+        ) : <PageBoundary><DashboardView standalone /></PageBoundary>}
       </div>
     </MotionConfig>
   );

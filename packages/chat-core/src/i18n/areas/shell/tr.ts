@@ -88,6 +88,8 @@ export default {
   'nav.account.email': 'Bize e-posta gönder',
   'nav.account.logOut': 'Oturumu kapat',
   'app.error.generic': 'Bir şeyler ters gitti',
+  'app.pageCrashed': "Bu sayfada bir sorun oluştu",
+  'app.pageRetry': "Tekrar dene",
   'app.error.loadThread': 'Konuşma yüklenemedi',
   'app.error.cloudNoAnswer': 'AppuBot bilgisayarın zamanında yanıt vermedi. Bir dakika sonra tekrar dene.',
   'app.error.pin': '{name} sabitlenemedi',

@@ -54,9 +54,10 @@ function guardOf(path: string): { dir: string; check: () => boolean } | undefine
 /**
  * `mode` applies to the new file (0o600 keeps secrets readable by the user only). The temp file is fsynced before
  * the rename and the directory after it (POSIX, best effort): tmp+rename alone survives a process crash, this also
- * survives the machine losing power without a torn, empty file.
+ * survives the machine losing power without a torn, empty file. `durable` false skips both fsyncs (a save along the
+ * way that a durable one soon follows).
  */
-export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number): void {
+export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number, durable = true): void {
   const guard = guardOf(path);
   if (guard) {
     if (!guard.check()) throw new Error(`${guard.dir} is not available for writing`);
@@ -65,12 +66,12 @@ export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: 
   const fd = openSync(tmp, 'w', mode);
   try {
     writeFileSync(fd, data);
-    fsyncSync(fd);
+    if (durable) fsyncSync(fd);
   } finally {
     closeSync(fd);
   }
   renameRetrying(tmp, path);
-  if (process.platform !== 'win32') {
+  if (durable && process.platform !== 'win32') {
     let dfd: number | undefined;
     try {
       dfd = openSync(dirname(path), 'r');
@@ -472,7 +473,9 @@ export class ThreadStore {
     const old = this.timers.get(id);
     if (old) clearTimeout(old);
     this.dueAt.set(id, at);
-    this.timers.set(id, setTimeout(() => { this.timers.delete(id); this.dueAt.delete(id); this.writeThread(id); }, wait));
+    // a save along the way skips fsync (tmp+rename still never leaves a torn file): a busy disk would stall the core's
+    // thread every few seconds while a reply streams in. The turn's end (`flushThread`) writes it durably.
+    this.timers.set(id, setTimeout(() => { this.timers.delete(id); this.dueAt.delete(id); this.writeThread(id, false); }, wait));
   }
 
   flushThread(id: string): void {
@@ -483,7 +486,7 @@ export class ThreadStore {
     this.writeThread(id);
   }
 
-  private writeThread(id: string): void {
+  private writeThread(id: string, durable = true): void {
     const thread = this.byId.get(id);
     if (!thread) return;
     try {
@@ -492,7 +495,7 @@ export class ThreadStore {
       if ((messages.length > this.o.hotMax || json.length > this.o.hotMaxBytes) && this.archiveOldest(id, messages, json.length > this.o.hotMaxBytes)) {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
-      writeFileAtomic(join(this.dir, `${id}.json`), json);
+      writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, durable);
       if (this.writeFailing.delete(id)) this.log.info(`store: thread ${id} written again`);
     } catch (e) {
       if (!this.writeFailing.has(id)) this.log.error(`store: write thread ${id} failed; trying again every ${WRITE_RETRY_MS / 1000} s`, String(e));
