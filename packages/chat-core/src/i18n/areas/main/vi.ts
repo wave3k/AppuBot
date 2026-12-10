@@ -254,6 +254,8 @@ export default {
   'main.goals.errorWith': 'Đã gặp lỗi: {error}',
   'main.goals.error': 'Đã gặp lỗi',
   'main.goals.usedTurns': 'đã dùng hết {count} lượt',
+  'main.goals.limitWait': "Đang chờ giới hạn {limit} đặt lại: tiếp tục lúc {time}",
+  'notify.goals.milestone': "{name} đã đạt một mốc",
   'main.goals.outOfTime': 'đã hết thời gian',
   'notify.goals.pausedTitle': '{name} đã tạm dừng mục tiêu',
   'notify.goals.pausedTurns': 'Đã dùng hết {count} lượt. Hãy tiếp tục để nó chạy tiếp.',

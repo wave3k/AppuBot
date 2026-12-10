@@ -257,6 +257,8 @@ export const en = {
   'main.goals.errorWith': 'It hit an error: {error}',
   'main.goals.error': 'It hit an error',
   'main.goals.usedTurns': 'used its {count} turns',
+  'main.goals.limitWait': "Waiting for the {limit} limit to reset: carries on at {time}",
+  'notify.goals.milestone': "{name} reached a milestone",
   'main.goals.outOfTime': 'out of time',
   'notify.goals.pausedTitle': '{name} paused its goal',
   'notify.goals.pausedTurns': 'It used its {count} turns. Resume it to keep going.',

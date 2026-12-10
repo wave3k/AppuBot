@@ -174,6 +174,25 @@ export const userTools = {
       hours: z.number().positive().max(24).optional().describe('A time limit in hours, if it should stop by then'),
     }),
   },
+  set_plan: {
+    description: 'Show your plan for the work in hand as a checklist above the user\'s message box, and keep it current: call it when you start something with several steps, and again as each step starts or ends (the whole list each time). Short steps the user can follow ("Read the 40 invoices", "Write the summary table"). For anything longer than a few steps; not for a quick answer.',
+    input: z.object({
+      entries: z.array(z.object({
+        content: z.string().min(1).max(300),
+        status: z.enum(['pending', 'in_progress', 'completed']),
+        priority: z.enum(['high', 'medium', 'low']).optional(),
+      })).min(1).max(30),
+    }),
+  },
+  save_progress: {
+    description: 'While a goal is on (start_goal): save where the work stands, so it carries on from there after a restart, a compacted context or a change of model. Call it after each real milestone, never for routine steps: what is done (with what shows it: files, links, results), what comes next, and any decision taken. notify=true also tells the user in a line (a milestone they would want to hear of).',
+    input: z.object({
+      done: z.string().min(1).max(2000).describe('What is done so far, with what shows it'),
+      next: z.string().min(1).max(1000).describe('The next step'),
+      decisions: z.string().max(1000).optional().describe('Choices made that later steps must keep'),
+      notify: z.boolean().optional().describe('Tell the user of this milestone'),
+    }),
+  },
   finish_goal: {
     description: 'End the goal you are working on in this chat: status "done" once it is achieved (note: what you did, in a line or two), or "blocked" when you can\'t go on without the user (note: exactly what you need from them). Call it as soon as either is true; while the goal is on, AppuBot keeps sending you on after every turn.',
     input: z.object({
@@ -514,33 +533,6 @@ export const botTools = {
     description: "The Marketplace: the directory of apps that can be connected to AppuBot (Gmail, Notion, Slack…). Search it for an app that would do the job; apps_request asks the user to connect one.",
     input: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(30).optional() }),
   },
-  dashboard_view: { description: 'The Dashboard page: every card on it (id, title, kind, place and size on its 12-column grid, its data in short, how it refreshes). Look before you add, so you change a card rather than add a twin.', input: z.object({}) },
-  dashboard_set_card: {
-    description: 'Add a card to the user\'s Dashboard, or change one (id from dashboard_view). Make it look good and fit: pick the kind that shows the data best, give it an icon (an emoji), a color and a look, size it to its content. Kinds: number (a KPI: value, unit, delta, trend, caption, and spark: a small line of recent values), chart (line, area, bar or pie: labels plus up to 8 series; stacked, show_values), note (Markdown), table, list (items with done, meta, tone ok/warn/bad/info or an emoji icon: status boards, to-dos), progress (goals and quotas: items with value out of max, as bars or rings), image (an https or data: URL, cover or contain), html (anything else: your own HTML and CSS, and scripts, in a sealed frame that fills the card, with no network; use it for designs the other kinds can\'t do: a calendar, a countdown, a heatmap, a weather panel). Every kind but html fits itself to the card\'s size. In html, make it fit too: size with %, flex/grid and container units (cqw, cqh: the frame is the container), never fixed pixel sizes for the whole; use the theme\'s CSS variables --fg, --muted, --accent, --bg, --surface, --border, --success, --danger, --font; the background is the card\'s, keep it transparent. Looks: plain, tint (a wash of the color), gradient, solid (filled with the color), outline. hide_title gives the content the whole card (the title shows on hover). The grid has 12 columns and rows of about 76 px; cards never overlap and rise into gaps; leave x and y out and the first free place is found. Only what you send changes. With refresh, the card gets its data again every every_min minutes WITHOUT you: AppuBot runs refresh.command in your folder (or reads refresh.url) and takes its output as the card\'s data: JSON of the card\'s kind ({"value":"42","delta":"+3"} for a number, {"labels":[…],"series":[{"name":…,"values":[…]}]} for a chart, {"markdown":"…"} for a note, {"columns":[…],"rows":[[…]]} for a table, [{"text":…}] for a list, {"items":[{"label":…,"value":…,"max":…}]} for progress, {"html":"…"} or the HTML itself for html), or plain text for a number; path picks a part of the JSON ("data.total"). Write the command (a script in your folder, a curl) and run it once yourself first. A new refresh command waits for the user\'s Allow.',
-    input: z.object({
-      id: z.string().optional().describe('A card to change; leave out to add one'),
-      title: z.string().max(80).optional(),
-      kind: z.enum(['number', 'chart', 'note', 'table', 'list', 'progress', 'html', 'image']).optional(),
-      number: z.object({ value: z.string().max(40), unit: z.string().max(20).optional(), delta: z.string().max(20).optional(), trend: z.enum(['up', 'down', 'flat']).optional(), caption: z.string().max(120).optional(), spark: z.array(z.number()).max(60).optional() }).optional(),
-      chart: z.object({ type: z.enum(['line', 'bar', 'area', 'pie']), labels: z.array(z.string().max(40)).max(200), series: z.array(z.object({ name: z.string().max(40), values: z.array(z.number()).max(200), color: z.string().max(20).optional() })).max(8), stacked: z.boolean().optional(), showValues: z.boolean().optional() }).optional(),
-      note: z.object({ markdown: z.string().max(8000) }).optional(),
-      table: z.object({ columns: z.array(z.string().max(60)).max(12), rows: z.array(z.array(z.string().max(200)).max(12)).max(100) }).optional(),
-      list: z.object({ items: z.array(z.object({ text: z.string().max(300), done: z.boolean().optional(), meta: z.string().max(60).optional(), tone: z.enum(['ok', 'warn', 'bad', 'info']).optional(), icon: z.string().max(8).optional() })).max(50) }).optional(),
-      progress: z.object({ items: z.array(z.object({ label: z.string().max(60), value: z.number(), max: z.number().positive().optional().describe('100 when left out'), color: z.string().max(20).optional(), caption: z.string().max(60).optional() })).min(1).max(12), style: z.enum(['bars', 'rings']).optional() }).optional(),
-      html: z.object({ html: z.string().max(60_000).describe('A body\'s HTML with its <style> (and <script>): no external files') }).optional(),
-      image: z.object({ url: z.string().max(400_000), caption: z.string().max(120).optional(), fit: z.enum(['cover', 'contain']).optional() }).optional(),
-      color: HEX.optional().describe('Accent colour'),
-      icon: z.string().max(8).optional().describe('An emoji before the title'),
-      look: z.enum(['plain', 'tint', 'gradient', 'solid', 'outline']).optional(),
-      hide_title: z.boolean().optional().describe('Title on hover only: the content takes the whole card'),
-      x: z.number().int().min(0).max(11).optional(), y: z.number().int().min(0).optional(),
-      w: z.number().int().min(2).max(12).optional().describe('Width in columns of 12 (number 3, chart 6 by default)'),
-      h: z.number().int().min(1).max(12).optional().describe('Height in rows of about 76 px'),
-      refresh: z.object({ command: z.string().max(2000).optional(), url: z.string().max(2000).optional(), path: z.string().max(200).optional(), every_min: z.number().int().min(1).max(1440) }).nullable().optional().describe('null stops refreshing'),
-    }),
-  },
-  dashboard_arrange: { description: 'Tidy the Dashboard: every card rises into the gaps and rows are closed, sizes kept. Use it after adding or resizing several cards.', input: z.object({}) },
-  dashboard_remove_card: { description: 'Remove a card from the Dashboard (id from dashboard_view).', input: z.object({ id: z.string() }) },
   run_task: {
     description: 'Run a command in the background, apart from your turn (a build, a test run, a download, a long script, a server you watch): it returns at once with a task id, and AppuBot wakes you in this chat when the command ends, with its last output, so you can finish your turn now and carry on then (tell the user it is running). notify_on wakes you as soon as a line matching it shows (a regex: "error|ready on|Listening"), while it keeps running. task_output reads it, stop_task ends it. Prefer it to your own shell\'s background mode, which nobody watches once your turn ends.',
     input: z.object({
@@ -556,8 +548,8 @@ export const botTools = {
   stop_task: { description: 'Stop a background task (run_task\'s id) and everything it started.', input: z.object({ task_id: z.string() }) },
   list_tasks: { description: 'Your background tasks: running and recent, with their status.', input: z.object({}) },
   app_overview: {
-    description: 'See the whole of AppuBot at once, as the user sees it: every bot with its agent, model, effort, mode and what it is doing now; what is at work (turns, background terminals, subagents, with their names); the settings that matter; this ' + MACHINE + ' (CPU, memory, disk, tokens and cost used today, paired phones, connected apps). part "guide" is a map of the interface (pages, menus, where each setting is) to guide the user when they can\'t find something. Ask only for the part you need.',
-    input: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'guide']).default('all') }),
+    description: 'See the whole of AppuBot at once, as the user sees it: every bot with its agent, model, effort, mode and what it is doing now; what is at work (turns, background terminals, subagents, with their names); the settings that matter; this ' + MACHINE + ' (CPU, memory, disk, tokens and cost used today, paired phones, connected apps). part "usage": how much of each agent\'s plan is used (5-hour, week… with when it resets) and today\'s tokens and cost, to check before a big job or when the user asks about usage. part "guide" is a map of the interface (pages, menus, where each setting is) to guide the user when they can\'t find something. Ask only for the part you need.',
+    input: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'usage', 'guide']).default('all') }),
   },
   open_in_app: {
     description: 'Open a page of the user\'s AppuBot window to show them where something is ("where do I pair my phone?" → pair-phone; a setting → settings with its section): chat (a bot\'s chat), bot-settings (a bot\'s settings panel), new-bot, planning, library, marketplace, usage, dashboard, search (with query), settings (section: general, appearance, providers, instructions, about-you, vault, apps, devices, computer, channels, voice, usage, storage, server, account, billing, about), pair-phone (the QR code to scan). Then say in a line what to look at.',

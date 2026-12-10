@@ -13,6 +13,7 @@ import { sendMessage } from '../../lib/actions';
 import { ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { authorOf } from './replyEvents';
+import { ChatMarkdown } from './Markdown';
 
 export function ForwardDialog({ open, onClose, threadId, messageId }: { open: boolean; onClose: () => void; threadId?: string; messageId?: string }) {
   const t = useT();
@@ -29,6 +30,7 @@ export function ForwardDialog({ open, onClose, threadId, messageId }: { open: bo
 
   const words = msg ? cutText(messageWords(msg), FORWARD_TEXT_MAX) : '';
   const name = msg ? authorOf(msg, chatBot?.name ?? '', t('chat.reply.you')) : '';
+  const author = msg?.role === 'agent' ? bots.find((b) => b.id === (msg.from?.botId ?? thread?.botId)) : undefined;
   const send = async () => {
     if (!msg || !to || !threadId || !words) return;
     const forwarded: NonNullable<Message['forwarded']> = { messageId: msg.id, threadId, role: msg.role, name, chat: chatBot?.name ?? thread?.title ?? '', text: words };
@@ -55,9 +57,16 @@ export function ForwardDialog({ open, onClose, threadId, messageId }: { open: bo
     >
       {msg ? (
         <div className="flex flex-col gap-4">
-          <div className="squircle rounded-card border-s-2 border-[var(--ab-accent)] bg-surface-2 px-3 py-2">
-            <div className="mb-0.5 truncate text-note font-semibold text-accent">{name}</div>
-            <p className="line-clamp-4 text-ui whitespace-pre-line text-fg-2">{words || t('chat.forward.noText')}</p>
+          {/* the message as an envelope's letter: its author on top, its words (Markdown) fading out at the fold */}
+          <div className="squircle relative overflow-hidden rounded-[18px] bg-surface-2 shadow-[0_0_0_1px_var(--ab-border-subtle)]">
+            <div className="flex min-w-0 items-center gap-2 border-b border-dashed border-[var(--ab-border-subtle)] px-3.5 py-2">
+              {author ? <BotAvatar bot={author} size={20} still /> : <span className="grid size-5 place-items-center rounded-full bg-accent/20 text-[10px] font-bold text-accent">{name.slice(0, 1)}</span>}
+              <span className="min-w-0 truncate text-ui font-semibold text-fg">{name}</span>
+              <span className="ms-auto shrink-0 text-note text-muted">{chatBot?.name ?? ''}</span>
+            </div>
+            <div className="max-h-40 overflow-hidden px-3.5 pt-2 pb-3 text-ui text-fg-2 [mask-image:linear-gradient(180deg,#000_65%,transparent)]">
+              {words ? <ChatMarkdown text={words} /> : <span className="text-muted">{t('chat.forward.noText')}</span>}
+            </div>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-note font-semibold text-muted">{t('chat.forward.to')}</span>

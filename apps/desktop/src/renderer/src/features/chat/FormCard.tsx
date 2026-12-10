@@ -482,7 +482,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
           </ol>
         ) : null}
         {form.kind === 'routine' && form.routine && !routineUpdate ? (
-          <blockquote className="max-h-32 overflow-y-auto rounded-card border-s-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
+          <blockquote className="max-h-32 overflow-y-auto rounded-card bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg shadow-[inset_0_0_0_1px_var(--ab-border-subtle)]">
             <span className="mb-1 block text-note text-muted">{t('chat.form.routineSends', { name: botName })}</span>
             {form.routine.prompt}
           </blockquote>

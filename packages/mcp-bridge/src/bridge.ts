@@ -13,6 +13,7 @@ import WebSocket from 'ws';
 import { z } from 'zod';
 import { GatewayClient } from '@appubot/client';
 import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type MethodResult } from '@appubot/protocol';
+import { addDashboardTools } from './dashboardTools';
 import { appsTools, botTools, browserTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
 import { runFloorHook } from './floorHook';
@@ -144,6 +145,12 @@ server.registerTool('finish_goal', { description: U.finish_goal.description, inp
     const { goal } = await client.call('agent.goal.finish', { status, note: note ?? '' });
     return text(goal.status === 'done' ? `Goal done after ${goal.turns + 1} turns. Tell the user what you did, briefly.` : 'Goal on hold: the user is told you need them. Say what you need in your reply too.');
   } catch (e) { return err(e); }
+});
+server.registerTool('set_plan', { description: U.set_plan.description, inputSchema: U.set_plan.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ entries }) => {
+  try { await waitConnected(); await client.call('agent.plan.set', { entries }); return text('Plan shown to the user. Update it as steps start and end.'); } catch (e) { return err(e); }
+});
+server.registerTool('save_progress', { description: U.save_progress.description, inputSchema: U.save_progress.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+  try { await waitConnected(); await client.call('agent.goal.progress', a); return text(a.notify ? 'Saved, and the user was told.' : 'Saved: the goal carries on from here.'); } catch (e) { return err(e); }
 });
 server.registerTool('send_message', { description: U.send_message.description, inputSchema: U.send_message.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try {
@@ -484,7 +491,7 @@ server.registerTool('create_group', { description: B.create_group.description, i
     return text(`Made the group ${g.name} (${g.id}) with ${g.botIds.length} bot${g.botIds.length === 1 ? '' : 's'}.`);
   } catch (e) { return err(e); }
 });
-server.registerTool('planning', { description: B.planning.description, inputSchema: B.planning.input.shape }, async (a) => {
+server.registerTool('planning', { description: B.planning.description, inputSchema: B.planning.input.shape, _meta: always }, async (a) => {
   try { await waitConnected(); return text((await client.call('agent.planning', a)).text); } catch (e) { return err(e); }
 });
 server.registerTool('library', { description: B.library.description, inputSchema: B.library.input.shape }, async (a) => {
@@ -493,26 +500,8 @@ server.registerTool('library', { description: B.library.description, inputSchema
 server.registerTool('marketplace', { description: B.marketplace.description, inputSchema: B.marketplace.input.shape }, async (a) => {
   try { await waitConnected(); return text((await client.call('agent.market', a)).text); } catch (e) { return err(e); }
 });
-server.registerTool('dashboard_view', { description: B.dashboard_view.description, inputSchema: B.dashboard_view.input.shape }, async () => {
-  try { await waitConnected(); return text((await client.call('agent.dashboard.get', {})).text); } catch (e) { return err(e); }
-});
-server.registerTool('dashboard_set_card', { description: B.dashboard_set_card.description, inputSchema: B.dashboard_set_card.input.shape }, async ({ refresh, hide_title, ...rest }) => {
-  try {
-    await waitConnected();
-    const card = Object.fromEntries(Object.entries({ ...rest, hideTitle: hide_title }).filter(([, v]) => v !== undefined));
-    const r = await client.call('agent.dashboard.set', {
-      ...card,
-      ...(refresh === null ? { refresh: null } : refresh ? { refresh: { everyMin: refresh.every_min, ...(refresh.command ? { command: refresh.command } : {}), ...(refresh.url ? { url: refresh.url } : {}), ...(refresh.path ? { path: refresh.path } : {}) } } : {}),
-    });
-    return text(r.text);
-  } catch (e) { return err(e); }
-});
-server.registerTool('dashboard_arrange', { description: B.dashboard_arrange.description, inputSchema: B.dashboard_arrange.input.shape }, async () => {
-  try { await waitConnected(); return text((await client.call('agent.dashboard.arrange', {})).text); } catch (e) { return err(e); }
-});
-server.registerTool('dashboard_remove_card', { description: B.dashboard_remove_card.description, inputSchema: B.dashboard_remove_card.input.shape }, async ({ id }) => {
-  try { await waitConnected(); return text((await client.call('agent.dashboard.remove', { id })).text); } catch (e) { return err(e); }
-});
+// the Dashboard's tools (upstream dashboardTools.ts): look, add or change a card, remove one
+addDashboardTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 server.registerTool('run_task', { description: B.run_task.description, inputSchema: B.run_task.input.shape }, async ({ notify_on, timeout_min, ...rest }) => {
   try {
     await waitConnected();
@@ -529,10 +518,10 @@ server.registerTool('stop_task', { description: B.stop_task.description, inputSc
 server.registerTool('list_tasks', { description: B.list_tasks.description, inputSchema: B.list_tasks.input.shape }, async () => {
   try { await waitConnected(); return text((await client.call('agent.tasks.list', {})).text); } catch (e) { return err(e); }
 });
-server.registerTool('app_overview', { description: B.app_overview.description, inputSchema: B.app_overview.input.shape }, async (a) => {
+server.registerTool('app_overview', { description: B.app_overview.description, inputSchema: B.app_overview.input.shape, _meta: always }, async (a) => {
   try { await waitConnected(); return text((await client.call('agent.overview', a)).text); } catch (e) { return err(e); }
 });
-server.registerTool('open_in_app', { description: B.open_in_app.description, inputSchema: B.open_in_app.input.shape }, async (a) => {
+server.registerTool('open_in_app', { description: B.open_in_app.description, inputSchema: B.open_in_app.input.shape, _meta: always }, async (a) => {
   try { await waitConnected(); return text((await client.call('agent.navigate', a)).text); } catch (e) { return err(e); }
 });
 server.registerTool('update_app_settings', { description: B.update_app_settings.description, inputSchema: B.update_app_settings.input.shape }, async (a) => {
@@ -552,7 +541,7 @@ server.registerTool('list_routines', { description: B.list_routines.description,
     return text(list.length ? list.map(routineLine).join('\n') : 'No routines yet.');
   } catch (e) { return err(e); }
 });
-server.registerTool('create_routine', { description: B.create_routine.description, inputSchema: B.create_routine.input.shape }, async ({ bot_id, deliver_to, ...fields }) => {
+server.registerTool('create_routine', { description: B.create_routine.description, inputSchema: B.create_routine.input.shape, _meta: always }, async ({ bot_id, deliver_to, ...fields }) => {
   try {
     await waitConnected();
     const r = await client.call('agent.routines.create', { ...fields, ...(bot_id ? { botId: bot_id } : {}), ...(deliver_to ? { deliverTo: deliver_to } : {}) });

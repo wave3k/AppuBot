@@ -3,7 +3,7 @@ import { FRAME_RING, type SettingsSection, arriveMessage, byId, dropThreads, get
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
-import { useDashboard } from '../features/dashboard/dashboardData';
+import { remember } from './remembered';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
@@ -424,7 +424,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'selfHosted.unread':
       return;
     case 'dashboard.updated':
-      useDashboard.setState({ board: payload as P<'dashboard.updated'> });
+      remember('dashboard', payload);
       return;
 
     default: {

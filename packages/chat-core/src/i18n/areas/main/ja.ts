@@ -254,6 +254,8 @@ export default {
   'main.goals.errorWith': 'エラーが発生しました: {error}',
   'main.goals.error': 'エラーが発生しました',
   'main.goals.usedTurns': '{count} ターンを使い切りました',
+  'main.goals.limitWait': "{limit} の上限リセット待ち：{time} に再開",
+  'notify.goals.milestone': "{name} が節目に到達",
   'main.goals.outOfTime': '時間切れになりました',
   'notify.goals.pausedTitle': '{name} が目標を一時停止しました',
   'notify.goals.pausedTurns': '{count} ターンを使い切りました。続けるには再開してください。',

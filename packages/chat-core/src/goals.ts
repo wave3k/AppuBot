@@ -22,14 +22,17 @@ export function goalCardFields(objective: string, maxTurns = GOAL_TURNS_DEFAULT,
  * What the bot is told after each turn while its goal is on (a hidden prompt: it never shows as a message). Turn
  * numbers count from 1.
  */
-export function goalPrompt(goal: Pick<Goal, 'objective' | 'turns' | 'maxTurns'>): string {
+export function goalPrompt(goal: Pick<Goal, 'objective' | 'turns' | 'maxTurns'> & Partial<Pick<Goal, 'checkpoint'>>): string {
   const next = goal.turns + 1;
   const left = goal.maxTurns - goal.turns;
+  const cp = goal.checkpoint;
   return [
     `(Goal, turn ${next} of ${goal.maxTurns}: nobody wrote this, AppuBot sends it after each of your turns while the goal is on.)`,
     `Keep working toward the goal: ${goal.objective}`,
-    'Do the next step yourself; say what you did in a line or two. Don\'t ask the user to confirm routine steps.',
-    'When the goal is achieved, call finish_goal with status "done" and a short note of what you did.',
+    cp ? `Where you left off (saved ${new Date(cp.at).toISOString().slice(0, 16).replace('T', ' ')} UTC):\n- Done: ${cp.done}\n- Next: ${cp.next}${cp.decisions ? `\n- Decided: ${cp.decisions}` : ''}\nCarry on from there; don't redo what is done.` : '',
+    'Do the next step yourself; say what you did in a line or two. Keep your checklist current with set_plan, and after each real milestone call save_progress (notify=true when the user would want to hear of it).',
+    'Go on by yourself with anything that can be undone; ask the user only for what can\'t (sending, paying, deleting, posting) or what only they know, in one question with every point at once, and carry on with the other parts meanwhile.',
+    'When the goal is achieved, call finish_goal with status "done" and a short note of what you did and what shows it (files, links, results).',
     'If you can\'t go on without the user (a decision, a login, something only they have), call finish_goal with status "blocked" and say exactly what you need.',
     left <= 2 ? `Only ${left} turn${left === 1 ? '' : 's'} left: wrap up, or finish as blocked with what remains.` : '',
   ].filter(Boolean).join('\n');

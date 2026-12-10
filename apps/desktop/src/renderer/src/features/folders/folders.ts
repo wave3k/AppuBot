@@ -12,10 +12,22 @@ import { updateGroup } from '../groups/groups';
 
 /** every folder: the kept names plus every folder something is in, in name order */
 export function folderNames(bots: readonly Bot[], groups: readonly Group[], saved: readonly string[] = []): string[] {
-  const names = new Set(saved);
-  for (const b of bots) if (b.folder) names.add(b.folder);
-  for (const g of groups) if (g.folder) names.add(g.folder);
-  return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+  // the kept names in their own order (dragged up or down: `moveFolder`), then any other a bot or group is in, by name
+  const kept = [...new Set(saved)];
+  const others = new Set<string>();
+  for (const b of bots) if (b.folder && !kept.includes(b.folder)) others.add(b.folder);
+  for (const g of groups) if (g.folder && !kept.includes(g.folder)) others.add(g.folder);
+  return [...kept, ...[...others].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
+}
+
+/** A folder dragged onto another's place in the roster (2026-12-10, after upstream #243): the order is kept in Settings. */
+export async function moveFolder(name: string, before: string): Promise<void> {
+  if (name === before) return;
+  const s = getState();
+  const list = folderNames(s.bots, s.groups, keptFolderNames()).filter((f) => f !== name);
+  const at = list.indexOf(before);
+  list.splice(at < 0 ? list.length : at, 0, name);
+  await persistFolderNames(list);
 }
 
 /** the kept folder names (Settings' `rosterFolders`), as they stand right now */

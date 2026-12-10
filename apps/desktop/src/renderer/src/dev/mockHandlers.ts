@@ -2,7 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
-import { arrange, settle, type Dashboard } from '@appubot/protocol';
+import { createDashboardHandlers } from './mockDashboard';
 import { messageRawText, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
@@ -905,6 +905,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.groups.list': () => (g.db.groups ?? []).map((grp) => ({ ...grp, members: grp.botIds.map((id) => g.db.bots.find((b) => b.id === id)).filter((b): b is Bot => !!b).map((b) => ({ id: b.id, name: b.name, chief: b.chief })) })),
     'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Appu' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
     'agent.goal.start': (p) => { const now = Date.now(); return { goal: { objective: p.objective, status: 'active' as const, turns: 0, maxTurns: p.maxTurns ?? 20, startedAt: now, updatedAt: now } }; },
+    'agent.plan.set': () => OK,
+    'agent.goal.progress': () => OK,
     'agent.goal.finish': (p) => { const now = Date.now(); return { goal: { objective: 'Mock goal', status: p.status, turns: 3, maxTurns: 20, note: p.note, startedAt: now - 300_000, updatedAt: now } }; },
     'agent.groups.create': (p) => { const now = Date.now(); return putGroup({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },
     'agent.bots.list': () => g.db.bots.map((b) => ({ id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: b.providerId, isYou: b.id === IDS.appu, status: 'idle' as const, chief: b.chief })),
@@ -1020,15 +1022,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.navigate': () => ({ text: '' }),
     'agent.settings.update': () => ({ text: '' }),
     'agent.about.add': () => ({ added: true }),
-    'dashboard.get': () => mockBoard,
-    'dashboard.layout': (p) => { mockBoard = { cards: settle(mockBoard.cards.map((c) => ({ ...c, ...(p.cards.find((x) => x.id === c.id) ?? {}) })), p.moved) }; return mockBoard; },
-    'dashboard.remove': (p) => { mockBoard = { cards: mockBoard.cards.filter((c) => c.id !== p.id) }; return mockBoard; },
-    'dashboard.refresh': () => mockBoard,
-    'dashboard.arrange': () => (mockBoard = { cards: arrange(mockBoard.cards) }),
-    'agent.dashboard.get': () => ({ text: '' }),
-    'agent.dashboard.set': () => ({ id: 'card_mock', text: '' }),
-    'agent.dashboard.remove': () => ({ text: '' }),
-    'agent.dashboard.arrange': () => ({ text: '' }),
+    ...createDashboardHandlers(g),
     'agent.eco.set': () => ({ text: '' }),
     'agent.tasks.start': () => ({ id: 'task_mock' }),
     'agent.tasks.output': () => ({ text: '' }),
@@ -1126,18 +1120,3 @@ let mockLink: MacLinkStatus = {
 };
 let mockMacFiles: MacFilesStatus = { linked: { linkId: 'lnk_mock', name: 'Ada’s MacBook Pro', since: Date.now() - 3 * 86_400_000 } };
 
-/** the Dashboard's sample cards (?dashboard=0: none) */
-const now = Date.now();
-let mockBoard: Dashboard = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('dashboard') === '0' ? { cards: [] } : { cards: [
-  { id: 'c1', title: 'Revenue this month', kind: 'number', x: 0, y: 0, w: 3, h: 2, number: { value: '€12,480', delta: '+8.2 %', trend: 'up', caption: 'vs last month' }, botId: 'bot_appu', updatedAt: now - 300_000, refresh: { command: 'node revenue.js', everyMin: 60, lastAt: now - 300_000 } },
-  { id: 'c2', title: 'Open invoices', kind: 'number', x: 3, y: 0, w: 3, h: 2, number: { value: '7', caption: '3 overdue' }, color: '#FF6B6B', updatedAt: now - 3_600_000 },
-  { id: 'c3', title: 'Sales by week', kind: 'chart', x: 6, y: 0, w: 6, h: 4, chart: { type: 'area', labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'], series: [{ name: 'Sales', values: [3, 5, 4, 7, 6, 9, 8, 12] }, { name: 'Target', values: [5, 5, 6, 6, 7, 7, 8, 8] }] }, updatedAt: now - 600_000 },
-  { id: 'c4', title: 'Notes', kind: 'note', x: 0, y: 2, w: 6, h: 3, note: { markdown: '**Launch** on Friday.\n\n- ==Send the invoices==\n- Call Anna about the Q2 numbers\n- ++Check++ the GST line' }, updatedAt: now - 7_200_000 },
-  { id: 'c5', title: 'Top clients', kind: 'table', x: 6, y: 4, w: 6, h: 3, table: { columns: ['Client', 'Invoices', 'Total'], rows: [['Acme Corp', '4', '€5,200'], ['Globex', '2', '€3,100'], ['Initech', '3', '€2,480']] }, updatedAt: now - 900_000 },
-  { id: 'c6', title: 'Spend by channel', kind: 'chart', x: 0, y: 5, w: 6, h: 3, chart: { type: 'pie', labels: ['Ads', 'Tools', 'Hosting'], series: [{ name: 'Spend', values: [40, 35, 25] }] }, updatedAt: now - 900_000 },
-  { id: 'c7', title: 'Visitors', kind: 'number', icon: '👀', look: 'gradient', color: '#7C5CFF', x: 6, y: 7, w: 3, h: 2, number: { value: '3,912', delta: '+14 %', trend: 'up', spark: [12, 15, 14, 18, 22, 19, 25, 28, 26, 31] }, updatedAt: now - 120_000 },
-  { id: 'c8', title: 'Goals', kind: 'progress', icon: '🎯', x: 9, y: 7, w: 3, h: 3, progress: { items: [{ label: 'Runs', value: 3, max: 4 }, { label: 'Reading', value: 45 }] }, updatedAt: now - 120_000 },
-  { id: 'c9', title: 'Services', kind: 'list', icon: '🛰️', look: 'tint', color: '#34C759', x: 0, y: 8, w: 3, h: 3, list: { items: [{ text: 'Website', tone: 'ok', meta: '99.9 %' }, { text: 'API', tone: 'warn', meta: 'slow' }, { text: 'Mail', tone: 'bad', meta: 'down' }, { text: 'Backups', icon: '💾', meta: '2 h ago' }] }, updatedAt: now - 60_000 },
-  { id: 'c10', title: 'Countdown', kind: 'html', hideTitle: true, look: 'solid', color: '#FF8A3D', x: 3, y: 8, w: 3, h: 3, html: { html: '<div style="height:100%;display:grid;place-items:center;text-align:center"><div><div style="font-size:12cqmin;opacity:.8">Launch in</div><div style="font-size:34cqmin;font-weight:700;line-height:1">4 d</div><div style="font-size:9cqmin;opacity:.7">Friday 10:00</div></div></div>' }, updatedAt: now - 60_000 },
-  { id: 'c11', title: 'Weekly hours', kind: 'chart', icon: '⏱️', x: 6, y: 9, w: 3, h: 3, chart: { type: 'bar', stacked: true, showValues: true, labels: ['M', 'T', 'W', 'T', 'F'], series: [{ name: 'Work', values: [6, 7, 5, 8, 4] }, { name: 'Calls', values: [2, 1, 3, 1, 2] }] }, updatedAt: now - 60_000 },
-] };

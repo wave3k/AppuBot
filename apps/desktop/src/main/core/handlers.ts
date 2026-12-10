@@ -58,6 +58,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping', 'system.stats',
+  // the Dashboard, to look at (moving cards and allowing their refreshes stay with full access and the computer)
+  'dashboard.get',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
@@ -66,9 +68,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.about.add', 'agent.eco.set', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
-  'agent.planning', 'agent.library', 'agent.market', 'agent.overview', 'agent.navigate', 'agent.settings.update', 'agent.tasks.start', 'agent.tasks.output', 'agent.tasks.stop', 'agent.tasks.list', 'agent.dashboard.get', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.dashboard.arrange',
+  'agent.planning', 'agent.library', 'agent.market', 'agent.overview', 'agent.navigate', 'agent.settings.update', 'agent.tasks.start', 'agent.tasks.output', 'agent.tasks.stop', 'agent.tasks.list', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
-  'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
+  'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish', 'agent.plan.set', 'agent.goal.progress',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
@@ -119,6 +121,9 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
+      // a Dashboard card's refresh reads a URL or runs a command on the computer, again and again, and a card's network
+      // reaches the internet: allowed from its own window only
+      if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -585,15 +590,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.library': (p, cx) => { agentCtx(cx); return library(ctx, p); },
     'agent.market': (p, cx) => market(ctx, agentCtx(cx), p),
     'agent.overview': (p, cx) => overview(ctx, agentCtx(cx), p),
-    'agent.dashboard.get': () => ({ text: s.dashboard.describe() }),
+    'agent.dashboard.list': () => s.dashboard.agentList(),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
-    'agent.dashboard.remove': (p) => { s.dashboard.remove(p.id); return { text: `Removed card ${p.id}.` }; },
+    'agent.dashboard.remove': (p) => s.dashboard.agentRemove(p.id),
     'dashboard.get': () => s.dashboard.get(),
-    'dashboard.layout': (p) => s.dashboard.layout(p.cards, p.moved),
+    'dashboard.layout': (p) => s.dashboard.layout(p),
     'dashboard.remove': (p) => s.dashboard.remove(p.id),
     'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
-    'dashboard.arrange': () => s.dashboard.arrange(),
-    'agent.dashboard.arrange': () => { s.dashboard.arrange(); return { text: `Arranged the dashboard:\n${s.dashboard.describe()}` }; },
+    'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
+    'dashboard.deny': (p) => s.dashboard.deny(p.id),
+    'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
+    'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
     'agent.tasks.start': async (p, cx) => ({ id: await s.tasks.start(agentCtx(cx), p) }),
     'agent.tasks.output': (p, cx) => ({ text: s.tasks.output(agentCtx(cx), p.id, p.lines) }),
     'agent.tasks.stop': (p, cx) => ({ text: s.tasks.stop(agentCtx(cx), p.id) }),
@@ -610,6 +617,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, p.text),
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
+    'agent.plan.set': (p, cx) => {
+      const a = agentCtx(cx);
+      s.chat.appendPart(a.threadId, { type: 'plan', entries: p.entries.map((e) => ({ content: e.content, status: e.status, priority: e.priority ?? 'medium' })) });
+      return { ok: true as const };
+    },
+    'agent.goal.progress': (p, cx) => s.goals.progress(agentCtx(cx).threadId, p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),
     'agent.vault.list': (p, cx) => s.vault.agentList(agentCtx(cx), p.kind),
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),

@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { ReplyIcon, Forward01Icon, DashboardSquare02Icon, GridViewIcon, SidebarRightIcon, CpuIcon, DashboardSpeed01Icon, Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
+import { ReplyIcon, Forward01Icon, Link01Icon, DashboardSquare02Icon, GridViewIcon, SidebarRightIcon, CpuIcon, DashboardSpeed01Icon, Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -127,6 +127,7 @@ export const Plus = createIcon(PlusSignIcon, 'Plus');
 export const X = createIcon(Cancel01Icon, 'X');
 export const CornerUpLeft = createIcon(ReplyIcon, 'CornerUpLeft', true);
 export const Forward = createIcon(Forward01Icon, 'Forward', true);
+export const Link = createIcon(Link01Icon, 'Link');
 export const Check = createIcon(Tick02Icon, 'Check');
 export const Copy = createIcon(Copy01Icon, 'Copy');
 export const Code = createIcon(SourceCodeIcon, 'Code');

@@ -55,7 +55,8 @@ export function QuoteSelection({ threadId }: { threadId: string }) {
         setAt(null);
       }}
       style={{ left: at.x, top: Math.max(8, at.y - 8) }}
-      className="glass-popover no-drag fixed z-30 flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 ab-pill squircle rounded-control px-3 text-ui font-semibold tracking-ui text-fg hover:bg-surface-2"
+      data-side="top"
+      className="glass-popover ab-pop no-drag fixed z-30 flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 ab-pill squircle rounded-control px-3 text-ui font-semibold tracking-ui text-fg hover:bg-surface-2"
     >
       <Icon icon={MessageSquare} size={14} className="text-fg-2" />
       {t('chat.quote')}

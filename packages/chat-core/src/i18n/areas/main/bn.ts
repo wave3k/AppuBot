@@ -256,6 +256,8 @@ export default {
   'main.goals.errorWith': 'একটি ত্রুটি হয়েছে: {error}',
   'main.goals.error': 'একটি ত্রুটি হয়েছে',
   'main.goals.usedTurns': 'এর {count}টি টার্ন ব্যবহার হয়ে গেছে',
+  'main.goals.limitWait': "{limit} সীমা রিসেটের অপেক্ষা: {time}-এ আবার চলবে",
+  'notify.goals.milestone': "{name} একটি ধাপ পেরিয়েছে",
   'main.goals.outOfTime': 'সময় শেষ',
   'notify.goals.pausedTitle': '{name} তার লক্ষ্যে বিরতি দিয়েছে',
   'notify.goals.pausedTurns': 'এর {count}টি টার্ন ব্যবহার হয়ে গেছে। চালিয়ে যেতে আবার শুরু করুন।',

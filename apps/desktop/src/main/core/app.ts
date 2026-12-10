@@ -283,7 +283,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('routines', () => s.routines.stop());
       s.groups.shutdown();
       s.tasks.shutdown();
-      s.dashboard.shutdown();
+      s.dashboard.stop();
       s.endpoints.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();

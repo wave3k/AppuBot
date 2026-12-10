@@ -45,6 +45,19 @@
    one frame */
 @keyframes pop-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes message-enter { from { opacity: 0; transform: translateY(3px) scale(.992); } to { opacity: 1; transform: none; } }
+
+/* ---------- motion (from upstream #249; menus, dialogs, chips and dots already ease in further down) ----------
+   .chat-sent   your message landing: rises from its corner
+   .chat-reply  a reply arriving: fades up
+   .ab-round-in the composer's round button as it changes (send as you start typing, the mic once it's sent): pops in */
+@keyframes ab-sent-in { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes ab-reply-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ab-round-in { from { opacity: 0; transform: scale(.6); } }
+.chat-sent { transform-origin: bottom right; animation: ab-sent-in 260ms var(--ease-out-quint) both; }
+[dir="rtl"] .chat-sent { transform-origin: bottom left; }
+.chat-reply { animation: ab-reply-in 300ms var(--ease-out-quint) both; }
+.ab-round-in { animation: ab-round-in 180ms var(--ease-out-quint) both; }
+@media (prefers-reduced-motion: reduce) { :is(.ab-round-in, .chat-sent, .chat-reply) { animation: none; } }
 /* grey rows in place of something still being read (components/ui/Skeleton.tsx): they fade in only once the read
    takes a moment, so a quick answer goes straight from nothing to what was read */
 .ab-skeleton { animation: skeleton-in 200ms ease-out 180ms both; }
@@ -281,9 +294,12 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-markdown :is(h1 + h2, h2 + h3, h3 + h4, h4 + h5, h5 + h6) { margin-top: .5em; }
 .chat-markdown a { color: var(--ab-link); text-decoration: none; cursor: pointer; }
 .chat-markdown a:hover, .chat-markdown a:focus-visible { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
-.chat-markdown blockquote { border-inline-start: 2px solid var(--ab-border); padding-inline-start: .8rem; color: var(--ab-muted); }
-/* GitHub `> [!NOTE]` alerts */
-.chat-markdown blockquote[data-github-alert] { --alert: #0969da; border-inline-start: 3px solid var(--alert); color: var(--ab-fg); }
+.chat-markdown blockquote { position: relative; padding-inline-start: 1.15rem; color: var(--ab-muted); font-style: italic; }
+/* a quote's mark hangs where a bar used to be (2026-12-10: no coloured bar on the left) */
+.chat-markdown blockquote::before { content: "\201C"; position: absolute; inset-inline-start: 0; top: -.2em; font-size: 1.7em; line-height: 1; font-style: normal; font-weight: 700; color: color-mix(in srgb, var(--ab-fg) 28%, transparent); }
+/* GitHub `> [!NOTE]` alerts: a tinted panel with a soft ring in the alert's colour */
+.chat-markdown blockquote[data-github-alert] { --alert: #0969da; padding: .55rem .8rem; border-radius: 14px; font-style: normal; color: var(--ab-fg); background: color-mix(in srgb, var(--alert) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--alert) 26%, transparent); }
+.chat-markdown blockquote[data-github-alert]::before { content: none; }
 .dark .chat-markdown blockquote[data-github-alert] { --alert: #4493f8; }
 .chat-markdown blockquote[data-github-alert="tip"] { --alert: var(--ab-success); }
 .chat-markdown blockquote[data-github-alert="important"] { --alert: #8250df; }
@@ -342,6 +358,8 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 @layer components {
   .ab-edge { box-shadow: inset 0 0 0 1px var(--ab-edge); }
   .chat-composer-surface { border-color: color-mix(in srgb, var(--ab-fg) 11%, transparent); }
+  /* typing in it: its edge firms up */
+  .chat-composer:focus-within { border-color: color-mix(in srgb, var(--ab-fg) 20%, transparent); }
 }
 /* the sheen: a faint light at the bubble's top that fades down it, stronger on the light scheme's wash than in the dark,
    where it would read as a shine; quieter still over your own colour */

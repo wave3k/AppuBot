@@ -4,6 +4,8 @@ import { computerUseSupported, fileManagerName, machineName } from '@appubot/pro
 import { native } from './native';
 import { t } from '@appubot/chat-core';
 
+/** the app in a browser (upstream's web build; never here, kept so shared code reads the same) */
+export const IS_WEB = import.meta.env.VITE_APPUBOT_WEB === '1';
 export const PLATFORM = native().platform;
 export const IS_MAC = PLATFORM === 'darwin';
 /** "Mac", "PC" or "computer" */

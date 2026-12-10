@@ -6,8 +6,10 @@ import { MotionConfig } from 'motion/react';
 import { useGatewayBoot } from '../../lib/boot';
 import { errorMessage, initGateway } from '../../lib/gateway';
 import { useThemeSync } from '../../lib/theme';
+import { useT } from '../../lib/i18n';
+import { EmptyState, Spinner } from '../../components/ui';
+import { LayoutDashboard } from '../../components/ui/icons';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
-import { useDashboard } from './dashboardData';
 import { DashboardView } from './DashboardView';
 
 /** the computer this window is for, from its address */
@@ -21,19 +23,19 @@ function target(): { team?: string } | null {
 export function DashboardWindowApp() {
   useGatewayBoot();
   useThemeSync();
+  const t = useT();
   const [hold, setHold] = useState(() => !!target());
   const [failed, setFailed] = useState<string>();
   useEffect(() => {
     const to = target();
     if (!to) return;
-    // this computer's gateway first (the cloud's channel goes through it), then onto the main window's computer; its
-    // cards only (the board read from this computer meanwhile, if any, goes)
+    // this computer's gateway first (the cloud's channel goes through it), then onto the main window's computer; the
+    // board shows only once it is there, so nothing of this computer's shows meanwhile
     void initGateway()
       .then(() => switchComputer('cloud', to.team))
       .then(() => {
         const l = useCloudLink.getState();
         if (l.computer !== 'cloud') { setFailed(l.connecting?.error ?? l.error ?? '—'); return; }
-        useDashboard.setState({ board: null, failed: false, outdated: false });
         setHold(false);
       })
       .catch((e: unknown) => setFailed(errorMessage(e)));
@@ -41,7 +43,11 @@ export function DashboardWindowApp() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="app-shell flex h-full bg-[var(--ab-content)]">
-        <DashboardView standalone hold={hold} holdError={failed} />
+        {failed ? (
+          <div className="grid flex-1 place-items-center"><EmptyState icon={LayoutDashboard} title={t('dashboard.unreachable')} body={failed} /></div>
+        ) : hold ? (
+          <div className="grid flex-1 place-items-center"><Spinner size={16} className="text-muted" /></div>
+        ) : <DashboardView standalone />}
       </div>
     </MotionConfig>
   );

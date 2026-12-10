@@ -380,7 +380,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
   // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
-  const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
+  const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
@@ -552,8 +552,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
             {reply ? (
-              <div className="mt-1 mb-2 flex items-start gap-2 rounded-control border-s-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pe-1.5 ps-2.5">
-                <Icon icon={CornerUpLeft} size={13} className="mt-0.5 shrink-0 text-accent" />
+              <div className="mt-1 mb-2 flex items-center gap-2 rounded-[14px] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--ab-accent)_14%,transparent),transparent_75%)] py-1.5 pe-1.5 ps-1.5">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-white"><Icon icon={CornerUpLeft} size={13} /></span>
                 <button type="button" onClick={() => goToMessage(reply.messageId)} className="min-w-0 flex-1 text-start" title={t('chat.reply.goTo')}>
                   <span className="block truncate text-note font-semibold text-accent">{t('chat.reply.to', { name: reply.name })}</span>
                   <span className="line-clamp-1 text-ui leading-snug text-fg-2">{reply.excerpt}</span>
@@ -566,8 +566,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             {quotes.length ? (
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
-                  <div key={q} className="group/quote flex items-start gap-2 rounded-control border-s-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pe-1.5 ps-2.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 text-ui leading-snug text-fg-2">{q}</p>
+                  <div key={q} className="group/quote relative flex items-start gap-2 overflow-hidden rounded-[14px] bg-surface-2 py-1.5 pe-1.5 ps-7">
+                    <span aria-hidden className="pointer-events-none absolute start-1.5 -top-1 font-display text-[34px] leading-none font-bold text-accent/45 select-none">“</span>
+                    <p className="line-clamp-2 min-w-0 flex-1 text-ui leading-snug text-fg-2 italic">{q}</p>
                     <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
                       <Icon icon={X} size={11} />
                     </button>

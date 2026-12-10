@@ -18,6 +18,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
+import { useChatContextMenu } from './ChatContextMenu';
 import { t, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
@@ -78,12 +79,15 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, arriving = false }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
+  /** a message that turned up while the chat is open (not one it opened with or paged in): it eases in (index.css) */
+  arriving?: boolean;
 }) {
   const msg = useStore((s) => s.convo[threadId]?.byId[id]);
+  const [enter] = useState(arriving);
   // a message of yours the bot hasn't read yet because it is still on the job before it (only the chat's last few can be)
   const waiting = useStore((s) => {
     const c = s.convo[threadId];
@@ -98,7 +102,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     <>
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
-      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5', enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
           : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
       </div>
@@ -566,12 +570,16 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   // theme, with its wallpaper behind the rows, masks the scroller itself, which made every scroll frame composite a
   // masked layer (~15% more main-thread time scrolling a long chat: bench/scroll.mjs)
   const wallpaper = useMessagesTheme();
+  // right-click on a message, a link, code or selected words (ChatContextMenu.tsx)
+  const ctxMenu = useChatContextMenu(threadId);
   const mask = wallpaper ? `linear-gradient(to bottom, ${edges.top ? 'transparent 0, black 10px' : 'black 0'}, ${edges.bottom ? 'black calc(100% - 18px), transparent 100%' : 'black 100%'})` : undefined;
   return (
     <div className="relative min-h-0 flex-1">
+      {ctxMenu.menu}
       <div
         ref={scroller}
         data-transcript={threadId}
+        onContextMenu={ctxMenu.onContextMenu}
         onScroll={onScroll}
         onWheel={(e) => { if (!e.ctrlKey && e.deltaY !== 0) onScrollGesture(e.deltaY < 0); }}
         onPointerDown={detach}
@@ -588,8 +596,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           {loading ? <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div> : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
-          {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} />
+          {items.map((item, n) => (item.kind === 'message' ? (
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}

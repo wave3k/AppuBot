@@ -994,7 +994,7 @@ export const Methods = {
    * The app as a whole, for a bot to know and explain it: the bots (agent, model, what each is doing), what is at work
    * now (turns, background terminals, subagents), the settings that matter, this computer, and a map of the interface.
    */
-  'agent.overview': { params: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'guide']).default('all') }).default({ part: 'all' }), result: z.object({ text: z.string() }) },
+  'agent.overview': { params: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'usage', 'guide']).default('all') }).default({ part: 'all' }), result: z.object({ text: z.string() }) },
   /** opens a page of the user's app (every window showing this computer), to show them where something is */
   'agent.navigate': { params: UiNavigateSchema.omit({ botId: true, threadId: true }).extend({ bot: z.string().optional() }), result: z.object({ text: z.string() }) },
   /** the app's own defaults a bot may change for the user (new bots' agent and model, notifications, the chat's view) */
@@ -1043,6 +1043,10 @@ export const Methods = {
   /** the bot proposes a goal to work on by itself in this chat (an Allow card); answers once allowed or refused */
   'agent.goal.start': { params: z.object({ objective: z.string().min(1).max(2000), maxTurns: z.number().int().min(1).max(GOAL_TURNS_MAX).optional(), hours: z.number().positive().max(GOAL_HOURS_MAX).optional() }), result: z.object({ goal: GoalSchema }) },
   /** the bot ends its goal: achieved, or it can't go on without the user */
+  /** the bot's checklist for the work in hand (`set_plan`): shown above the composer, kept on the goal if one is on */
+  'agent.plan.set': { params: z.object({ entries: z.array(z.object({ content: z.string().min(1).max(300), status: z.enum(['pending', 'in_progress', 'completed']), priority: z.enum(['high', 'medium', 'low']).optional() })).min(1).max(30) }), result: z.object({ ok: z.literal(true) }) },
+  /** where the goal's work stands (`save_progress`), kept on the goal and read with each of its steps */
+  'agent.goal.progress': { params: z.object({ done: z.string().min(1).max(2000), next: z.string().min(1).max(1000), decisions: z.string().max(1000).optional(), notify: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
   'agent.goal.finish': { params: z.object({ status: z.enum(['done', 'blocked']), note: z.string().max(2000).default('') }), result: z.object({ goal: GoalSchema }) },
   'agent.groups.create': { params: z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: Id.optional() }), result: GroupSchema },
   'agent.bots.create': {

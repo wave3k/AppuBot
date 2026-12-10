@@ -219,25 +219,21 @@ describe('a reply that ends in a follow-ups block', () => {
     clean([one, all, history]);
   });
 
-  it('is handed into a chat that named another bot without it, and read by the chat’s own bot without it', async () => {
+  it('comes back from a bot asked with message_bot without it, and is read by the bot that asked without it', async () => {
     const chat = core.services.chat.startThread(ada.id).id;
     await until(() => idle(chat));
     const heard: string[] = [];
     says = (t) => {
-      if (t.includes('named you (@Bo)')) return `It charges VAT twice.${BLOCK}`;
+      if (t.includes('A message from the bot Ada')) return `It charges VAT twice.${BLOCK}`;
       heard.push(t);
       return `Noted.${BLOCK}`;
     };
-    const r = core.services.chat.send({ threadId: chat, text: '@Bo check this invoice', attachments: [], images: [] }, 'desktop');
-    await until(() => msgs(chat).some((m) => m.id === r.agentMessageId && m.status === 'complete') && idle(chat));
-    const answer = msgs(chat).find((m) => m.id === r.agentMessageId)!;
-    expect(answer.from).toMatchObject({ botId: bo.id });
-    expect(textOf(answer)).toBe('It charges VAT twice.');
-    // the chat's own bot reads the exchange with the user's next message
-    heard.length = 0;
-    const next = core.services.chat.send({ threadId: chat, text: 'thanks, pay the right amount', attachments: [], images: [] }, 'desktop');
-    await until(() => msgs(chat).some((m) => m.id === next.agentMessageId && m.status === 'complete') && idle(chat));
-    expect(heard.join('\n')).toContain('It charges VAT twice.');
+    // Ada hands Bo the invoice (2026-12-10: the user naming @Bo no longer sends it there; Ada does, with a brief)
+    const r = await core.services.agentBridge.messageBot({ threadId: chat, botId: ada.id }, { bot: bo.name, text: 'Goal: check this invoice' });
+    expect(r.reply).toBeNull();
+    // Ada is woken with Bo's answer, the block left out
+    await until(() => heard.some((h) => h.includes('It charges VAT twice.')) && idle(chat));
+    expect(heard.join('\n')).toContain('## Bo\nIt charges VAT twice.');
     clean(heard);
     cleanButForPills(msgs(chat));
   });

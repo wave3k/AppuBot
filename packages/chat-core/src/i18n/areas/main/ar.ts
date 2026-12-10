@@ -264,6 +264,8 @@ export default {
   'main.goals.errorWith': 'حدث خطأ: {error}',
   'main.goals.error': 'حدث خطأ',
   'main.goals.usedTurns': 'استخدم {count} من الأدوار',
+  'main.goals.limitWait': "بانتظار إعادة ضبط حد {limit}: يستأنف عند {time}",
+  'notify.goals.milestone': "{name} أنجز مرحلة",
   'main.goals.outOfTime': 'نفد الوقت',
   'notify.goals.pausedTitle': 'أوقف {name} هدفه مؤقتًا',
   'notify.goals.pausedTurns': 'استخدم {count} من الأدوار. استأنف ليتابع.',

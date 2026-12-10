@@ -256,6 +256,8 @@ export default {
   'main.goals.errorWith': 'Encontró un error: {error}',
   'main.goals.error': 'Encontró un error',
   'main.goals.usedTurns': 'usó sus {count} turnos',
+  'main.goals.limitWait': "Esperando a que se reinicie el límite {limit}: sigue a las {time}",
+  'notify.goals.milestone': "{name} alcanzó un hito",
   'main.goals.outOfTime': 'se quedó sin tiempo',
   'notify.goals.pausedTitle': '{name} pausó su objetivo',
   'notify.goals.pausedTurns': 'Usó sus {count} turnos. Reanúdalo para seguir.',

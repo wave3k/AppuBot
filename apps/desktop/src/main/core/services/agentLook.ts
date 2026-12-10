@@ -189,13 +189,31 @@ async function computerPart(ctx: CoreCtx): Promise<string> {
   return out.join('\n');
 }
 
+/** How much of each agent's plan is used, per window, and when it resets (the Usage page's limits). */
+async function usagePart(ctx: CoreCtx): Promise<string> {
+  const out = ['## Usage'];
+  let limits: Awaited<ReturnType<typeof ctx.s.limits.request>>['limits'] = [];
+  try { limits = (await ctx.s.limits.request('', undefined, 'stale')).limits; } catch { limits = ctx.s.limits.list(''); }
+  const name = (id: string) => ctx.s.providers.list().find((p) => p.id === id)?.name ?? id;
+  const resets = (ts?: number) => (ts ? `, resets ${new Date(ts).toLocaleString()}` : '');
+  for (const l of limits) {
+    if (l.status === 'unavailable' || l.status === 'signed_out') { out.push(`- ${name(l.providerId)}: ${l.status === 'signed_out' ? 'not signed in' : 'no plan limits (API key or local model)'}.`); continue; }
+    const windows = l.windows.map((w) => `${w.label} ${Math.round(w.usedPercent)}% used${w.status && w.status !== 'ok' ? ` (${w.status})` : ''}${resets(w.resetsAt)}${w.models ? ` [${w.models}]` : ''}`);
+    const extra = l.extra?.enabled ? `; extra usage USD ${l.extra.usedUsd ?? 0}${l.extra.limitUsd ? ` of ${l.extra.limitUsd}` : ''}` : '';
+    out.push(`- ${name(l.providerId)}${l.plan ? ` (${l.plan})` : ''}: ${windows.length ? windows.join('; ') : l.message ?? 'nothing read yet'}${extra}.`);
+  }
+  if (out.length === 1) out.push('- No agent reports plan limits here.');
+  return out.join('\n');
+}
+
 export async function overview(ctx: CoreCtx, a: AgentContext, params: MethodParams<'agent.overview'>): Promise<{ text: string }> {
   const part = params?.part ?? 'all';
   const parts: string[] = [];
   if (part === 'all' || part === 'bots') parts.push(botsPart(ctx, a));
   if (part === 'all' || part === 'activity') parts.push(activityPart(ctx, a));
   if (part === 'all' || part === 'settings') parts.push(settingsPart(ctx));
-  if (part === 'all' || part === 'computer') parts.push(await computerPart(ctx));
+  if (part === 'all' || part === 'computer' || part === 'usage') parts.push(await computerPart(ctx));
+  if (part === 'all' || part === 'usage') parts.push(await usagePart(ctx));
   if (part === 'guide') parts.push(GUIDE);
   return { text: parts.join('\n\n') };
 }

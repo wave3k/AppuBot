@@ -114,24 +114,27 @@ const FromBot = memo(function FromBot({ msg }: { msg: Message }) {
   const sender = useStore((s) => s.bots.find((b) => b.id === msg.from?.botId));
   const text = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
   const color = sender?.color ?? 'var(--ab-accent)';
+  // a note passed between colleagues (2026-12-10: no coloured bar on the left): the sender's avatar ringed in its colour
+  // over the note's corner, a folded corner on the right, the sender named on a tab of its own
   return (
     <div className="flex w-full justify-start">
-      <div className="group/msg flex max-w-[85%] min-w-0 items-start gap-2">
-        {sender ? <BotAvatar bot={sender} size={26} still className="mt-0.5 shrink-0" /> : <span className="mt-0.5 grid size-[26px] shrink-0 place-items-center rounded-full bg-surface-2"><Icon icon={BotIcon} size={14} /></span>}
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex items-center gap-1.5 text-[11px] text-muted">
-            <span className="font-semibold" style={{ color: sender?.color }}>{msg.from?.name}</span>
-            <span>·</span>
-            <span>{t('chat.message.fromBot', { name: msg.from?.name ?? '' })}</span>
-          </div>
-          <div className="flex min-w-0 items-center gap-1.5">
-            <div className="ab-edge squircle min-w-0 rounded-[18px] rounded-ss-md px-3.5 py-2 text-lead leading-6"
-              style={{ background: `color-mix(in srgb, ${color} 12%, var(--ab-content))`, boxShadow: `inset 2px 0 0 color-mix(in srgb, ${color} 70%, transparent)` }}>
-              <ChatMarkdown text={text} />
+      <div className="group/msg flex max-w-[85%] min-w-0 items-end gap-1.5">
+        <div className="relative min-w-0 pt-3 ps-3">
+          <span className="absolute start-0 top-0 z-[1] rounded-full p-[2px]" style={{ background: `conic-gradient(from 200deg, ${color}, color-mix(in srgb, ${color} 30%, transparent), ${color})` }}>
+            {sender ? <BotAvatar bot={sender} size={24} still className="rounded-full bg-[var(--ab-content)]" /> : <span className="grid size-6 place-items-center rounded-full bg-surface-2"><Icon icon={BotIcon} size={13} /></span>}
+          </span>
+          <div className="relative min-w-0 overflow-hidden rounded-[20px] rounded-ss-[8px] px-4 pt-3 pb-2.5"
+            style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 15%, var(--ab-content)), color-mix(in srgb, ${color} 6%, var(--ab-content)))`, boxShadow: `0 0 0 1px color-mix(in srgb, ${color} 22%, transparent)` }}>
+            {/* the folded corner */}
+            <span aria-hidden className="absolute end-0 top-0 size-4 rounded-es-[6px]" style={{ background: `linear-gradient(225deg, var(--ab-content) 50%, color-mix(in srgb, ${color} 35%, var(--ab-content)) 50%)` }} />
+            <div className="mb-1 flex min-w-0 items-center gap-1.5 ps-3 text-[11px] text-muted">
+              <span className="truncate font-semibold" style={{ color: `color-mix(in srgb, ${color} 80%, var(--ab-fg))` }}>{msg.from?.name}</span>
+              <span className="shrink-0">· {t('chat.message.fromBot', { name: msg.from?.name ?? '' })}</span>
             </div>
-            <MessageActions text={text} sent={msg} at={msg.createdAt} side="right" />
+            <div className="text-lead leading-6"><ChatMarkdown text={text} /></div>
           </div>
         </div>
+        <MessageActions text={text} sent={msg} at={msg.createdAt} side="right" />
       </div>
     </div>
   );

@@ -326,6 +326,13 @@ export const GoalSchema = z.object({
   until: Timestamp.optional(),
   /** the bot's word when it finished (done: what it did; blocked: what it needs), or why AppuBot paused it */
   note: z.string().optional(),
+  /**
+   * Where the work stands, as the bot last saved it (`save_progress`): what is done, what comes next, what was decided.
+   * Read with every step of the goal, so a restart, a compacted context or a new model picks up from there.
+   */
+  checkpoint: z.object({ done: z.string(), next: z.string(), decisions: z.string().optional(), at: Timestamp }).optional(),
+  /** the goal paused itself on an agent's plan limit: when it carries on by itself (the limit's reset) */
+  resumeAt: Timestamp.optional(),
   startedAt: Timestamp,
   updatedAt: Timestamp,
 });

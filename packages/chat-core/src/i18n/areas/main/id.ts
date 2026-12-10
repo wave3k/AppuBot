@@ -254,6 +254,8 @@ export default {
   'main.goals.errorWith': 'Terjadi kesalahan: {error}',
   'main.goals.error': 'Terjadi kesalahan',
   'main.goals.usedTurns': 'menghabiskan {count} giliran',
+  'main.goals.limitWait': "Menunggu batas {limit} direset: lanjut pukul {time}",
+  'notify.goals.milestone': "{name} mencapai tahap",
   'main.goals.outOfTime': 'kehabisan waktu',
   'notify.goals.pausedTitle': '{name} menjeda tujuannya',
   'notify.goals.pausedTurns': 'Menghabiskan {count} giliran. Lanjutkan agar terus berjalan.',

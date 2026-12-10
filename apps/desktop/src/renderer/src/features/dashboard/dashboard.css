@@ -1,0 +1,71 @@
+/* The Dashboard (DashboardView.tsx): cards in the fill and corners the app's cards on a page use, with rounded
+   concentric hovers inside them; the series colours its charts and bars draw with, for light and dark. */
+.dash-board {
+  --dash-1: #ee7944; --dash-2: #2e8eff; --dash-3: #3f9f1f; --dash-4: #d99a1a; --dash-5: #8a5cf6; --dash-6: #e0457b;
+  --dash-card: color-mix(in srgb, var(--ab-fg) 4%, var(--ab-content));
+  --dash-grid: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+}
+.dark .dash-board {
+  --dash-1: #f38858; --dash-2: #4f9fff; --dash-3: #6ab93f; --dash-4: #feb12b; --dash-5: #a07cff; --dash-6: #ec6a9a;
+  --dash-card: #1f1f1f;
+  --dash-grid: color-mix(in srgb, var(--ab-fg) 9%, transparent);
+}
+.dark:has(#ab-palette) .dash-board { --dash-card: var(--ab-tone-raised); }
+
+.dash-card {
+  border-radius: 20px;
+  background: var(--dash-card);
+  transition: inset-inline-start 220ms var(--ease-t3, ease), top 220ms var(--ease-t3, ease), width 220ms var(--ease-t3, ease), height 220ms var(--ease-t3, ease), box-shadow 160ms;
+}
+.dash-card.dash-lifted {
+  z-index: 2;
+  transition: box-shadow 160ms;
+  box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.22), 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent);
+}
+.dark .dash-card.dash-lifted { box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px color-mix(in srgb, var(--ab-fg) 10%, transparent); }
+
+/* where the card being moved or resized will land */
+.dash-slot {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ab-fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ab-fg) 10%, transparent);
+  transition: inset-inline-start 120ms, top 120ms, width 120ms, height 120ms;
+}
+
+/* the far corner's grip: a quarter arc following the card's corner, shown under the pointer */
+.dash-grip {
+  position: absolute; inset-inline-end: 3px; bottom: 3px; width: 18px; height: 18px;
+  cursor: nwse-resize; opacity: 0; transition: opacity 150ms;
+}
+:dir(rtl) .dash-grip, [dir="rtl"] .dash-grip { cursor: nesw-resize; }
+.dash-grip::after {
+  content: ""; position: absolute; inset-inline-end: 4px; bottom: 4px; width: 9px; height: 9px;
+  border-end-end-radius: 9px;
+  border-inline-end: 2px solid color-mix(in srgb, var(--ab-fg) 28%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--ab-fg) 28%, transparent);
+}
+.dash-card:hover .dash-grip, .dash-lifted .dash-grip { opacity: 1; }
+
+/* the Allow over a card: an inner panel concentric with the card (20px less its 8px inset) */
+.dash-ask {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ab-fg) 5%, var(--dash-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent);
+}
+
+.dash-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ab-fg) 18%, transparent) transparent; }
+.dash-point { transition: r 120ms; }
+.dash-point:hover { r: 4; }
+.dash-card .chat-markdown > :first-child { margin-top: 0; }
+
+/* code (and a diagram that can't be drawn) under the title: the frame runs to the card's edges, past the body's inset */
+.dash-bleed { margin: 0 -14px -14px; height: calc(100% + 14px); }
+/* a diagram fitted to its card */
+.dash-mermaid .chat-markdown-mermaid { display: contents; }
+.dash-mermaid svg { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+/* a kanban column inside the card, and its cards concentric with it (12px less the 6px inset) */
+.dash-lane { border-radius: 12px; background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.dash-lane-card { border-radius: 6px; background: var(--dash-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent); }
+.dash-audio { height: 36px; }
+/* a note's diagrams fit its card instead of scrolling sideways */
+.dash-card .chat-markdown .chat-markdown-mermaid svg { max-width: 100%; }

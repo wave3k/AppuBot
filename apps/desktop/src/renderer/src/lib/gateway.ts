@@ -128,6 +128,16 @@ export function localGatewayUrl(path: string): string | null {
 }
 
 /**
+ * A page of the gateway's (a Dashboard card's `/dashboard-pages/…`) for a sandboxed frame, in the app's light or dark
+ * look and its face. Only this Mac's own gateway frames one: null for another computer's (no copy of it here yet).
+ */
+export function pageFrameUrl(path: string, dark: boolean): string | null {
+  const url = localGatewayUrl(path);
+  if (!url || activeComputer() !== 'local') return null;
+  return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
+}
+
+/**
  * A WebSocket URL on this computer's own gateway with the owner token on it: the pipe to a self-hosted computer's
  * channel (`/self-hosted/<id>/secure`), which this window can't open itself (its content policy keeps its sockets to
  * this computer). Null off the real gateway (the dev mock).

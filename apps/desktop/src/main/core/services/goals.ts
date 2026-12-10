@@ -58,13 +58,50 @@ export class GoalsService {
     return goal;
   }
 
+  /**
+   * Where the goal's work stands (`save_progress`): kept on the goal, read with each of its steps (`goalPrompt`), and,
+   * when the bot says it is a milestone, a line to the user (2026-12-10: reports at real steps, never per tool).
+   */
+  progress(threadId: string, p: { done: string; next: string; decisions?: string; notify?: boolean }): { ok: true } {
+    const thread = this.ctx.s.threads.require(threadId);
+    const g = thread.goal;
+    if (!g || (g.status !== 'active' && g.status !== 'paused')) throw new RpcError('invalid_params', t('main.goals.noGoal'));
+    const now = Date.now();
+    this.save(threadId, { ...g, checkpoint: { done: p.done.trim(), next: p.next.trim(), ...(p.decisions?.trim() ? { decisions: p.decisions.trim() } : {}), at: now }, updatedAt: now });
+    const bot = this.ctx.s.bots.get(thread.botId);
+    if (p.notify && bot) this.ctx.s.notifications.notify({ title: t('notify.goals.milestone', { name: bot.name }), body: p.done.slice(0, 300), threadId, level: 'info' });
+    return { ok: true };
+  }
+
+  /**
+   * An agent's plan limit nearly used (a window at its cap, or past 97%): the goal's next step would fail or eat the
+   * last of it, so the goal waits until the window resets and carries on by itself then (2026-12-10). Null: go on.
+   */
+  private limitHold(threadId: string): { until: number; label: string } | null {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread && this.ctx.s.bots.get(thread.botId);
+    if (!bot) return null;
+    let hold: { until: number; label: string } | null = null;
+    try {
+      for (const l of this.ctx.s.limits.list('')) {
+        if (l.providerId !== bot.providerId) continue;
+        for (const w of l.windows) {
+          if (w.status !== 'rejected' && w.usedPercent < 97) continue;
+          const until = w.resetsAt && w.resetsAt > Date.now() ? w.resetsAt : Date.now() + 30 * 60_000;
+          if (!hold || until > hold.until) hold = { until, label: w.label };
+        }
+      }
+    } catch { return null; }
+    return hold;
+  }
+
   /** The bot's word on its goal (`finish_goal`): achieved, or it needs the user. */
   finish(threadId: string, status: 'done' | 'blocked', note: string): Goal {
     const thread = this.ctx.s.threads.require(threadId);
     const g = thread.goal;
     if (!g || (g.status !== 'active' && g.status !== 'paused')) throw new RpcError('invalid_params', t('main.goals.noGoal'));
     this.unschedule(threadId);
-    const goal: Goal = { ...g, status, ...(note.trim() ? { note: note.trim() } : {}), updatedAt: Date.now() };
+    const goal: Goal = { ...g, status, resumeAt: undefined, ...(note.trim() ? { note: note.trim() } : {}), updatedAt: Date.now() };
     this.save(threadId, goal);
     const bot = this.ctx.s.bots.get(thread.botId);
     if (bot) {
@@ -100,7 +137,7 @@ export class GoalsService {
         // out of turns or time: a little more of each
         const maxTurns = g.turns >= g.maxTurns ? g.turns + GOAL_MORE_TURNS : g.maxTurns;
         const until = g.until && g.until <= now ? now + 3_600_000 : g.until;
-        const resumed = this.save(threadId, { ...g, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
+        const resumed = this.save(threadId, { ...g, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, resumeAt: undefined, updatedAt: now });
         if (!this.ctx.s.chat.hasWork(threadId)) this.schedule(threadId, 0);
         return resumed;
       }
@@ -150,6 +187,15 @@ export class GoalsService {
       this.timers.delete(threadId);
       const g = this.ctx.s.threads.get(threadId)?.goal;
       if (!g || g.status !== 'active' || this.ctx.s.chat.hasWork(threadId)) return;
+      // the agent's plan is at its limit: wait for the reset, then carry on by itself
+      const hold = this.limitHold(threadId);
+      if (hold) {
+        const at = new Date(hold.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        this.save(threadId, { ...g, note: t('main.goals.limitWait', { limit: hold.label, time: at }), resumeAt: hold.until, updatedAt: Date.now() });
+        this.schedule(threadId, Math.max(60_000, hold.until - Date.now() + 60_000));
+        return;
+      }
+      if (g.resumeAt || g.note) this.save(threadId, { ...g, resumeAt: undefined, note: undefined, updatedAt: Date.now() });
       try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));

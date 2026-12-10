@@ -260,6 +260,8 @@ export default {
   'main.goals.errorWith': 'Wystąpił błąd: {error}',
   'main.goals.error': 'Wystąpił błąd',
   'main.goals.usedTurns': 'wykorzystano tury: {count}',
+  'main.goals.limitWait': "Czeka na odnowienie limitu {limit}: wznowi o {time}",
+  'notify.goals.milestone': "{name} osiągnął kamień milowy",
   'main.goals.outOfTime': 'skończył się czas',
   'notify.goals.pausedTitle': '{name} wstrzymał swój cel',
   'notify.goals.pausedTurns': 'Wykorzystano tury: {count}. Wznów, by kontynuować.',

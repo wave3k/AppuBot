@@ -499,7 +499,7 @@ function RailTip({ label, el }: { label: string; el: HTMLElement }) {
     <div
       role="tooltip"
       style={{ top: r.top + r.height / 2, ...(left ? { left: panel.left - 8, transform: 'translate(-100%, -50%)' } : { left: panel.right + 8, transform: 'translateY(-50%)' }) }}
-      className="glass-popover pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note leading-snug font-medium break-words text-fg"
+      className="glass-popover ab-tip pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note leading-snug font-medium break-words text-fg"
     >
       {label}
     </div>,

@@ -23,7 +23,7 @@ import { BotThreads, StatusMark, UnreadCount } from './ThreadList';
 import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence, motion } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
-import { folderNames, loadClosedFolders, removeFolder, saveClosedFolders, setBotFolder, setGroupFolder } from '../../features/folders/folders';
+import { folderNames, loadClosedFolders, moveFolder, removeFolder, saveClosedFolders, setBotFolder, setGroupFolder } from '../../features/folders/folders';
 import { updateSettings } from '../../lib/choices';
 import { DROP_LINE, DROP_OVER, botDragProps, useBotDrag, useBotDrop, useBotRowDrop } from '../../features/folders/botDrag';
 
@@ -393,6 +393,9 @@ export function AccountButton({ compact }: { compact?: boolean }) {
   );
 }
 
+/** a folder dragged by its header, its name in its own type (nothing else is taken for one) */
+const FOLDER_MIME = 'application/x-appubot-folder';
+
 /**
  * A folder in the roster (features/folders): its name on a quiet header line that folds it, and its bots and groups
  * under it. Right-click the header (or its button, for the keyboard) to edit what is in it or take everything out.
@@ -400,9 +403,23 @@ export function AccountButton({ compact }: { compact?: boolean }) {
 function FolderSection({ name, open, onToggle, children }: { name: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const t = useT();
   const drop = useBotDrop({ folder: name });
+  // a folder dragged by its header onto another's: it takes that one's place (`moveFolder`)
+  const [folderOver, setFolderOver] = useState(false);
   return (
-    <li {...drop.props} className={cn('squircle rounded-row transition-shadow', drop.over && DROP_OVER)}>
+    <li {...drop.props} className={cn('squircle relative rounded-row transition-shadow', drop.over && DROP_OVER)}>
+      {folderOver ? <span aria-hidden className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded-full bg-accent" /> : null}
       <div
+        draggable
+        onDragStart={(e) => { e.dataTransfer.setData(FOLDER_MIME, name); e.dataTransfer.effectAllowed = 'move'; }}
+        onDragOver={(e) => { if (!e.dataTransfer.types.includes(FOLDER_MIME)) return; e.preventDefault(); e.stopPropagation(); setFolderOver(true); }}
+        onDragLeave={() => setFolderOver(false)}
+        onDrop={(e) => {
+          const moved = e.dataTransfer.getData(FOLDER_MIME);
+          setFolderOver(false);
+          if (!moved) return;
+          e.preventDefault(); e.stopPropagation();
+          void moveFolder(moved, name);
+        }}
         onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-folder-actions]')?.click(); }}
         className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}
       >

@@ -56,6 +56,25 @@ function when(ts: number): string {
   return diff >= 0 && diff <= 1 ? `${rtf.format(diff, 'day')} · ${time}` : `${d.toLocaleDateString(getLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} · ${time}`;
 }
 
+/** a routine's next run as a ticket's stub: the time large, the day under it */
+function Stub({ ts }: { ts?: number }) {
+  if (!ts) return null;
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
+  const day = when(ts).split(' · ')[0] ?? '';
+  return (
+    <span className="flex shrink-0 flex-col items-center justify-center rounded-[12px] bg-[color-mix(in_srgb,var(--rc)_16%,transparent)] px-2.5 py-1.5 text-[var(--rc)]">
+      <span className="text-[17px] leading-5 font-semibold tabular-nums">{time}</span>
+      <span className="max-w-20 truncate text-[10.5px] leading-3 font-medium uppercase tracking-wide opacity-80">{day}</span>
+    </span>
+  );
+}
+
+/**
+ * One routine as a ticket (2026-12-10, the owner: "no more coloured bar on the left, each card its own look"): its
+ * name and schedule over a tinted band in its bot's colour, the next run as the stub on the right, a perforated line,
+ * then what it will do and its buttons.
+ */
 function Card({ r, gone, i }: { r: Routine | { name: string; botId?: string }; gone?: boolean; i: number }) {
   const t = useT();
   const bot = useStore((s) => s.bots.find((b) => b.id === r.botId));
@@ -66,34 +85,38 @@ function Card({ r, gone, i }: { r: Routine | { name: string; botId?: string }; g
   return (
     <div
       style={{ animationDelay: `${i * 50}ms`, ['--rc' as string]: bot?.color ?? 'var(--ab-accent)' }}
-      className={cn('ab-tile-in squircle relative flex w-full max-w-[min(460px,100%)] min-w-0 flex-col gap-2.5 overflow-hidden rounded-[18px] bg-surface-2 p-3.5 ps-4 ab-edge', gone && 'opacity-70')}
+      className={cn('ab-tile-in squircle relative flex w-full max-w-[min(460px,100%)] min-w-0 flex-col overflow-hidden rounded-[20px] bg-surface-2 ab-edge', gone && 'opacity-70')}
     >
-      <span aria-hidden className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-[var(--rc)]" />
-      <div className="flex items-start gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[color-mix(in_srgb,var(--rc)_18%,transparent)] text-[var(--rc)]">
-          <Icon icon={gone ? Trash2 : CalendarClock} size={18} />
+      {/* the band: a wash of the bot's colour fading down */}
+      <div className="flex min-w-0 items-center gap-3 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--rc)_14%,transparent),transparent)] px-3.5 pt-3.5 pb-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--rc)] text-white shadow-[0_2px_8px_color-mix(in_srgb,var(--rc)_45%,transparent)]">
+          <Icon icon={gone ? Trash2 : CalendarClock} size={17} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn('truncate text-copy font-semibold text-fg', gone && 'line-through')}>{r.name}</span>
-          <span className="truncate text-note text-muted">{gone ? t('routineCard.deleted') : full ? cronToHuman(full.schedule) : ''}</span>
-        </span>
-        {full ? (
-          <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', full.enabled ? 'bg-[color-mix(in_srgb,var(--ab-accent)_16%,transparent)] text-accent' : 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-muted')}>
-            {full.enabled ? t('routineCard.on') : t('routineCard.paused')}
+          <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
+            {full ? <span className={cn('size-1.5 shrink-0 rounded-full', full.enabled ? 'bg-[var(--ab-success,#22c55e)]' : 'bg-fg/30')} title={full.enabled ? t('routineCard.on') : t('routineCard.paused')} /> : null}
+            <span className="truncate">{gone ? t('routineCard.deleted') : full ? `${cronToHuman(full.schedule)}${full.enabled ? '' : ` · ${t('routineCard.paused')}`}` : ''}</span>
           </span>
-        ) : null}
+        </span>
+        {full ? <Stub ts={next} /> : null}
       </div>
       {full ? (
         <>
-          <p className="line-clamp-2 text-ui break-words text-fg-2 [overflow-wrap:anywhere]">{full.prompt}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
-            {bot ? <span className="flex min-w-0 items-center gap-1.5"><BotAvatar bot={bot} size={16} still />{bot.name}</span> : null}
-            {next ? <span className="flex items-center gap-1"><Icon icon={Calendar} size={12} />{t('routineCard.next', { when: when(next) })}</span> : null}
+          {/* the perforation: a dashed line between two notches cut in the card's sides */}
+          <div aria-hidden className="relative h-0">
+            <span className="absolute -start-2 -top-2 size-4 rounded-full bg-[var(--ab-content)]" />
+            <span className="absolute -end-2 -top-2 size-4 rounded-full bg-[var(--ab-content)]" />
+            <span className="absolute inset-x-4 top-0 border-t border-dashed border-[color-mix(in_srgb,var(--ab-fg)_16%,transparent)]" />
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Button size="xs" variant="outline" icon={Pencil} onClick={() => { setState({ selectedBotId: full.botId }); ui.openModal({ kind: 'routine', routineId: full.id }); }}>{t('routines.row.edit')}</Button>
-            <Button size="xs" variant="ghost" icon={Play} disabled={ran} onClick={() => void runNow()}>{ran ? t('routineCard.started') : t('planning.runNow')}</Button>
-            <Button size="xs" variant="ghost" icon={Calendar} onClick={() => ui.openPage('planning')}>{t('nav.page.planning')}</Button>
+          <div className="flex min-w-0 flex-col gap-2.5 px-3.5 pt-3 pb-3">
+            <p className="line-clamp-2 text-ui break-words text-fg-2 [overflow-wrap:anywhere]">{full.prompt}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {bot ? <span className="me-auto flex min-w-0 items-center gap-1.5 text-note text-muted"><BotAvatar bot={bot} size={16} still />{bot.name}</span> : null}
+              <Button size="xs" variant="ghost" icon={Calendar} onClick={() => ui.openPage('planning')}>{t('nav.page.planning')}</Button>
+              <Button size="xs" variant="ghost" icon={Play} disabled={ran} onClick={() => void runNow()}>{ran ? t('routineCard.started') : t('planning.runNow')}</Button>
+              <Button size="xs" variant="outline" icon={Pencil} onClick={() => { setState({ selectedBotId: full.botId }); ui.openModal({ kind: 'routine', routineId: full.id }); }}>{t('routines.row.edit')}</Button>
+            </div>
           </div>
         </>
       ) : null}

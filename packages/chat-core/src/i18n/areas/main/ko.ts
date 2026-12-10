@@ -254,6 +254,8 @@ export default {
   'main.goals.errorWith': '오류가 발생했습니다: {error}',
   'main.goals.error': '오류가 발생했습니다',
   'main.goals.usedTurns': '{count}턴을 모두 사용했습니다',
+  'main.goals.limitWait': "{limit} 한도 초기화 대기 중: {time}에 계속",
+  'notify.goals.milestone': "{name}이(가) 단계를 마쳤습니다",
   'main.goals.outOfTime': '시간이 다 되었습니다',
   'notify.goals.pausedTitle': '{name}이(가) 목표를 일시 중지했습니다',
   'notify.goals.pausedTurns': '{count}턴을 모두 사용했습니다. 계속하려면 재개하세요.',

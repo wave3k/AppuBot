@@ -105,7 +105,7 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
   if (!open) return null;
   const step = (d: number) => { if (count) setAt((a) => (a + d + count) % count); };
   return (
-    <div role="search" className="glass-popover ab-pill squircle absolute top-2 end-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pe-1 ps-3">
+    <div role="search" className="glass-popover ab-pop ab-pill squircle absolute top-2 end-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pe-1 ps-3">
       <Icon icon={Search} size={14} className="shrink-0 text-muted" />
       <input
         ref={input}

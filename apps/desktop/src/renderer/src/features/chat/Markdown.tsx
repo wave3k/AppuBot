@@ -85,8 +85,17 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
   const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
   const code = hastText(codeEl ?? node).replace(/\n$/, '');
+  return <CodeView code={code} fence={fence} className="chat-markdown-codeblock" />;
+}
+
+/**
+ * Code in the app's frame (language label, line numbers, soft wrap, copy), highlighted by Shiki; `mermaid` draws as a
+ * diagram once it isn't streaming, with its source a click away. `label` replaces the language in the header (a
+ * filename); `wrapped` starts with soft wrap on.
+ */
+export function CodeView({ code, fence, label, wrapped = false, className }: { code: string; fence?: string; label?: string; wrapped?: boolean; className?: string }) {
   const t = useT();
-  const [wrap, setWrap] = useState(false);
+  const [wrap, setWrap] = useState(wrapped);
   // ```mermaid draws as a diagram once the reply stops streaming; until then, or if it can't be drawn, it's code
   const streaming = useContext(StreamingCtx);
   const diagram = useMermaid(code, fence?.toLowerCase() === 'mermaid' && !streaming);
@@ -95,11 +104,11 @@ function CodeBlock({ node }: { node?: HastNode }) {
   return (
     <CodeFrame
       code={code}
-      label={fence || 'text'}
+      label={label || fence || 'text'}
       wrap={wrap}
       // a drawn diagram isn't lines of code
       showLineNumbers={!drawn}
-      className="chat-markdown-codeblock"
+      className={className}
       actions={(
         <>
           {diagram?.ok ? (

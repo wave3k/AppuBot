@@ -260,6 +260,8 @@ export default {
   'main.goals.errorWith': 'Произошла ошибка: {error}',
   'main.goals.error': 'Произошла ошибка',
   'main.goals.usedTurns': 'израсходованы ходы: {count}',
+  'main.goals.limitWait': "Ждёт сброса лимита {limit}: продолжит в {time}",
+  'notify.goals.milestone': "{name} прошёл этап",
   'main.goals.outOfTime': 'время вышло',
   'notify.goals.pausedTitle': '{name} приостановил цель',
   'notify.goals.pausedTurns': 'Израсходованы ходы: {count}. Возобновите, чтобы продолжить.',

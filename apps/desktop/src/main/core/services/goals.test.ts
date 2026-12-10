@@ -103,4 +103,41 @@ describe('goals', () => {
     const groupThread = core.services.threads.create({ botId: ada.id, source: 'group', groupId: g.id });
     expect(() => core.services.goals.start(groupThread.id, 'x')).toThrow(/group/);
   });
+
+  it('carries on from where the bot saved its progress, and tells the user of a milestone it marks', async () => {
+    prompts.length = 0;
+    const told: string[] = [];
+    const off = core.ctx.bus.on((e) => { if (e.event === 'notification') told.push(JSON.stringify(e.payload)); });
+    onGoalTurn = (n, id) => {
+      if (n === 1) core.services.goals.progress(id, { done: 'Read 40 invoices (list in invoices.md)', next: 'Write the summary table', decisions: 'Group by client', notify: true });
+      if (n === 2) core.services.goals.finish(id, 'done', 'Table in invoices.md');
+      return `Step ${n}.`;
+    };
+    core.services.goals.start(threadOf, 'Summarise the invoices', 5);
+    await until(() => thread().goal?.status === 'done');
+    expect(prompts[1]).toContain('Where you left off');
+    expect(prompts[1]).toContain('- Done: Read 40 invoices (list in invoices.md)\n- Next: Write the summary table\n- Decided: Group by client');
+    expect(thread().goal?.checkpoint).toMatchObject({ done: 'Read 40 invoices (list in invoices.md)', next: 'Write the summary table' });
+    off();
+    await core.services.goals.act(threadOf, 'clear');
+  });
+
+  it('waits for an agent\'s plan limit to reset instead of running into it', async () => {
+    prompts.length = 0;
+    const limits = core.services.limits as unknown as { list: (scope?: string) => unknown[] };
+    const was = limits.list;
+    const resetsAt = Date.now() + 2 * 3_600_000;
+    limits.list = () => [{ providerId: ada.providerId, status: 'ok', windows: [{ id: 'five_hour', label: '5-hour', usedPercent: 99, resetsAt, scope: { kind: 'rest' } }] }];
+    try {
+      core.services.goals.start(threadOf, 'Big job', 5);
+      await until(() => !!thread().goal?.resumeAt);
+      expect(prompts).toHaveLength(0);
+      expect(thread().goal).toMatchObject({ status: 'active', resumeAt: resetsAt });
+      expect(thread().goal?.note).toContain('5-hour');
+    } finally {
+      limits.list = was;
+      await core.services.goals.act(threadOf, 'stop');
+      await core.services.goals.act(threadOf, 'clear');
+    }
+  });
 });

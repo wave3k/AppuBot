@@ -260,6 +260,8 @@ export default {
   'main.goals.errorWith': 'Сталася помилка: {error}',
   'main.goals.error': 'Сталася помилка',
   'main.goals.usedTurns': 'використано ходи: {count}',
+  'main.goals.limitWait': "Чекає скидання ліміту {limit}: продовжить о {time}",
+  'notify.goals.milestone': "{name} пройшов етап",
   'main.goals.outOfTime': 'час вичерпано',
   'notify.goals.pausedTitle': '{name} призупинив ціль',
   'notify.goals.pausedTurns': 'Використано ходи: {count}. Відновіть, щоб продовжити.',
