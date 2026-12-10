@@ -1334,4 +1334,5 @@ export const en = {
   'dashboard.refreshFailed': 'The last refresh failed',
   'dashboard.saveFailed': 'Couldn’t save the dashboard',
   'dashboard.outdated': 'This computer’s AppuBot is too old for the dashboard: update it first',
+  'dashboard.unreachable': "That computer’s dashboard can’t be reached",
 } as const;

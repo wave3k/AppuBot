@@ -1339,4 +1339,5 @@ export default {
   'dashboard.refreshFailed': 'Ostatnie odświeżenie nie powiodło się',
   'dashboard.saveFailed': 'Nie udało się zapisać pulpitu',
   'dashboard.outdated': 'AppuBot na tym komputerze jest za stary na pulpit: najpierw go zaktualizuj',
+  'dashboard.unreachable': "Nie można połączyć się z pulpitem tego komputera",
 } satisfies Translation<typeof en>;

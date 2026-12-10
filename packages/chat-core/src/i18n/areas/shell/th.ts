@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': 'รีเฟรชครั้งล่าสุดล้มเหลว',
   'dashboard.saveFailed': 'บันทึกแดชบอร์ดไม่ได้',
   'dashboard.outdated': 'AppuBot ในคอมพิวเตอร์นี้เก่าเกินไปสำหรับแดชบอร์ด: อัปเดตก่อน',
+  'dashboard.unreachable': "ไม่สามารถเข้าถึงแดชบอร์ดของคอมพิวเตอร์นั้นได้",
 } satisfies Translation<typeof en>;

@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': '上次刷新失败',
   'dashboard.saveFailed': '无法保存仪表板',
   'dashboard.outdated': '此电脑上的 AppuBot 版本太旧，无法使用仪表板：请先更新',
+  'dashboard.unreachable': "无法连接到该电脑的仪表板",
 } satisfies Translation<typeof en>;

@@ -438,6 +438,10 @@ export const Methods = {
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
        */
       clientId: z.string().max(100).optional(),
+      /** an earlier message of the same chat this one answers (`Message.replyTo`) */
+      replyTo: z.object({ messageId: Id }).optional(),
+      /** a message of another chat passed on here, `text` being what the person says about it (`Message.forwarded`) */
+      forward: z.object({ threadId: Id, messageId: Id }).optional(),
     }).refine((p) => !!(p.botId || p.threadId), { message: 'botId or threadId is required' }),
     result: z.object({ userMessage: MessageSchema, agentMessageId: Id }),
   },

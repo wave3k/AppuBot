@@ -50,7 +50,7 @@ describe('groups', () => {
     expect(two).toContain('The bot Lead Scout wrote:\nDone B');
     expect(joinGroupMessages([{ from: { kind: 'bot', name: 'Bo' }, text: 'A' }, { from: { kind: 'user' }, text: 'B' }])).toBe('Bo: A\n\nYou: B');
     expect(joinGroupMessages([{ from: { kind: 'user' }, text: 'Just me' }])).toBe('Just me');
-    expect(renderBotMessagePreface({ from: ada, you: bo, waits: true })).toContain('Ada is waiting for your reply');
+    expect(renderBotMessagePreface({ from: ada, you: bo, waits: true })).toContain('Ada gets your whole reply (it is waiting for it)');
     expect(isNoReply(' NO_REPLY. ')).toBe(true);
     expect(isNoReply('No reply needed, but here is a thing')).toBe(false);
     expect(replyTextOf({ parts: [{ type: 'text', text: 'Done. ' }, { type: 'tool_call', toolCallId: 't', title: 'x', kind: 'other', status: 'completed', content: [], locations: [] } as never, { type: 'text', text: 'All good.' }], status: 'complete' })).toBe('Done.\n\nAll good.');

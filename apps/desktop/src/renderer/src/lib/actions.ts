@@ -312,10 +312,11 @@ export async function answerForm(questionId: string, values: Record<string, Form
  */
 export async function sendMessage(
   botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[] = [],
-  opts: { blobs?: File[]; direct?: boolean } = {},
+  opts: { blobs?: File[]; direct?: boolean; replyTo?: Message['replyTo']; forwarded?: Message['forwarded'] } = {},
 ): Promise<boolean> {
+  const refs = { ...(opts.replyTo ? { replyTo: opts.replyTo } : {}), ...(opts.forwarded ? { forwarded: opts.forwarded } : {}) };
   // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it
-  const waiting = threadId && !images.length && !opts.blobs?.length && text.trim() ? openQuestionIn(threadId) : undefined;
+  const waiting = threadId && !images.length && !opts.blobs?.length && !opts.replyTo && !opts.forwarded && text.trim() ? openQuestionIn(threadId) : undefined;
   if (waiting) {
     void answerQuestion(waiting, text.trim());
     return true;
@@ -325,16 +326,20 @@ export async function sendMessage(
   if (opts.direct || !threadId || isLocalId(botId)) {
     const real = await realId(botId);
     if (!real) return false;
-    return sendNow(real, threadId, text, images);
+    return sendNow(real, threadId, text, images, refs);
   }
-  return !!enqueueSend({ botId, threadId, text, images, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}) });
+  return !!enqueueSend({ botId, threadId, text, images, ...refs, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}) });
 }
 
 /** Send and wait for the computer's answer (no local copy). */
-async function sendNow(botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[]): Promise<boolean> {
+async function sendNow(botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[], refs: { replyTo?: Message['replyTo']; forwarded?: Message['forwarded'] } = {}): Promise<boolean> {
   let res: MethodResult<'chat.send'>;
   try {
-    res = await whenUp(() => rpc('chat.send', { botId, threadId: threadId ?? undefined, text, images }));
+    res = await whenUp(() => rpc('chat.send', {
+      botId, threadId: threadId ?? undefined, text, images,
+      ...(refs.replyTo ? { replyTo: { messageId: refs.replyTo.messageId } } : {}),
+      ...(refs.forwarded ? { forward: { threadId: refs.forwarded.threadId, messageId: refs.forwarded.messageId } } : {}),
+    }));
   } catch (e) {
     toastCallError(e, tr('app.toast.messageNotSent'));
     return false;

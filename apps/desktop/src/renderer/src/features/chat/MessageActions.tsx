@@ -4,15 +4,17 @@
 // alike in either theme. They sit on the bubble's open side: right of the bot's reply, left of your own message,
 // mirrored so react stays nearest the bubble. Each of a reply's bubbles has its own (copy copies that bubble).
 import type { ReactNode } from 'react';
-import { clockHours, intlLocale } from '@appubot/chat-core';
+import { clockHours, intlLocale, isLocalId } from '@appubot/chat-core';
 import type { Message } from '@appubot/protocol';
-import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, type IconComponent } from '../../components/ui/icons';
+import { Clock, CornerUpLeft, Forward, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
 import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
 import { useT } from '../../lib/i18n';
+import { getState, ui } from '../../lib/store';
+import { authorOf, replyTo } from './replyEvents';
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 translate-y-1 scale-95 transition-[opacity,translate,scale] duration-200 ease-out group-hover/msg:opacity-100 group-hover/msg:translate-y-0 group-hover/msg:scale-100 focus-within:opacity-100 focus-within:translate-y-0 focus-within:scale-100 has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:translate-y-0 has-[[aria-expanded=true]]:scale-100 motion-reduce:translate-y-0 motion-reduce:scale-100';
@@ -54,7 +56,30 @@ function sentRows(msg: Message): DetailRow[] {
   }));
 }
 
-export function MessageActions({ text, msg, sent, at, side, replied, className }: {
+/** Reply (the composer of this chat takes the message) and Forward (to another bot), for a message the computer has */
+function RefButtons({ m }: { m: Message }) {
+  const t = useT();
+  if (isLocalId(m.id) || m.status === 'streaming') return null;
+  const reply = () => {
+    const s = getState();
+    const chatBot = s.bots.find((b) => b.id === s.threads.find((x) => x.id === m.threadId)?.botId)?.name ?? '';
+    replyTo(m, authorOf(m, chatBot, t('chat.reply.you')));
+  };
+  return (
+    <>
+      <Tooltip label={t('chat.reply.action')}>
+        <button type="button" aria-label={t('chat.reply.action')} onClick={reply} className={ACTION_BUTTON}><Icon icon={CornerUpLeft} size={14} /></button>
+      </Tooltip>
+      <Tooltip label={t('chat.forward.action')}>
+        <button type="button" aria-label={t('chat.forward.action')} onClick={() => ui.openModal({ kind: 'forward', threadId: m.threadId, messageId: m.id })} className={ACTION_BUTTON}><Icon icon={Forward} size={14} /></button>
+      </Tooltip>
+    </>
+  );
+}
+
+export function MessageActions({ text, msg, sent, at, side, replied, className, noRefs }: {
+  /** no Reply / Forward (a routine's line, which keeps its width even on both sides) */
+  noRefs?: boolean;
   /** what copy copies (no copy button without it) */
   text?: string;
   /** the bot's reply, to react to */
@@ -75,9 +100,11 @@ export function MessageActions({ text, msg, sent, at, side, replied, className }
     : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} />;
   const copy = text?.trim() ? <CopyButton text={text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
+  const target = msg ?? sent;
+  const refs = target && !noRefs ? <RefButtons m={target} /> : null;
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>
-      {side === 'right' ? <>{react}{copy}{more}</> : <>{more}{copy}{react}</>}
+      {side === 'right' ? <>{react}{refs}{copy}{more}</> : <>{more}{copy}{refs}{react}</>}
     </div>
   );
 }

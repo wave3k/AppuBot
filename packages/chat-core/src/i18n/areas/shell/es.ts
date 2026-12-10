@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'Falló la última actualización',
   'dashboard.saveFailed': 'No se pudo guardar el panel',
   'dashboard.outdated': 'El AppuBot de este equipo es demasiado antiguo para el panel: actualízalo primero',
+  'dashboard.unreachable': "No se puede acceder al panel de ese ordenador",
 } satisfies Translation<typeof en>;

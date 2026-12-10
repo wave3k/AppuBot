@@ -1,14 +1,14 @@
 /**
- * Hand-offs in a bot's chat: "@Ledger check this invoice" in the user's chat with Ada goes to Ledger (a turn in its own
- * chat, with the chat's latest messages), its answer comes back into Ada's chat as Ledger's message, and Ada reads it
- * with its next prompt; a reply of Ada's naming Ledger hands off too, and Ledger's answer sends Ada on; bots handing
- * each other messages stop at HANDOFF_HOPS_MAX.
+ * Bots handing each other work (2026-12-10, after OpenBot): "@Ledger check this invoice" in the user's chat with Ada
+ * stays Ada's, with a note to hand Ledger its part with message_bot; message_bot doesn't wait by default, and Ada is
+ * woken once with every answer it waits on; Stop in Ada's chat stops the work it handed out; and a chat's bot can't
+ * keep handing work out without the user.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HANDOFF_HOPS_MAX, type Bot, type Message } from '@appubot/protocol';
+import type { Bot, Message } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -16,7 +16,7 @@ import { silentLogger } from '../util';
 let core: Core;
 let root: string;
 let runtime: FakeRuntime;
-let ada: Bot, ledger: Bot, cy: Bot;
+let ada: Bot, ledger: Bot;
 /** what each bot answers, by the words it gets */
 let says: Record<'Ada' | 'Ledger' | 'Cy', (text: string) => string>;
 /** every prompt each bot got, in order */
@@ -24,8 +24,6 @@ let heard: Record<'Ada' | 'Ledger' | 'Cy', string[]>;
 
 const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 const msgs = (threadId: string): Message[] => core.services.threads.messages(threadId);
-const textOf = (m: Message) => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('');
-const answers = (threadId: string) => msgs(threadId).filter((m) => m.role === 'agent' && m.from && m.status === 'complete');
 const idle = (threadId: string) => !core.services.chat.hasWork(threadId) && !msgs(threadId).some((m) => m.status === 'streaming');
 const send = (threadId: string, text: string) => core.services.chat.send({ threadId, text, attachments: [], images: [] }, 'desktop');
 
@@ -42,11 +40,11 @@ beforeAll(async () => {
   await core.services.providers.refresh();
   ada = core.services.bots.update(core.services.bots.list()[0]!.id, { name: 'Ada' });
   ledger = core.services.bots.create({ name: 'Ledger', providerId: ada.providerId, computerUse: false });
-  cy = core.services.bots.create({ name: 'Cy', providerId: ada.providerId, computerUse: false });
+  core.services.bots.create({ name: 'Cy', providerId: ada.providerId, computerUse: false });
   runtime.reply = (text) => {
-    const who = /named you \(@(\w+)\)/.exec(text)?.[1] as 'Ledger' | 'Cy' | undefined;
-    // every prompt but a hand-off is Ada's in these tests (only Ada's chats are written in)
-    const bot = who ?? 'Ada';
+    // a message Ada sent with message_bot reaches Ledger or Cy in its own chat, with AppuBot's preface naming Ada
+    const asked = text.includes('A message from the bot Ada');
+    const bot = asked ? (/to (Ledger|Cy)\b/.exec(text)?.[1] as 'Ledger' | 'Cy' | undefined) ?? 'Ledger' : 'Ada';
     heard[bot].push(text);
     return says[bot](text);
   };
@@ -67,143 +65,113 @@ beforeEach(async () => {
   heard.Ada = [];
 });
 
-describe('hand-off in a bot’s chat', () => {
-  it('passes a message naming another bot to it, with the chat’s latest messages, and posts its answer as its own', async () => {
-    says.Ada = () => 'Want me to file it?';
-    send(chat, 'I got an invoice from Acme for $420');
-    await until(() => idle(chat));
-    says.Ledger = () => 'It charges VAT twice: $70 too much.';
-    const r = send(chat, '@Ledger check this invoice');
-    // the answer's message is in the chat at once, streaming in Ledger's name: the chat's working row
-    const placeholder = msgs(chat).find((m) => m.id === r.agentMessageId)!;
-    expect(placeholder).toMatchObject({ role: 'agent', from: { botId: ledger.id, name: 'Ledger' } });
-    await until(() => answers(chat).length === 1);
-    const answer = answers(chat)[0]!;
-    expect(answer.id).toBe(r.agentMessageId);
-    expect(textOf(answer)).toBe('It charges VAT twice: $70 too much.');
-    // Ada never took the message; Ledger got it with where it came from and the chat so far
-    expect(heard.Ada).toHaveLength(1);
-    expect(heard.Ledger).toHaveLength(1);
-    const prompt = heard.Ledger[0]!;
-    expect(prompt).toContain('The user named you (@Ledger) in their chat with Ada');
-    expect(prompt).toContain('- The user: I got an invoice from Acme for $420\n- Ada: Want me to file it?');
-    expect(prompt).toContain('The user wrote:\n@Ledger check this invoice');
-    // it ran in Ledger's own chat, as the user's message there (not cutting into anything)
-    const ledgerChat = core.services.threads.chatFor(ledger.id).id;
-    expect(msgs(ledgerChat).find((m) => m.role === 'user' && textOf(m) === '@Ledger check this invoice')).toMatchObject({ via: 'desktop' });
-    expect(core.services.threads.require(ledgerChat).botId).toBe(ledger.id);
+const bridge = () => core.services.agentBridge;
+const ask = (to: string, text: string, wait?: boolean) => bridge().messageBot({ threadId: chat, botId: ada.id }, { bot: to, text, ...(wait === undefined ? {} : { wait }) });
 
-    // Ada reads the exchange with the user's next message
-    send(chat, 'Thanks, so what do I pay?');
-    await until(() => heard.Ada.length === 2 && idle(chat));
-    expect(heard.Ada[1]).toContain('- The user: @Ledger check this invoice\n- Ledger: It charges VAT twice: $70 too much.');
-    expect(heard.Ada[1]).not.toContain('I got an invoice from Acme');
-    // and only once: the message after doesn't repeat it
-    send(chat, 'ok');
-    await until(() => heard.Ada.length === 3 && idle(chat));
-    expect(heard.Ada[2]).not.toContain('Ledger:');
-  });
-
-  it('changes nothing for a message that names no other bot', async () => {
-    send(chat, 'Hello @Ada, how are you? mail me at x@ledger.com');
+describe('bots handing each other work', () => {
+  it('keeps a message naming another bot for the chat’s own bot, with a note to hand it its part', async () => {
+    send(chat, '@Ledger check the Acme invoice');
     await until(() => heard.Ada.length === 1 && idle(chat));
     expect(heard.Ledger).toHaveLength(0);
     expect(msgs(chat).some((m) => m.from)).toBe(false);
+    expect(heard.Ada[0]).toContain(`names another bot: Ledger (id ${ledger.id})`);
+    expect(heard.Ada[0]).toContain('hand each of them the part that is theirs with message_bot');
+    expect(heard.Ada[0]).toContain('@Ledger check the Acme invoice');
   });
 
-  it('asks the chat’s own bot too when the message names it as well', async () => {
-    send(chat, '@Ada and @Ledger, both of you: hi');
-    await until(() => answers(chat).length === 1 && heard.Ada.length === 1 && idle(chat));
-    // the words passed to Ledger name Ada too, but they are Ledger's to answer, not handed on again
-    expect(heard.Ledger).toHaveLength(1);
-    expect(heard.Ada[0]).toContain('@Ada and @Ledger, both of you: hi');
-    expect(heard.Ada[0]).not.toContain('named you');
-    expect(heard.Ledger).toHaveLength(1);
+  it('adds no note to a message that names no other bot', async () => {
+    send(chat, 'Hello @Ada, mail me at x@ledger.com');
+    await until(() => heard.Ada.length === 1 && idle(chat));
+    expect(heard.Ada[0]).not.toContain('names another bot');
   });
 
-  it('hands off from a bot’s reply, and the answer sends the bot that asked on', async () => {
-    says.Ada = (t) => (t.includes('Ledger answered in this chat') ? 'All set: you owe $350.' : '@Ledger can you total the Acme invoice?');
-    says.Ledger = () => 'Total: $350.';
-    send(chat, 'Sort out the Acme invoice');
-    await until(() => heard.Ada.length === 2 && idle(chat));
-    expect(heard.Ledger[0]).toContain('Ada named you (@Ledger) in its chat with the user');
-    expect(heard.Ledger[0]).toContain('Ada wrote:\n@Ledger can you total the Acme invoice?');
-    // Ada carries on with Ledger's answer in front of it
-    expect(heard.Ada[1]).toContain('- Ledger: Total: $350.');
-    const chatMsgs = msgs(chat).filter((m) => m.role === 'agent' && textOf(m));
-    expect(chatMsgs.map((m) => [m.from?.name ?? 'Ada', textOf(m)])).toEqual([
-      ['Ada', '@Ledger can you total the Acme invoice?'],
-      ['Ledger', 'Total: $350.'],
-      ['Ada', 'All set: you owe $350.'],
-    ]);
-    // Ledger's chat shows it came from Ada
-    const ledgerChat = core.services.threads.chatFor(ledger.id).id;
-    expect(msgs(ledgerChat).filter((m) => m.role === 'user').at(-1)).toMatchObject({ via: 'bot', from: { botId: ada.id, name: 'Ada' } });
+  it('sends without waiting, and wakes the bot that asked once every answer is in', async () => {
+    says.Ledger = () => 'Status: done\nResult: VAT charged twice, $70 too much.\nEvidence: line 4';
+    says.Cy = () => 'Status: done\nResult: Paid on the 3rd.\nEvidence: none';
+    says.Ada = (t) => (t.includes('answered') ? 'Ledger and Cy are done.' : 'ok');
+    const one = await ask('Ledger', 'Goal: check the Acme invoice, to Ledger');
+    const two = await ask('Cy', 'Goal: was it paid? to Cy');
+    expect(one).toMatchObject({ reply: null, timedOut: false });
+    expect(two).toMatchObject({ reply: null, timedOut: false });
+    await until(() => heard.Ada.length === 1 && idle(chat));
+    // one wake with both answers, as reports
+    const woke = heard.Ada[0]!;
+    expect(woke).toContain('the bots you handed work to answered');
+    expect(woke).toContain('## Ledger\nStatus: done\nResult: VAT charged twice');
+    expect(woke).toContain('## Cy\nStatus: done\nResult: Paid on the 3rd.');
+    // the asked bot read a request it reports back on, not orders
+    expect(heard.Ledger[0]).toContain('end with a short report for it: "Status: done | partial | blocked"');
+    expect(heard.Ledger[0]).toContain('Only the user approves anything risky');
   });
 
-  it('passes an answer naming a third bot on to it, and stops bots handing back and forth at the cap', async () => {
-    says.Ledger = () => '@Cy over to you';
-    says.Cy = () => 'Cy did it.';
-    send(chat, '@Ledger start this');
-    await until(() => answers(chat).length === 2 && idle(chat));
-    expect(answers(chat).map((m) => m.from?.name)).toEqual(['Ledger', 'Cy']);
-    expect(heard.Cy[0]).toContain('Ledger named you (@Cy) in its chat with the user');
-    // Cy was asked by Ledger, not Ada: its plain answer sends nobody on
+  it('still waits when asked to, and returns the answer', async () => {
+    says.Ledger = () => 'Status: done\nResult: 42';
+    const r = await ask('Ledger', 'quick: how much? to Ledger', true);
+    expect(r.reply).toContain('Result: 42');
+    await new Promise((res) => setTimeout(res, 100));
     expect(heard.Ada).toHaveLength(0);
-
-    // Ada and Ledger hand it to each other forever: the hand-offs stop after HANDOFF_HOPS_MAX bot messages
-    says.Ada = () => '@Ledger your turn';
-    says.Ledger = () => '@Ada your turn';
-    const before = msgs(chat).length;
-    send(chat, 'go');
-    await until(() => msgs(chat).some((m) => m.parts.some((p) => p.type === 'system' && p.text.startsWith('Paused'))), 10_000);
-    await until(() => idle(chat));
-    const bots = msgs(chat).slice(before).filter((m) => m.role === 'agent' && textOf(m));
-    expect(bots).toHaveLength(HANDOFF_HOPS_MAX);
-    expect(bots.map((m) => m.from?.name ?? 'Ada')).toEqual(Array.from({ length: HANDOFF_HOPS_MAX }, (_, i) => (i % 2 ? 'Ledger' : 'Ada')));
   });
 
-  it('caps the turns one message sets off when bots name several others, not only how deep they go', async () => {
-    says.Ada = () => '@Ledger and @Cy, over to you';
-    says.Ledger = () => '@Ada and @Cy, as you said';
-    says.Cy = () => '@Ada and @Ledger, as you said';
-    const before = msgs(chat).length;
-    send(chat, 'go');
-    await until(() => msgs(chat).some((m) => m.parts.some((p) => p.type === 'system' && p.text.startsWith('Paused'))), 10_000);
-    await until(() => idle(chat) && !core.services.chat.hasWork(core.services.threads.chatFor(ledger.id).id) && !core.services.chat.hasWork(core.services.threads.chatFor(cy.id).id), 10_000);
-    await new Promise((r) => setTimeout(r, 200));
-    const after = msgs(chat).slice(before);
-    expect(after.filter((m) => m.role === 'agent' && textOf(m)).length).toBeLessThanOrEqual(HANDOFF_HOPS_MAX);
-    expect(after.filter((m) => m.parts.some((p) => p.type === 'system' && p.text.startsWith('Paused')))).toHaveLength(1);
-  });
-
-  it('stops the hand-off from the chat it came from', async () => {
-    send(chat, '@Ledger slow work please');
-    const ledgerChat = core.services.threads.chatFor(ledger.id).id;
+  it('stops the work it handed out when Stop is pressed in its chat, and doesn’t wake it', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((res) => { release = res; });
+    says.Ledger = () => 'late';
+    const was = runtime.reply;
+    runtime.reply = async (text, sid) => { if (text.includes('A message from the bot Ada')) await held; return was!(text, sid); };
+    const r = await ask('Ledger', 'Goal: a long job, to Ledger');
+    const ledgerChat = r.threadId;
     await until(() => core.services.chat.isBusy(ledgerChat));
     await core.services.chat.cancel(chat);
-    await until(() => idle(chat) && !core.services.chat.isBusy(ledgerChat));
-    expect(msgs(chat).filter((m) => m.from).at(-1)).toMatchObject({ status: 'cancelled', parts: [] });
+    await until(() => !core.services.chat.isBusy(ledgerChat));
+    release();
+    runtime.reply = was;
+    await new Promise((res) => setTimeout(res, 150));
+    expect(heard.Ada).toHaveLength(0);
   });
 
-  it('doesn’t send the bot that handed it over on when the hand-off is stopped', async () => {
-    const ledgerChat = core.services.threads.chatFor(ledger.id).id;
-    says.Ada = () => '@Ledger slow work please';
-    send(chat, 'ask Ledger');
-    await until(() => core.services.chat.isBusy(ledgerChat));
-    const adaTurns = heard.Ada.length;
-    await core.services.chat.cancel(ledgerChat);
+  it('stops a chat’s bot handing work out again and again without the user', async () => {
+    says.Ledger = () => 'done';
+    // counted from the user's last message in the chat (the tests before left some)
+    send(chat, 'go');
     await until(() => idle(chat));
-    await new Promise((r) => setTimeout(r, 200));
-    expect(heard.Ada).toHaveLength(adaTurns);
+    for (let i = 0; i < 8; i++) await ask('Ledger', `job ${i}, to Ledger`);
+    await expect(ask('Ledger', 'one more, to Ledger')).rejects.toThrow(/stop here and tell the user/);
+    // a new message of the user's starts the count again
+    send(chat, 'carry on');
+    await until(() => idle(chat));
+    await expect(ask('Ledger', 'again, to Ledger')).resolves.toMatchObject({ reply: null });
+  });
+});
+
+describe('replying to a message, and forwarding one', () => {
+  it('keeps what a message replies to, and gives the bot that message in full', async () => {
+    says.Ada = () => 'Plan: 1. draft the mail 2. send it on Monday';
+    send(chat, 'what is the plan?');
+    await until(() => heard.Ada.length === 1 && idle(chat));
+    const reply = msgs(chat).filter((m) => m.role === 'agent').at(-1)!;
+    says.Ada = () => 'ok';
+    const r = core.services.chat.send({ threadId: chat, text: 'make it Tuesday', attachments: [], images: [], replyTo: { messageId: reply.id } }, 'desktop');
+    expect(r.userMessage.replyTo).toMatchObject({ messageId: reply.id, role: 'agent', name: 'Ada', excerpt: 'Plan: 1. draft the mail 2. send it on Monday' });
+    await until(() => heard.Ada.length === 2 && idle(chat));
+    expect(heard.Ada[1]).toContain('replies to your earlier reply');
+    expect(heard.Ada[1]).toContain('> Plan: 1. draft the mail 2. send it on Monday');
+    expect(heard.Ada[1]).toContain('make it Tuesday');
   });
 
-  it('reads a stopped hand-off as stopped', async () => {
-    send(chat, '@Ledger slow work please');
+  it('passes a message of another chat on, with the user’s words about it', async () => {
     const ledgerChat = core.services.threads.chatFor(ledger.id).id;
-    await until(() => core.services.chat.isBusy(ledgerChat));
-    await core.services.chat.cancel(ledgerChat);
-    await until(() => idle(chat));
-    expect(msgs(chat).filter((m) => m.from).at(-1)).toMatchObject({ status: 'cancelled', parts: [] });
+    const said: Message = { id: `msg_fwd${Date.now()}`, threadId: ledgerChat, role: 'agent', parts: [{ type: 'text', text: 'Invoice total: $420' }], status: 'complete', via: 'desktop', createdAt: Date.now(), updatedAt: Date.now() };
+    core.services.threads.addMessage(said);
+    const r = core.services.chat.send({ threadId: chat, text: 'pay this one', attachments: [], images: [], forward: { threadId: ledgerChat, messageId: said.id } }, 'desktop');
+    expect(r.userMessage.forwarded).toMatchObject({ messageId: said.id, threadId: ledgerChat, role: 'agent', name: 'Ledger', chat: 'Ledger', text: 'Invoice total: $420' });
+    await until(() => heard.Ada.length === 1 && idle(chat));
+    expect(heard.Ada[0]).toContain('forwarded you a message from Ledger in the user\'s chat with Ledger');
+    expect(heard.Ada[0]).toContain('> Invoice total: $420');
+    expect(heard.Ada[0]).toContain('pay this one');
+    // with no words of the user's, it still goes
+    const bare = core.services.chat.send({ threadId: chat, text: '', attachments: [], images: [], forward: { threadId: ledgerChat, messageId: said.id } }, 'desktop');
+    expect(bare.userMessage.parts).toEqual([]);
+    await until(() => heard.Ada.length === 2 && idle(chat));
+    expect(heard.Ada[1]).toContain('The user added nothing');
   });
 });

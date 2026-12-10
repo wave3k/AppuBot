@@ -364,6 +364,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
       {failed ? <div className={answer.length ? 'mt-1.5' : undefined}><FailureCard msg={msg} botName={ctx.botName} /></div> : null}
       {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
+      {/* the routines the bot listed, made, changed or deleted: cards inside the reply, so they keep its spacing */}
+      <RoutineCards msg={msg} botId={ctx.botId} className={answer.length || failed ? 'mt-1.5' : undefined} />
       {/* your reaction stays visible under the reply; click it to take it back */}
       {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div> : null}
       {answerText && !answers ? (
@@ -466,8 +468,6 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
             <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
           </HandoffAnswer>
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
-      {/* the routines the bot listed, made, changed or deleted, as cards under the reply */}
-      {!streaming ? <RoutineCards msg={msg} botId={botId} /> : null}
     </div>
   );
 });

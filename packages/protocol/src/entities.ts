@@ -711,6 +711,18 @@ export const MessageSchema = z.object({
   routine: z.object({ id: Id, name: z.string() }).optional(),
   reactions: z.array(ReactionSchema).optional(),
   /**
+   * The earlier message of this chat a user message answers (the chat's "Reply"): who wrote it and its start, as it was
+   * then. The bot gets the message itself with the turn (chat-core `renderReplyNote`); the apps draw the start above the
+   * bubble, and a press goes to it. An app from before replies shows the message alone.
+   */
+  replyTo: z.object({ messageId: Id, role: z.enum(['user', 'agent']), name: z.string(), excerpt: z.string() }).optional(),
+  /**
+   * A message from another chat the person passed on here (the chat's "Forward"), with what they wrote about it as the
+   * message's own text: where it comes from (the chat, its bot, who wrote it) and its words, as they were then. The
+   * bot gets them with the turn (chat-core `renderForwardNote`); the apps draw them as a card in the bubble.
+   */
+  forwarded: z.object({ messageId: Id, threadId: Id, role: z.enum(['user', 'agent']), name: z.string(), chat: z.string(), text: z.string() }).optional(),
+  /**
    * What the person may want next, in their words: up to four short lines the bot wrote at the end of this reply
    * (chat-core followUps.ts; the computer takes them out of the text). The apps offer them as pills under the chat's
    * newest message, where a tap sends the line as the person's next message. Absent on a reply without any, and from

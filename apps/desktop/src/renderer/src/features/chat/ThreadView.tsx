@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { currentChat, type PermissionRequest } from '@appubot/protocol';
+import { currentChat, type Message, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
@@ -156,10 +156,10 @@ export function ThreadView() {
     if (needsWarm && bot && !bot.id.startsWith('local:') && !thread?.id.startsWith('local:')) rpc('threads.warm', { botId: bot.id, threadId: thread?.id }).catch(() => undefined);
   }, [needsWarm, bot?.id, bot?.providerId, thread?.id]);
 
-  const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[]) => {
+  const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo'] }) => {
     if (!bot) { ui.openModal({ kind: 'new-bot' }); return false; }
     // files for a bot on a remote computer go over first, in the background (lib/outbox.ts)
-    return sendMessage(bot.id, thread?.id ?? null, text, images, files?.length ? { blobs: files } : {});
+    return sendMessage(bot.id, thread?.id ?? null, text, images, { ...(files?.length ? { blobs: files } : {}), ...(refs?.replyTo ? { replyTo: refs.replyTo } : {}) });
   }, [bot, thread?.id]);
 
   // A thread never sits empty: one nobody has written in (made before bots opened their threads, or for a bot another

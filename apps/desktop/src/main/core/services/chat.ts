@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, ecoActive, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, cutText, FORWARD_TEXT_MAX, messageExcerpt, messageWords, namedTeammates, renderForwardNote, renderMentionNote, renderReplyNote, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -366,9 +366,9 @@ export class ChatService {
 
   isBusy(threadId: string): boolean { return !!this.runs.get(threadId)?.inflight; }
   /** The turn running in a thread: whose message it answers (`via`, `from`) and how deep a bots' exchange it is (`hop`). */
-  runningJob(threadId: string): { via: Via; from?: Message['from']; hop?: number } | undefined {
+  runningJob(threadId: string): { via: Via; from?: Message['from']; hop?: number; agentMessageId: string } | undefined {
     const job = this.runs.get(threadId)?.job;
-    return job ? { via: job.via, from: job.userMsg?.from, hop: job.hop } : undefined;
+    return job ? { via: job.via, from: job.userMsg?.from, hop: job.hop, agentMessageId: job.agentMessageId } : undefined;
   }
   /** The thread's agent is in a hidden turn (AppuBot asking what to remember): nothing of it may reach the chat. */
   isHiddenTurn(threadId: string): boolean { return !!this.runs.get(threadId)?.hidden; }
@@ -386,6 +386,38 @@ export class ChatService {
     }
     if (!p.botId) throw new RpcError('invalid_params', 'botId or threadId is required');
     return threads.chatFor(this.ctx.s.bots.require(p.botId).id);
+  }
+
+  /**
+   * `chat.send`'s `replyTo` and `forward`: the message replied to (this chat's) or passed on (another of the user's
+   * chats with a bot), as the new message keeps it, and the note the bot reads about it with the turn.
+   */
+  private messageRefs(thread: Thread, botName: string, p: Pick<MethodParams<'chat.send'>, 'replyTo' | 'forward' | 'text'>): { replyTo?: Message['replyTo']; forwarded?: Message['forwarded']; note?: string } {
+    const out: { replyTo?: Message['replyTo']; forwarded?: Message['forwarded']; note?: string } = {};
+    const notes: string[] = [];
+    const nameOf = (m: Message, chatBot: string) => (m.role === 'user' ? (m.from?.name ?? 'You') : (m.from?.name ?? chatBot));
+    if (p.replyTo) {
+      const m = this.ctx.s.threads.findMessage(thread.id, p.replyTo.messageId);
+      if (!m) throw notFound('Message', p.replyTo.messageId);
+      const name = nameOf(m, botName);
+      out.replyTo = { messageId: m.id, role: m.role, name, excerpt: messageExcerpt(m) };
+      notes.push(renderReplyNote({ role: m.role, name, you: botName, text: messageWords(m), at: m.createdAt }));
+    }
+    if (p.forward) {
+      const from = this.ctx.s.threads.get(p.forward.threadId);
+      // the user's own chats with a bot only (not a group's room or a Telegram chat): what they can see in the app
+      if (!from || from.source === 'channel') throw notFound('Thread', p.forward.threadId);
+      const m = this.ctx.s.threads.findMessage(from.id, p.forward.messageId);
+      if (!m) throw notFound('Message', p.forward.messageId);
+      const chat = this.ctx.s.bots.get(from.botId)?.name ?? from.title;
+      const name = nameOf(m, chat);
+      const words = cutText(messageWords(m), FORWARD_TEXT_MAX);
+      if (!words) throw new RpcError('invalid_params', 'That message has no text to forward');
+      out.forwarded = { messageId: m.id, threadId: from.id, role: m.role, name, chat, text: words };
+      notes.push(renderForwardNote({ role: m.role, name, chat, text: words, comment: !!p.text?.trim() }));
+    }
+    if (notes.length) out.note = notes.join('\n');
+    return out;
   }
 
   /** `quiet`: no "done" notification when the turn ends (a routine that only keeps its result in the chat) */
@@ -422,15 +454,18 @@ export class ChatService {
     }
     for (const img of images) parts.push({ type: 'image', mimeType: img.mimeType, data: img.data });
     for (const rec of attachments) parts.push({ type: 'file', file: this.ctx.s.files.toAttachment(rec) });
-    if (!parts.length) throw new RpcError('invalid_params', 'Message is empty');
+    // a reply to an earlier message of this chat, or a message passed on from another: kept on the message as it is
+    // now, and read by the bot with the turn (chat-core messageRefs.ts)
+    const refs = this.messageRefs(thread, bot.name, p);
+    if (!parts.length && !refs.forwarded) throw new RpcError('invalid_params', 'Message is empty');
 
     const now = Date.now();
     // the thread sent to is the bot's current one now; the one it replaces is left (a Telegram chat or a group's
     // thread never becomes current)
     if (thread.source !== 'channel' && thread.source !== 'group') this.makeCurrent(thread, now);
-    const userMsg: Message = { id: newId('msg'), threadId: thread.id, role: 'user', parts, status: 'complete', via, ...(opts.from ? { from: opts.from } : {}), ...(opts.routine && via === 'routine' ? { routine: opts.routine } : {}), ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now, updatedAt: now };
+    const userMsg: Message = { id: newId('msg'), threadId: thread.id, role: 'user', parts, status: 'complete', via, ...(opts.from ? { from: opts.from } : {}), ...(refs.replyTo ? { replyTo: refs.replyTo } : {}), ...(refs.forwarded ? { forwarded: refs.forwarded } : {}), ...(opts.routine && via === 'routine' ? { routine: opts.routine } : {}), ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(userMsg);
-    if (isDefaultTitle(thread.title) && text.trim()) this.ctx.s.threads.rename(thread.id, autoTitle(text));
+    if (isDefaultTitle(thread.title) && (text.trim() || refs.forwarded)) this.ctx.s.threads.rename(thread.id, autoTitle(text.trim() || refs.forwarded!.text));
     // the user writes here, so what the bot said before is read
     if (via === 'desktop' || via === 'mobile') this.ctx.s.threads.read(thread.id);
 
@@ -442,22 +477,21 @@ export class ChatService {
       return { userMessage: structuredClone(userMsg), agentMessageId: reply.id };
     }
 
-    // "@Ledger check this" in a bot's chat: the other bots it names take it (`HandoffService`), each answer posted here
-    // as that bot's message; the chat's own bot answers only when it is named too. Not a message AppuBot passes on with
-    // words of its own (a hand-off itself, a group's): that one is for the bot it is sent to
-    if ((via === 'desktop' || via === 'mobile') && !opts.preface) {
-      const handed = this.ctx.s.handoffs?.fromUser(thread, userMsg, { images, attachments });
-      if (handed && !handed.chatBot) {
-        if (sentKey) this.sentIds.note(sentKey, { at: now, threadId: thread.id, userMessageId: userMsg.id, agentMessageId: handed.replyId, userMessage: lightMessage(userMsg) });
-        return { userMessage: structuredClone(userMsg), agentMessageId: handed.replyId };
-      }
+    // "@Maple send that email" in Hazel's chat (2026-12-10, the owner's brief, after OpenBot): the message is still
+    // Hazel's. It prepares what it can and hands Maple the part that is Maple's with message_bot, a brief of its own,
+    // and is woken with the answer (chat-core delegation.ts). Not a message AppuBot passes on with words of its own.
+    let mentionNote: string | undefined;
+    if ((via === 'desktop' || via === 'mobile') && !opts.preface && text.includes('@') && thread.source !== 'group') {
+      const named = namedTeammates(text, this.ctx.s.bots.list().map((b) => ({ id: b.id, name: b.name })), thread.botId);
+      if (named.length) mentionNote = renderMentionNote(named);
     }
 
     // a voice note from Telegram is answered in writing too: only the app's voice mode is a live conversation
     const spoken = !!p.voice && via !== 'channel';
+    const preface = [opts.preface, refs.note, mentionNote].filter(Boolean).join('\n') || undefined;
     const job: Job = {
-      userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}),
-      ...(opts.preface ? { preface: opts.preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
+      userMsg, agentMessageId: newId('msg'), text: text.trim() || !refs.forwarded ? text : '(forwarded, no comment)', images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}),
+      ...(preface ? { preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
     };
     this.ctx.s.analytics?.capture('message_sent', { via, agent: agentKind(bot.providerId), attachments: attachments.length, images: p.images?.length ?? 0 });
     this.start(thread.id, job);
@@ -2146,7 +2180,8 @@ export class ChatService {
       if (waiting?.inflight && waiting.queue.length) this.interrupt(waiting);
       return { ok: true };
     }
-    this.ctx.s.handoffs?.stopFor(threadId);
+    // the work its bot handed other bots (message_bot) stops with it
+    this.ctx.s.agentBridge.stopDelegated(threadId);
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };
     for (const job of run.queue.splice(0)) {

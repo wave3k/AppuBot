@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'पिछला रिफ़्रेश विफल रहा',
   'dashboard.saveFailed': 'डैशबोर्ड सहेजा नहीं जा सका',
   'dashboard.outdated': 'इस कंप्यूटर का AppuBot डैशबोर्ड के लिए बहुत पुराना है: पहले अपडेट करें',
+  'dashboard.unreachable': "उस कंप्यूटर का डैशबोर्ड नहीं खुल रहा",
 } satisfies Translation<typeof en>;

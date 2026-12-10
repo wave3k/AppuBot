@@ -437,7 +437,8 @@ server.registerTool('create_bot', { description: B.create_bot.description, input
     return text(`Made ${r.bot.name}. It is in the sidebar, ready for the user.\n\n${json(r)}`);
   } catch (e) { return err(e); }
 });
-server.registerTool('react', { description: B.react.description, inputSchema: B.react.input.shape }, async ({ emoji, message_id }) => {
+// a reaction is small and comes unprompted, as in a messaging app: loaded up front like the memory tools
+server.registerTool('react', { description: B.react.description, inputSchema: B.react.input.shape, _meta: always }, async ({ emoji, message_id }) => {
   try {
     await waitConnected();
     await client.call('agent.react', { emoji, ...(message_id ? { messageId: message_id } : {}) });
@@ -450,7 +451,7 @@ server.registerTool('message_bot', { description: B.message_bot.description, inp
   try {
     await waitConnected();
     const r = await client.call('agent.bots.message', { bot, text: t, ...(wait === undefined ? {} : { wait }), ...(notify === undefined ? {} : { notify }) });
-    const later = notify === false ? 'Its answer stays in its chat.' : 'AppuBot wakes you in this chat with its answer when it comes: you can end your turn now.';
+    const later = notify === false ? 'Its answer stays in its chat.' : 'AppuBot wakes you in this chat with its answer when it comes (with the answers of any other bot you asked): do your own part, tell the user in a line who you asked and what, and end your turn. Don\'t check on it or answer for it meanwhile.';
     if (r.reply === null) return text(r.timedOut ? `${r.bot.name} is still working on it (no reply within the wait). ${later}` : `Sent to ${r.bot.name}. ${later}`);
     return text(`${r.bot.name} replied:\n${r.reply}`);
   } catch (e) { return err(e); }

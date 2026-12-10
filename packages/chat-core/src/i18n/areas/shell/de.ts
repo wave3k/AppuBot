@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'Die letzte Aktualisierung ist fehlgeschlagen',
   'dashboard.saveFailed': 'Das Dashboard konnte nicht gespeichert werden',
   'dashboard.outdated': 'Das AppuBot dieses Computers ist zu alt für das Dashboard: aktualisiere es zuerst',
+  'dashboard.unreachable': "Das Dashboard dieses Computers ist nicht erreichbar",
 } satisfies Translation<typeof en>;

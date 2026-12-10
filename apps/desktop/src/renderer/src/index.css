@@ -500,3 +500,10 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
   .glass-popover, .ab-backdrop-in, .ab-dialog-in, .group\/pill, .bg-unread, .bg-attention, .ab-fade-up, .ab-fade-in, .ab-tile-in, .ab-chip-in, .ab-pop-up, .ab-shimmer, .ab-drift, .ab-drift-2 { animation: none !important; }
   .group\/pill > :first-child, .ab-lean { transform: none !important; }
 }
+
+/* a message gone to from a reply's line (features/chat/replyEvents.ts `goToMessage`): lit up for a moment */
+@keyframes ab-flash {
+  0%, 30% { background-color: color-mix(in srgb, var(--ab-accent) 16%, transparent); }
+  100% { background-color: transparent; }
+}
+.ab-flash { animation: ab-flash 1.5s ease-out; border-radius: 14px; }

@@ -5,8 +5,9 @@
 import { useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
 import { routineFoldText, routinePromptText, type RoutineFold } from '@appubot/chat-core';
-import { ChevronDown, Repeat } from '../../components/ui/icons';
-import { Icon, cn } from '../../components/ui';
+import { Check, ChevronDown, Repeat, Square, X } from '../../components/ui/icons';
+import { Icon, Spinner, cn } from '../../components/ui';
+import { useStore } from '../../lib/store';
 import { ChatMarkdown } from './Markdown';
 import { MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
@@ -18,21 +19,60 @@ function Chevron({ open }: { open: boolean }) {
   return <Icon icon={ChevronDown} size={12} className={cn('shrink-0 transition-transform duration-150', open && 'rotate-180')} />;
 }
 
+/** How a routine's run went: the reply that follows its prompt (none yet: it waits its turn, so it is running too). */
+export type RunState = 'running' | 'done' | 'failed' | 'stopped';
+
+export function useRunState(msg: Pick<Message, 'id' | 'threadId'>): RunState | null {
+  return useStore((s) => {
+    const c = s.convo[msg.threadId];
+    if (!c) return null;
+    const at = c.ids.indexOf(msg.id);
+    if (at < 0) return null;
+    const next = c.ids[at + 1] ? c.byId[c.ids[at + 1]!] : undefined;
+    if (!next) return at === c.ids.length - 1 ? 'running' : null;
+    if (next.role !== 'agent') return null;
+    if (next.status === 'streaming') return 'running';
+    if (next.status === 'error') return 'failed';
+    if (next.status === 'cancelled') return 'stopped';
+    return 'done';
+  });
+}
+
+/** the run's state as a small mark at the end of its line: working, done, failed or stopped */
+export function RunMark({ state }: { state: RunState | null }) {
+  const t = useT();
+  if (!state) return null;
+  const label = t(`chat.routine.state.${state}`);
+  if (state === 'running') return <span role="img" aria-label={label} title={label} className="grid size-4 shrink-0 place-items-center text-accent"><Spinner size={12} /></span>;
+  const look = state === 'done'
+    ? { icon: Check, cls: 'bg-[color-mix(in_srgb,var(--ab-success,#22c55e)_18%,transparent)] text-[var(--ab-success,#22c55e)]' }
+    : state === 'failed'
+      ? { icon: X, cls: 'bg-[color-mix(in_srgb,var(--ab-danger,#ef4444)_18%,transparent)] text-[var(--ab-danger,#ef4444)]' }
+      : { icon: Square, cls: 'bg-fg/10 text-muted' };
+  return (
+    <span role="img" aria-label={label} title={label} className={cn('grid size-4 shrink-0 place-items-center rounded-full', look.cls)}>
+      <Icon icon={look.icon} size={state === 'stopped' ? 8 : 10} strokeWidth={2.5} />
+    </span>
+  );
+}
+
 /** A routine's prompt as one line; pressing it shows the prompt under it. */
 export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const { name, time, prompt } = routinePromptText(msg);
   const reacted = msg.reactions?.some((r) => r.by === 'bot');
+  const state = useRunState(msg);
   return (
     <div className="chat-routine-line flex w-full flex-col items-center">
       <div className="group/msg flex max-w-full min-w-0 items-center gap-1">
         {/* the (i) on the line's left and an empty twin on its right, so the line stays centred */}
-        <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" />
+        <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" noRefs />
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={t(open ? 'chat.routine.hidePrompt' : 'chat.routine.showPrompt', { name, time })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate font-medium text-fg-2">{name}</span>
           <span className="shrink-0 tabular-nums">· {time}</span>
+          <RunMark state={state} />
           <Chevron open={open} />
         </button>
         <span aria-hidden className="w-[52px] shrink-0" />

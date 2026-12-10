@@ -50,6 +50,9 @@ export interface QueuedSend {
   voice?: { recordingId: string; durationMs: number };
   /** the bot was idle when it was sent: its working row goes under the copy */
   withReply?: boolean;
+  /** the message it replies to, and one it passes on (shown on the copy; sent by id) */
+  replyTo?: Message['replyTo'];
+  forwarded?: Message['forwarded'];
   /** when it was sent (or tried again): it looks pending only a second after this */
   sentAt: number;
   state: SendState;
@@ -65,6 +68,7 @@ export function localMessage(q: QueuedSend, after = 0): Message {
 export function localCopies(q: QueuedSend, after = 0): Message[] {
   return localMessages({
     localId: q.localId, threadId: q.threadId, text: q.text, images: q.images, files: q.files, ...(q.voice ? { voice: q.voice } : {}),
+    ...(q.replyTo ? { replyTo: q.replyTo } : {}), ...(q.forwarded ? { forwarded: q.forwarded } : {}),
     at: localTime(q.sentAt, after), withReply: !!q.withReply && q.state !== 'failed', via: 'desktop',
   });
 }
@@ -153,6 +157,8 @@ export interface SendInput {
   blobs?: File[];
   /** the bot is idle: a working row goes under the copy */
   withReply?: boolean;
+  replyTo?: Message['replyTo'];
+  forwarded?: Message['forwarded'];
 }
 
 /** Queue a message to the computer on screen: its copy shows at once, it goes once the computer answers. */
@@ -322,7 +328,11 @@ export function pumpOutbox(now = Date.now()): void {
             continue;
           }
           patch(cur.localId, { state: 'sending' });
-          const res = await c.call('chat.send', { botId: cur.botId, threadId: cur.threadId, text: cur.text, images: cur.images, attachments, clientId: cur.localId });
+          const res = await c.call('chat.send', {
+            botId: cur.botId, threadId: cur.threadId, text: cur.text, images: cur.images, attachments, clientId: cur.localId,
+            ...(cur.replyTo ? { replyTo: { messageId: cur.replyTo.messageId } } : {}),
+            ...(cur.forwarded ? { forward: { threadId: cur.forwarded.threadId, messageId: cur.forwarded.messageId } } : {}),
+          });
           waitingSince.delete(cur.localId);
           const latest = useOutbox.getState().sends[cur.localId] ?? cur;
           if (useOutbox.getState().sends[cur.localId]) patch(cur.localId, null);

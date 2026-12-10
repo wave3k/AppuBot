@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': 'Penyegaran terakhir gagal',
   'dashboard.saveFailed': 'Tidak dapat menyimpan dasbor',
   'dashboard.outdated': 'AppuBot di komputer ini terlalu lama untuk dasbor: perbarui dulu',
+  'dashboard.unreachable': "Dasbor komputer itu tidak dapat dijangkau",
 } satisfies Translation<typeof en>;

@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'De laatste vernieuwing is mislukt',
   'dashboard.saveFailed': 'Kon het dashboard niet opslaan',
   'dashboard.outdated': 'De AppuBot van deze computer is te oud voor het dashboard: werk hem eerst bij',
+  'dashboard.unreachable': "Het dashboard van die computer is niet bereikbaar",
 } satisfies Translation<typeof en>;

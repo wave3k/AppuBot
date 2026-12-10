@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'A última atualização falhou',
   'dashboard.saveFailed': 'Não foi possível salvar o painel',
   'dashboard.outdated': 'O AppuBot deste computador é antigo demais para o painel: atualize-o primeiro',
+  'dashboard.unreachable': "Não foi possível acessar o painel desse computador",
 } satisfies Translation<typeof en>;

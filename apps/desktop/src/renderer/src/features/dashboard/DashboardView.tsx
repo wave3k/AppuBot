@@ -18,6 +18,7 @@ import { ChatMarkdown } from '../chat/Markdown';
 import { DashboardChart } from './DashboardChart';
 import { HtmlBody, ImageBody, ProgressBody, Sparkline } from './DashboardBits';
 import { loadDashboard, useDashboard } from './dashboardData';
+import { useCloudLink } from '../cloud/cloudClient';
 
 const ROW_H = 76;
 const GAP = 12;
@@ -42,7 +43,13 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
   return [ref, w];
 }
 
-export function DashboardView({ standalone = false }: { standalone?: boolean }) {
+export function DashboardView({ standalone = false, hold, holdError }: {
+  standalone?: boolean;
+  /** the window's own: still reaching the computer it is for (nothing of this one shows meanwhile) */
+  hold?: boolean;
+  /** …and that computer didn't answer */
+  holdError?: string;
+}) {
   const t = useT();
   const board = useDashboard((s) => s.board);
   const outdated = useDashboard((s) => s.outdated);
@@ -52,7 +59,7 @@ export function DashboardView({ standalone = false }: { standalone?: boolean }) 
   const [gridRef, width] = useWidth();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [preview, setPreview] = useState<Box[] | null>(null);
-  useEffect(() => { if (conn === 'connected') loadDashboard(); }, [conn]);
+  useEffect(() => { if (conn === 'connected' && !hold && !holdError) loadDashboard(); }, [conn, hold, holdError]);
 
   const cards = board?.cards ?? [];
   const stacked = width > 0 && width < STACK_BELOW;
@@ -110,19 +117,21 @@ export function DashboardView({ standalone = false }: { standalone?: boolean }) 
           <div className="min-w-0 flex-1">
             <div className="ab-fade-up flex items-end gap-3">
               <h1 className="font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.dashboard')}</h1>
-              {cards.length ? <span className="mb-1 rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{cards.length}</span> : null}
+              {cards.length && !hold && !holdError ? <span className="mb-1 rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{cards.length}</span> : null}
             </div>
             <p className="ab-fade-up mt-2 max-w-[600px] text-copy text-muted [animation-delay:60ms]">{t('dashboard.subtitle')}</p>
           </div>
           <div className="no-drag flex shrink-0 items-center gap-2">
             {cards.length > 1 && !outdated ? <Button size="sm" variant="secondary" icon={LayoutGrid} onClick={tidy}>{t('dashboard.arrange')}</Button> : null}
-            {canWindow ? <Button size="sm" variant="secondary" icon={ExternalLink} onClick={() => void native().openDashboard?.()}>{t('dashboard.openWindow')}</Button> : null}
+            {canWindow ? <Button size="sm" variant="secondary" icon={ExternalLink} onClick={() => { const l = useCloudLink.getState(); void native().openDashboard?.(l.computer === 'cloud' ? { computer: 'cloud', ...(l.team ? { team: l.team } : {}) } : { computer: 'local' }); }}>{t('dashboard.openWindow')}</Button> : null}
             {!standalone ? <Button size="sm" variant="primary" onClick={askBot}>{t('dashboard.askBot')}</Button> : null}
           </div>
         </header>
 
         <div className="px-8 pb-24">
-          {board === null ? (
+          {holdError ? (
+            <EmptyState icon={LayoutDashboard} title={t('dashboard.unreachable')} body={holdError} className="py-24" />
+          ) : board === null || hold ? (
             <div className="flex justify-center py-24"><Spinner size={16} className="text-muted" /></div>
           ) : outdated ? (
             <EmptyState icon={LayoutDashboard} title={t('dashboard.outdated')} className="py-24" />

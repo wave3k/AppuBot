@@ -17,6 +17,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
 import { ChatMarkdown } from './Markdown';
 import { MessageActions } from './MessageActions';
+import { ForwardedCard, ReplyRef } from './MessageRefs';
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
 import { useCloudFiles } from '../cloud/cloudClient';
@@ -177,6 +178,9 @@ const YourMessage = memo(function YourMessage({ msg, botName, waiting }: { msg: 
     // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
     <div data-image-gallery className="flex w-full justify-end">
       <div className="group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px">
+        {/* the message it replies to (a line that goes to it), and one passed on from another chat (a card) */}
+        {msg.replyTo ? <ReplyRef reply={msg.replyTo} className="mb-1" /> : null}
+        {msg.forwarded ? <ForwardedCard fwd={msg.forwarded} className="mb-1" /> : null}
         {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
         {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
         {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}

@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': 'Lần làm mới gần nhất thất bại',
   'dashboard.saveFailed': 'Không lưu được bảng điều khiển',
   'dashboard.outdated': 'AppuBot trên máy này quá cũ cho bảng điều khiển: hãy cập nhật trước',
+  'dashboard.unreachable': "Không thể truy cập bảng điều khiển của máy đó",
 } satisfies Translation<typeof en>;

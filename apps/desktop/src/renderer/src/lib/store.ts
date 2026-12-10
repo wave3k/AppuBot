@@ -47,6 +47,8 @@ export type Modal =
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
   | { kind: 'routine'; routineId?: string }
+  /** pass a message of a chat on to another bot, with what to say about it (features/chat/ForwardDialog) */
+  | { kind: 'forward'; threadId: string; messageId: string }
   /** a group of bots: new, or one to edit (features/groups) */
   | { kind: 'group'; groupId?: string; /** a new group made from this bot's menu: it starts as the one member */ withBotId?: string }
   | { kind: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> };

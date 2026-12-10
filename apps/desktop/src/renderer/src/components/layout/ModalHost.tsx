@@ -18,6 +18,7 @@ import { LaunchGiftDialog } from '../../features/promo/LaunchGiftDialog';
 const NewBotDialog = lazyComponent(() => import('../../features/bots/NewBotDialog').then((m) => m.NewBotDialog));
 const TeachDialog = lazyComponent(() => import('../../features/skills/TeachDialog').then((m) => m.TeachDialog));
 const SkillDialog = lazyComponent(() => import('../../features/skills/SkillDialog').then((m) => m.SkillDialog));
+const ForwardDialog = lazyComponent(() => import('../../features/chat/ForwardDialog').then((m) => m.ForwardDialog));
 const RoutineDialog = lazyComponent(() => import('../../features/routines/RoutineDialog').then((m) => m.RoutineDialog));
 const GroupEditorDialog = lazyComponent(() => import('../../features/groups/GroupEditorDialog').then((m) => m.GroupEditorDialog));
 const PairDialog = lazyComponent(() => import('../../features/settings/PairDialog').then((m) => m.PairDialog));
@@ -105,6 +106,7 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'new-bot'}><NewBotDialog open={modal?.kind === 'new-bot'} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'teach'}><TeachDialog open={modal?.kind === 'teach'} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'skill'}><SkillDialog open={modal?.kind === 'skill'} onClose={close} botId={modal?.kind === 'skill' ? modal.botId : ''} name={modal?.kind === 'skill' ? modal.name : undefined} /></OnceOpened>
+      <OnceOpened open={modal?.kind === 'forward'}><ForwardDialog open={modal?.kind === 'forward'} onClose={close} threadId={modal?.kind === 'forward' ? modal.threadId : undefined} messageId={modal?.kind === 'forward' ? modal.messageId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'routine'}><RoutineDialog open={modal?.kind === 'routine'} onClose={close} routineId={modal?.kind === 'routine' ? modal.routineId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'group'}><GroupEditorDialog open={modal?.kind === 'group'} onClose={close} groupId={modal?.kind === 'group' ? modal.groupId : undefined} withBotId={modal?.kind === 'group' ? modal.withBotId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>

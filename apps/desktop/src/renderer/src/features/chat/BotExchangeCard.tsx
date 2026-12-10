@@ -37,10 +37,13 @@ export const BotExchangeCard = memo(function BotExchangeCard({ part, senderId, s
   const t = useT();
   const bots = useStore((s) => s.bots);
   const read = readBotExchange(part);
-  // a turn that ended with the call still open (stopped, the app restarted): sent, its answer comes later
-  const x = settled && read.state === 'working' ? { ...read, state: 'sent' as const } : read;
   const sender = senderId ? bots.find((b) => b.id === senderId) : undefined;
-  const to = x.to ? findBot(bots, x.to) : undefined;
+  const to = read.to ? findBot(bots, read.to) : undefined;
+  // sent without waiting (message_bot's way since 2026-12-10): the bot it went to is at work on it while its chat runs,
+  // and the answer comes back in a reply of the sender's of its own
+  const atWork = useStore((s) => !!to && s.threads.some((th) => th.botId === to.id && (th.status === 'running' || th.status === 'waiting')));
+  // a turn that ended with the call still open (stopped, the app restarted): sent, its answer comes later
+  const x = settled && read.state === 'working' ? { ...read, state: 'sent' as const } : read.state === 'sent' && !read.replies.length && atWork ? { ...read, state: 'working' as const } : read;
   const toName = to?.name ?? x.to ?? '';
   const color = to?.color ?? 'var(--ab-accent)';
   return (

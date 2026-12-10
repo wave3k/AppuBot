@@ -1,5 +1,5 @@
 /** IPC handlers for every `appubot:*` channel the preload exposes (see src/preload/api.d.ts). */
-import { openDashboardWindow } from './dashboardWindow';
+import { openDashboardWindow, type DashboardTarget } from './dashboardWindow';
 import { execFile, spawn } from 'node:child_process';
 import { cancelAuthRelay, catchAuthReturn, type AuthRelayRequest } from './authRelay';
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -164,7 +164,11 @@ export function registerIpc(core: Core): void {
     if (!isAppSender(e.sender)) throw new Error('Refusing to open a link for a page that is not AppuBot’s own');
     return openExternalSafe(String(url));
   });
-  ipcMain.handle('appubot:openDashboard', (e) => { if (isAppSender(e.sender)) openDashboardWindow(); });
+  ipcMain.handle('appubot:openDashboard', (e, target?: DashboardTarget) => {
+    if (!isAppSender(e.sender)) return;
+    const t = target && typeof target === 'object' ? target : undefined;
+    openDashboardWindow(t ? { computer: t.computer === 'cloud' ? 'cloud' : 'local', ...(typeof t.team === 'string' ? { team: t.team } : {}) } : undefined);
+  });
   // an agent's sign-in on your AppuBot computer, finished in this computer's browser: its return is caught here
   ipcMain.handle('appubot:authRelay', (e, req: AuthRelayRequest) => {
     if (!isAppSender(e.sender)) throw new Error('Refusing a sign-in return for a page that is not AppuBot’s own');

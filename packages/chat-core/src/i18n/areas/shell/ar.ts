@@ -1393,4 +1393,5 @@ export default {
   'dashboard.refreshFailed': 'فشل آخر تحديث',
   'dashboard.saveFailed': 'تعذّر حفظ لوحة المعلومات',
   'dashboard.outdated': 'إصدار AppuBot على هذا الكمبيوتر قديم جدًا للوحة المعلومات: حدّثه أولًا',
+  'dashboard.unreachable': "تعذّر الوصول إلى لوحة ذلك الحاسوب",
 } satisfies Translation<typeof en>;

@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'La dernière mise à jour a échoué',
   'dashboard.saveFailed': 'Impossible d’enregistrer le tableau de bord',
   'dashboard.outdated': 'L’AppuBot de cet ordinateur est trop ancien pour le tableau de bord : mettez-le d’abord à jour',
+  'dashboard.unreachable': "Impossible de joindre le tableau de bord de cet ordinateur",
 } satisfies Translation<typeof en>;

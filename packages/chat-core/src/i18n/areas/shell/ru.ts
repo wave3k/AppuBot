@@ -1339,4 +1339,5 @@ export default {
   'dashboard.refreshFailed': 'Последнее обновление не удалось',
   'dashboard.saveFailed': 'Не удалось сохранить панель',
   'dashboard.outdated': 'AppuBot на этом компьютере слишком старый для панели: сначала обновите его',
+  'dashboard.unreachable': "Не удаётся открыть панель этого компьютера",
 } satisfies Translation<typeof en>;

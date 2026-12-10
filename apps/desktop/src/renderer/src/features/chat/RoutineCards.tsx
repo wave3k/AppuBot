@@ -66,7 +66,7 @@ function Card({ r, gone, i }: { r: Routine | { name: string; botId?: string }; g
   return (
     <div
       style={{ animationDelay: `${i * 50}ms`, ['--rc' as string]: bot?.color ?? 'var(--ab-accent)' }}
-      className={cn('ab-tile-in squircle relative flex w-full max-w-[460px] flex-col gap-2.5 overflow-hidden rounded-[18px] bg-surface-2 p-3.5 ps-4 ab-edge', gone && 'opacity-70')}
+      className={cn('ab-tile-in squircle relative flex w-full max-w-[min(460px,100%)] min-w-0 flex-col gap-2.5 overflow-hidden rounded-[18px] bg-surface-2 p-3.5 ps-4 ab-edge', gone && 'opacity-70')}
     >
       <span aria-hidden className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-[var(--rc)]" />
       <div className="flex items-start gap-2.5">
@@ -85,9 +85,9 @@ function Card({ r, gone, i }: { r: Routine | { name: string; botId?: string }; g
       </div>
       {full ? (
         <>
-          <p className="line-clamp-2 text-ui text-fg-2">{full.prompt}</p>
+          <p className="line-clamp-2 text-ui break-words text-fg-2 [overflow-wrap:anywhere]">{full.prompt}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
-            {bot ? <span className="flex items-center gap-1.5"><BotAvatar bot={bot} size={16} still />{bot.name}</span> : null}
+            {bot ? <span className="flex min-w-0 items-center gap-1.5"><BotAvatar bot={bot} size={16} still />{bot.name}</span> : null}
             {next ? <span className="flex items-center gap-1"><Icon icon={Calendar} size={12} />{t('routineCard.next', { when: when(next) })}</span> : null}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -101,7 +101,7 @@ function Card({ r, gone, i }: { r: Routine | { name: string; botId?: string }; g
   );
 }
 
-export const RoutineCards = memo(function RoutineCards({ msg, botId }: { msg: Message; botId?: string }) {
+export const RoutineCards = memo(function RoutineCards({ msg, botId, className }: { msg: Message; botId?: string; className?: string }) {
   const t = useT();
   const list = useMemo(() => touches(msg), [msg.parts]); // eslint-disable-line react-hooks/exhaustive-deps
   const routines = useStore((s) => s.routines);
@@ -131,7 +131,7 @@ export const RoutineCards = memo(function RoutineCards({ msg, botId }: { msg: Me
   }, [missing, asked, conn]);
   if (!cards.length) return null;
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className={cn('flex w-full min-w-0 flex-col gap-2', className)}>
       {cards.slice(0, SHOWN).map((c, i) => <Card key={c.key} r={c.r} gone={c.gone} i={i} />)}
       {cards.length > SHOWN ? <button type="button" onClick={() => ui.openPage('planning')} className="self-start text-note text-muted hover:text-fg">+{cards.length - SHOWN} · {t('nav.page.planning')}</button> : null}
     </div>

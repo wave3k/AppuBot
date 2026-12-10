@@ -446,7 +446,7 @@ export const botTools = {
     }),
   },
   react: {
-    description: 'React with an emoji to the user\'s latest message in this chat (or message_id), like in a messaging app: 👍 when you got it, ❤️ for thanks, 😂 for a joke, 🎉 for good news. Use it sparingly and alongside your reply, never instead of one. emoji null takes your reaction back. The user can react to your replies too; you hear about it at the start of your next turn.',
+    description: 'React with an emoji to the user\'s latest message in this chat (or message_id), as a friend would in a messaging app, alongside your reply: 👍 or 👌 when you take on a task, ❤️ for thanks or kind words, 😂 for a joke, 🎉 for good news, 👀 when you start looking into something, 🙏 for help given. React when it comes naturally (often a quick 👍 on a request is enough), not on every message, and never instead of answering. emoji null takes your reaction back. The user can react to your replies too; you hear about it at the start of your next turn.',
     input: z.object({ emoji: z.string().min(1).max(16).nullable(), message_id: z.string().optional() }),
   },
   read_bot_history: {
@@ -458,11 +458,11 @@ export const botTools = {
     }),
   },
   message_bot: {
-    description: 'Send a message to another bot on this ' + MACHINE + ' (by name or id from list_bots) and, by default, wait for its reply: it lands in that bot\'s own chat as a message from you (the user sees it there), it does the work with its own tools and its whole reply comes back to you. Use it to hand a bot work in its area, ask it what it knows, or get a second opinion; write the message as a clear request with everything it needs (it can\'t see your chat). wait=false sends and moves on (the reply stays in its chat for the user). Don\'t message back and forth: after a few exchanges AppuBot stops the loop and asks you to tell the user.',
+    description: 'Hand another bot on this ' + MACHINE + ' (by name or id from list_bots) work in its area, or ask it something: your message lands in its own chat as a message from you (the user sees it there), it does the job with its own tools, and its whole reply comes back to you. It can\'t see your chat, so write one message that stands on its own: "Goal:" what you need in a sentence; "Context:" the facts, what is done, the user\'s preferences; "Limits:" what it must not do (send, pay, delete, post) unless the user approved exactly that, quoting the user; "Done looks like:" the shape of the answer, with sources. By default you don\'t wait: do your own part and end your turn, and AppuBot wakes you with the answers of every bot you asked, together. wait=true only for a quick question you need now. Don\'t message back and forth, and never hand a task back to the bot that gave it to you.',
     input: z.object({
       bot: z.string().min(1).describe("The bot's name or id"),
       text: z.string().min(1).max(20000),
-      wait: z.boolean().optional().describe('Wait for the reply (default true); false sends and moves on, and AppuBot wakes you in this chat with the reply when it comes (as it does when a wait runs out)'),
+      wait: z.boolean().optional().describe('Wait for the reply in this call (default false: AppuBot wakes you in this chat with the reply when it comes). Only for a quick question you need now'),
       notify: z.boolean().optional().describe('false: don\'t wake me with a reply I didn\'t wait for'),
     }),
   },

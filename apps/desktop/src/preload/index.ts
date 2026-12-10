@@ -6,7 +6,7 @@ const api: AppuBotDesktopApi = {
   platform: process.platform as AppuBotDesktopApi['platform'],
   version: process.env.APPUBOT_VERSION ?? '0.1.0',
   openExternal: (url) => ipcRenderer.invoke('appubot:openExternal', url),
-  openDashboard: () => ipcRenderer.invoke('appubot:openDashboard'),
+  openDashboard: (target) => ipcRenderer.invoke('appubot:openDashboard', target),
   authRelay: (req) => ipcRenderer.invoke('appubot:authRelay', req),
   authRelayCancel: (port) => ipcRenderer.invoke('appubot:authRelayCancel', port),
   supportPanel: (state) => ipcRenderer.send('appubot:supportPanel', state),

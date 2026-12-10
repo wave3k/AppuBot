@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': '마지막 새로 고침에 실패했어요',
   'dashboard.saveFailed': '대시보드를 저장하지 못했어요',
   'dashboard.outdated': '이 컴퓨터의 AppuBot이 대시보드에 비해 너무 오래됐어요. 먼저 업데이트하세요',
+  'dashboard.unreachable': "해당 컴퓨터의 대시보드에 연결할 수 없습니다",
 } satisfies Translation<typeof en>;

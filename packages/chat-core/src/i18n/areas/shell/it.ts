@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'L\'ultimo aggiornamento non è riuscito',
   'dashboard.saveFailed': 'Impossibile salvare la dashboard',
   'dashboard.outdated': 'L\'AppuBot di questo computer è troppo vecchio per la dashboard: aggiornalo prima',
+  'dashboard.unreachable': "Impossibile raggiungere la dashboard di quel computer",
 } satisfies Translation<typeof en>;

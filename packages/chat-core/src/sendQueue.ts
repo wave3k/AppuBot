@@ -43,6 +43,9 @@ export interface LocalSend {
   at: number;
   /** the bot was idle: its working row goes under it */
   withReply: boolean;
+  /** the message it replies to, and one it passes on, as the copy shows them (`Message.replyTo`, `forwarded`) */
+  replyTo?: Message['replyTo'];
+  forwarded?: Message['forwarded'];
 }
 
 /** The local copy of a message being sent, and the bot's working row under it (`withReply`). */
@@ -57,7 +60,7 @@ export function localMessages(o: LocalSend): Message[] {
     ...(o.text ? [{ type: 'text', text: o.text } as Part] : []),
   ];
   const via = o.via ?? 'desktop';
-  const user: Message = { id: o.localId, threadId: o.threadId, role: 'user', parts, status: 'complete', via, clientId: o.localId, createdAt: o.at, updatedAt: o.at };
+  const user: Message = { id: o.localId, threadId: o.threadId, role: 'user', parts, status: 'complete', via, clientId: o.localId, ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.forwarded ? { forwarded: o.forwarded } : {}), createdAt: o.at, updatedAt: o.at };
   if (!o.withReply) return [user];
   const reply: Message = { id: replyIdOf(o.localId), threadId: o.threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: o.at + 1, updatedAt: o.at + 1 };
   return [user, reply];

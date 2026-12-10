@@ -8,8 +8,8 @@ import { useT } from '../../lib/i18n';
 // slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, Thread } from '@appubot/protocol';
-import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
+import type { Bot, Message, Thread } from '@appubot/protocol';
+import { ArrowUp, CornerUpLeft, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call, startThread } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
@@ -41,6 +41,7 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
+import { REPLY_EVENT, goToMessage, type ReplyRequest } from './replyEvents';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -50,7 +51,8 @@ export interface ComposerProps {
   draftKey: string;
   placeholder?: string;
   /** `files`: on a remote computer, the files attached (their bytes go over first: remoteAttachments.ts) */
-  onSend: (text: string, images: { mimeType: string; data: string }[], files?: File[]) => Promise<boolean>;
+  /** `refs`: the message of this chat the draft replies to (Reply on a message) */
+  onSend: (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo'] }) => Promise<boolean>;
   autoFocus?: boolean;
   /** an approval panel is docked on top of the composer */
   docked?: boolean;
@@ -250,6 +252,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [files, setFiles] = useState<File[]>([]);
   const remote = !!useRemoteComputer();
   const [quotes, setQuotes] = useState<string[]>([]);
+  /** the message the draft replies to (Reply on one of this chat's messages) */
+  const [reply, setReply] = useState<Message['replyTo']>();
   const [sending, setSending] = useState(false);
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -268,7 +272,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
-  useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
+  useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); setReply(undefined); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
   useEffect(() => {
     const onQuote = (e: Event) => {
@@ -277,8 +281,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       setQuotes((cur) => (cur.includes(q.text) ? cur : [...cur, q.text]));
       ta.current?.focus();
     };
+    // Reply on a message: one at a time, the newest wins
+    const onReply = (e: Event) => {
+      const r = (e as CustomEvent<ReplyRequest>).detail;
+      if (r.threadId !== thread?.id) return;
+      setReply(r.replyTo);
+      ta.current?.focus();
+    };
     window.addEventListener(QUOTE_EVENT, onQuote);
-    return () => window.removeEventListener(QUOTE_EVENT, onQuote);
+    window.addEventListener(REPLY_EVENT, onReply);
+    return () => { window.removeEventListener(QUOTE_EVENT, onQuote); window.removeEventListener(REPLY_EVENT, onReply); };
   }, [thread?.id]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
 
@@ -354,14 +366,14 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   useLayoutEffect(() => {
     const el = ta.current;
     if (!el) return;
-    const multi = text.includes('\n') || images.length + paths.length + files.length + quotes.length > 0;
+    const multi = text.includes('\n') || images.length + paths.length + files.length + quotes.length > 0 || !!reply;
     if (!tall) {
       oneLineWidth.current = el.clientWidth;
       if (multi || (text && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5)) setTall(true);
       return;
     }
     if (!multi && textWidth(text, el) <= oneLineWidth.current - 8) setTall(false);
-  }, [text, images.length, paths.length, files.length, quotes.length, tall]);
+  }, [text, images.length, paths.length, files.length, quotes.length, tall, reply]);
 
   const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
@@ -378,11 +390,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
   const send = async () => {
     if (!canSend) return;
-    const draft = { text, images, paths, files, quotes };
-    setText(''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); drafts.delete(draftKey); recall.current = null;
+    const draft = { text, images, paths, files, quotes, reply };
+    setText(''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); setReply(undefined); drafts.delete(draftKey); recall.current = null;
     ta.current?.focus();
     setSending(true);
-    const ok = await onSend(withFileLines(withQuotes(draft.quotes, draft.text), draft.paths), draft.images.map(({ mimeType, data }) => ({ mimeType, data })), draft.files)
+    const ok = await onSend(withFileLines(withQuotes(draft.quotes, draft.text), draft.paths), draft.images.map(({ mimeType, data }) => ({ mimeType, data })), draft.files, draft.reply ? { replyTo: draft.reply } : undefined)
       .catch(() => false);
     if (mounted.current) setSending(false);
     if (ok) return;
@@ -392,6 +404,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     setPaths((cur) => (cur.length ? cur : draft.paths));
     setFiles((cur) => (cur.length ? cur : draft.files));
     setQuotes((cur) => (cur.length ? cur : draft.quotes));
+    setReply((cur) => cur ?? draft.reply);
   };
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -538,6 +551,18 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
+            {reply ? (
+              <div className="mt-1 mb-2 flex items-start gap-2 rounded-control border-s-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pe-1.5 ps-2.5">
+                <Icon icon={CornerUpLeft} size={13} className="mt-0.5 shrink-0 text-accent" />
+                <button type="button" onClick={() => goToMessage(reply.messageId)} className="min-w-0 flex-1 text-start" title={t('chat.reply.goTo')}>
+                  <span className="block truncate text-note font-semibold text-accent">{t('chat.reply.to', { name: reply.name })}</span>
+                  <span className="line-clamp-1 text-ui leading-snug text-fg-2">{reply.excerpt}</span>
+                </button>
+                <button type="button" aria-label={t('chat.reply.cancel')} onClick={() => setReply(undefined)} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
+                  <Icon icon={X} size={11} />
+                </button>
+              </div>
+            ) : null}
             {quotes.length ? (
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (

@@ -1258,4 +1258,5 @@ export default {
   'dashboard.refreshFailed': '前回の更新に失敗しました',
   'dashboard.saveFailed': 'ダッシュボードを保存できませんでした',
   'dashboard.outdated': 'このコンピュータの AppuBot はダッシュボードには古すぎます。先に更新してください',
+  'dashboard.unreachable': "そのコンピュータのダッシュボードに接続できません",
 } satisfies Translation<typeof en>;

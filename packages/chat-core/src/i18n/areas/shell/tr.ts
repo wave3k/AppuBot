@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'Son yenileme başarısız oldu',
   'dashboard.saveFailed': 'Pano kaydedilemedi',
   'dashboard.outdated': 'Bu bilgisayardaki AppuBot pano için çok eski: önce güncelleyin',
+  'dashboard.unreachable': "O bilgisayarın panosuna ulaşılamıyor",
 } satisfies Translation<typeof en>;

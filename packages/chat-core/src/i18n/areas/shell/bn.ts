@@ -1285,4 +1285,5 @@ export default {
   'dashboard.refreshFailed': 'শেষ হালনাগাদ ব্যর্থ হয়েছে',
   'dashboard.saveFailed': 'ড্যাশবোর্ড সংরক্ষণ করা যায়নি',
   'dashboard.outdated': 'এই কম্পিউটারের AppuBot ড্যাশবোর্ডের জন্য অনেক পুরোনো: আগে হালনাগাদ করুন',
+  'dashboard.unreachable': "ওই কম্পিউটারের ড্যাশবোর্ডে পৌঁছানো যাচ্ছে না",
 } satisfies Translation<typeof en>;

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
 import { appOn, approvalLevel, levelAtLeast, type ApprovalLevel, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
-import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
+import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, renderDelegatedAnswers, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
 import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
 import type { CoreCtx } from '../context';
@@ -24,6 +24,8 @@ const allows = (answer: string | null | undefined): boolean => !!answer && [ALLO
 const STEER_MAX = { job: 300, instructions: 4000 } as const;
 /** how long a bot that didn't wait for another's reply may still be told of it */
 const BOT_REPLY_LATER_MS = 3 * 60 * 60_000;
+/** how many times a chat's bot may hand work to other bots between two messages of the user's */
+const DELEGATIONS_MAX = 8;
 /** the biggest file `transcribe_audio` reads (a video's sound included) */
 const HEAR_MAX_BYTES = 100 * 1024 * 1024;
 const OGG_EXT = new Set(['ogg', 'oga', 'opus']);
@@ -60,6 +62,12 @@ export class AgentBridgeService {
   private questions = new Map<string, PendingQuestion>();
   /** bots waiting for another bot's reply (`message_bot wait`), by the agent message that will carry it */
   private replyWaiters = new Map<string, (m: Message, status: 'complete' | 'cancelled' | 'error') => void>();
+  /** work a bot handed another (`message_bot`), by the reply that will carry it: whose chat asked, and where it runs */
+  private delegated = new Map<string, { callerThreadId: string; targetThreadId: string }>();
+  /** a chat whose bot waits on others' answers: those still to come (by reply id, the bot's name) and those in */
+  private awaiting = new Map<string, { pending: Map<string, string>; answers: { name: string; reply: string }[] }>();
+  /** how many times a chat's bot handed work to other bots since the user's last message there */
+  private handedSince = new Map<string, { userMessageId: string; count: number }>();
 
   constructor(private ctx: CoreCtx) {
     ctx.s.chat.onTurnCompleted((e) => {
@@ -388,11 +396,60 @@ export class AgentBridgeService {
   }
 
   /**
+   * A chat's bot hands work to another: counted since the user's last message there, so two bots can't keep passing
+   * work back and forth (each wake starts a turn of its own, which `hopOf` doesn't see).
+   */
+  private countDelegation(threadId: string | undefined, toName: string): void {
+    if (!threadId) return;
+    const lastUser = [...this.ctx.s.threads.messages(threadId, { limit: 60 })].reverse().find((m) => m.role === 'user' && m.via !== 'bot');
+    const key = lastUser?.id ?? '';
+    const cur = this.handedSince.get(threadId);
+    const count = cur && cur.userMessageId === key ? cur.count + 1 : 1;
+    if (count > DELEGATIONS_MAX) throw new RpcError('forbidden', `You have handed work to other bots ${count - 1} times since the user's last message: stop here and tell the user where things stand (what is done, what is missing) instead of messaging ${toName}.`);
+    this.handedSince.set(threadId, { userMessageId: key, count });
+  }
+
+  /** Wake the chat's bot with this answer once it is in, together with every other answer it waits on. */
+  private awaitAnswer(callerThreadId: string, replyId: string, name: string): void {
+    const box = this.awaiting.get(callerThreadId) ?? { pending: new Map<string, string>(), answers: [] };
+    box.pending.set(replyId, name);
+    this.awaiting.set(callerThreadId, box);
+    void this.waitReply(replyId, BOT_REPLY_LATER_MS).then((done) => {
+      this.delegated.delete(replyId);
+      const b = this.awaiting.get(callerThreadId);
+      if (!b || !b.pending.has(replyId)) return;
+      b.pending.delete(replyId);
+      const reply = !done ? '(no answer in time)' : done.status === 'cancelled' ? '(stopped before answering)' : replyTextOf(done.message) || '(no answer)';
+      b.answers.push({ name, reply: reply.slice(0, 20000) });
+      if (b.pending.size) return;
+      this.awaiting.delete(callerThreadId);
+      if (!this.ctx.s.threads.get(callerThreadId)) return;
+      try {
+        this.ctx.s.chat.ownTurn(callerThreadId, renderDelegatedAnswers(b.answers), { notify: true });
+      } catch (e) { this.ctx.log.warn('telling a bot of a reply failed', String(e)); }
+    });
+  }
+
+  /**
+   * Stop pressed in a chat: the work its bot handed other bots stops too, where it is still running for it, and the
+   * bot isn't woken with what comes of it.
+   */
+  stopDelegated(callerThreadId: string): void {
+    this.awaiting.delete(callerThreadId);
+    for (const [replyId, d] of this.delegated) {
+      if (d.callerThreadId !== callerThreadId) continue;
+      this.delegated.delete(replyId);
+      if (this.ctx.s.chat.runningJob(d.targetThreadId)?.agentMessageId !== replyId) continue;
+      this.ctx.s.chat.cancel(d.targetThreadId).catch((e) => this.ctx.log.warn('stopping handed work failed', String(e)));
+    }
+  }
+
+  /**
    * One bot messages another (`message_bot`): the text lands in the other bot's current chat as a message from the
    * caller (never the user: `via: 'bot'`, `from`), with chat-core's preface, and it answers in its own chat; with
    * `wait` the whole reply comes back. Bots answering each other's answers stop at `BOT_MESSAGE_HOPS_MAX`.
    */
-  async messageBot(a: AgentContext, p: MethodParams<'agent.bots.message'>): Promise<MethodResult<'agent.bots.message'>> {
+  async messageBot(a: AgentContext, p: MethodParams<'agent.bots.message'>, o: { roll?: boolean } = {}): Promise<MethodResult<'agent.bots.message'>> {
     const me = this.bot(a);
     const to = this.otherBot(a, p.bot);
     const hop = this.hopOf(a);
@@ -403,24 +460,25 @@ export class AgentBridgeService {
     if (answering?.via === 'bot' && answering.from?.botId === to.id) throw new RpcError('invalid_params', `${to.name} is waiting for your answer to its message: put what you want to say or ask in your reply instead of messaging it.`);
     const thread = this.ctx.s.threads.chatFor(to.id);
     if (this.ctx.s.chat.isHiddenTurn(thread.id)) await new Promise((r) => setTimeout(r, 500));
-    const wait = p.wait !== false;
-    const preface = renderBotMessagePreface({ from: { id: me.id, name: me.name }, you: { id: to.id, name: to.name }, waits: wait });
+    // a wait only when asked for (a quick question): by default the caller sends, does its own part and ends its turn,
+    // and AppuBot wakes it with the answer (2026-12-10, OpenBot's way: a teammate's job can take minutes)
+    const wait = p.wait === true;
+    // a chief's roll call is one message to every bot, counted once (`broadcast`)
+    if (!o.roll) this.countDelegation(a.threadId, to.name);
+    const preface = renderBotMessagePreface({ from: { id: me.id, name: me.name }, you: { id: to.id, name: to.name }, waits: wait, expectsReply: p.notify !== false });
     const r = this.ctx.s.chat.send({ threadId: thread.id, text: p.text, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: me.id, name: me.name }, preface, hop });
     // not waiting, or the wait running out: the caller hears the reply when it comes, in a turn of its own (2026-12-06:
-    // "it can launch helpers and be notified when they finish")
+    // "it can launch helpers and be notified when they finish"), the answers of every bot it is waiting on together
+    // (2026-12-10, after OpenBot's mailbox: one wake with all the results, not one per bot)
+    if (a.threadId) this.delegated.set(r.agentMessageId, { callerThreadId: a.threadId, targetThreadId: thread.id });
     const later = () => {
-      if (p.notify === false || !a.threadId) return;
-      void this.waitReply(r.agentMessageId, BOT_REPLY_LATER_MS).then((done) => {
-        if (!done || !this.ctx.s.threads.get(a.threadId)) return;
-        const reply = done.status === 'cancelled' ? '(stopped before answering)' : replyTextOf(done.message) || '(no answer)';
-        try {
-          this.ctx.s.chat.ownTurn(a.threadId, `[From AppuBot, not from the user: ${to.name} answered the message you sent it.]\n\n${reply.slice(0, 20000)}\n\nCarry on with what you asked it for, and tell the user what came of it.`, { notify: true });
-        } catch (e) { this.ctx.log.warn('telling a bot of a reply failed', String(e)); }
-      });
+      if (p.notify === false || !a.threadId) { this.delegated.delete(r.agentMessageId); return; }
+      this.awaitAnswer(a.threadId, r.agentMessageId, to.name);
     };
     if (!wait) { later(); return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: false }; }
     const done = await this.waitReply(r.agentMessageId, BOT_MESSAGE_WAIT_MS);
     if (!done) { later(); return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: true }; }
+    this.delegated.delete(r.agentMessageId);
     if (done.status === 'cancelled') return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: '(stopped before answering)', timedOut: false };
     return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: replyTextOf(done.message) || '(no answer)', timedOut: false };
   }
@@ -431,9 +489,11 @@ export class AgentBridgeService {
     if (!me.chief) throw new RpcError('forbidden', `Only a chief bot may message every bot at once. Ask the user to mark you as chief in your settings, or message bots one at a time with message_bot.`);
     const targets = (p.botIds?.length ? p.botIds.map((id) => this.ctx.s.bots.require(id)) : this.ctx.s.bots.list()).filter((b) => b.id !== me.id);
     if (!targets.length) throw new RpcError('invalid_params', 'There is no other bot to message.');
+    this.countDelegation(a.threadId, 'every bot');
     const replies = await Promise.all(targets.map(async (b) => {
       try {
-        const r = await this.messageBot(a, { bot: b.id, text: p.text, wait: p.wait });
+        // a roll call gathers the replies by default, as it always has
+        const r = await this.messageBot(a, { bot: b.id, text: p.text, wait: p.wait !== false }, { roll: true });
         return { bot: r.bot, reply: r.reply, timedOut: r.timedOut };
       } catch (e) { return { bot: { id: b.id, name: b.name }, reply: `(couldn't deliver: ${e instanceof Error ? e.message : String(e)})`, timedOut: false }; }
     }));

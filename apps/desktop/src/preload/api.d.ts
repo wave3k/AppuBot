@@ -14,8 +14,8 @@ export interface AppuBotDesktopApi {
   platform: 'darwin' | 'win32' | 'linux';
   version: string;
   openExternal(url: string): Promise<void>;
-  /** the Dashboard in a window of its own (absent in older shells and the web mock) */
-  openDashboard?(): Promise<void>;
+  /** the Dashboard in a window of its own, on the computer the window shows (absent in older shells and the web mock) */
+  openDashboard?(target?: { computer?: 'local' | 'cloud'; team?: string }): Promise<void>;
   /**
    * An agent's sign-in run on another computer that comes back to a port there (`DeviceLogin.relay`): listens on that
    * port here, opens `url` in this computer's browser and resolves with the address the sign-in came back to (main's

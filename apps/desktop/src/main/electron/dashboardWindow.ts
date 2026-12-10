@@ -8,9 +8,38 @@ import { BrowserWindow, shell } from 'electron';
 import { appIconPath, browserMayOpen, themeBackground } from './window';
 
 let win: BrowserWindow | null = null;
+/** the computer the open window shows (the main window's, when it asked) */
+let shown = '';
 
-export function openDashboardWindow(): void {
-  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+/** The computer the main window has on screen: this one, or an AppuBot / self-hosted computer (`team`). */
+export interface DashboardTarget { computer?: 'local' | 'cloud'; team?: string }
+
+function query(target: DashboardTarget | undefined): Record<string, string> {
+  const q: Record<string, string> = { view: 'dashboard' };
+  // a team id or `self:<id>` from the app's own page: kept short and plain, never a path or a URL
+  if (target?.computer === 'cloud') {
+    q.computer = 'cloud';
+    if (typeof target.team === 'string' && /^[\w:.-]{1,120}$/.test(target.team)) q.team = target.team;
+  }
+  return q;
+}
+
+function load(w: BrowserWindow, q: Record<string, string>): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) void w.loadURL(`${devUrl}?${new URLSearchParams(q).toString()}`);
+  else void w.loadFile(join(__dirname, '../renderer/index.html'), { query: q });
+}
+
+export function openDashboardWindow(target?: DashboardTarget): void {
+  const q = query(target);
+  const key = JSON.stringify(q);
+  if (win && !win.isDestroyed()) {
+    // the main window moved to another computer since: the window follows it
+    if (key !== shown) { shown = key; load(win, q); }
+    if (win.isMinimized()) win.restore();
+    win.show(); win.focus(); return;
+  }
+  shown = key;
   win = new BrowserWindow({
     width: 1100, height: 760, minWidth: 520, minHeight: 360, show: false, title: 'AppuBot · Dashboard',
     backgroundColor: themeBackground(),
@@ -34,7 +63,5 @@ export function openDashboardWindow(): void {
     }
   });
   win.webContents.on('will-redirect', (e, url) => { if (url !== win?.webContents.getURL()) e.preventDefault(); });
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (devUrl) void win.loadURL(`${devUrl}?view=dashboard`);
-  else void win.loadFile(join(__dirname, '../renderer/index.html'), { query: { view: 'dashboard' } });
+  load(win, q);
 }
