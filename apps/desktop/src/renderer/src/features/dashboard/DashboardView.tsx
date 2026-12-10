@@ -3,7 +3,7 @@
 // room, and removed from its ⋯ menu. A card with a refresh nobody allowed yet shows that exact URL or command over its
 // data with Allow and Don't allow; only this computer's own window can allow it.
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { DashboardCardSchema, type Dashboard, type DashboardCard, type GridBox } from '@appubot/protocol';
+import { DashboardCardSchema, isSelfHostedTarget, type Dashboard, type DashboardCard, type GridBox } from '@appubot/protocol';
 import { ExternalLink, Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Badge, Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -177,7 +177,7 @@ function CardFrame({ card, style, stacked, lifted, onMove, onResize }: {
 function NetworkAsk({ card }: { card: DashboardCard }) {
   const t = useT();
   const origins = card.network!.origins;
-  const canAllow = activeComputer() === 'local' && !IS_WEB;
+  const canAllow = canAllowHere();
   return (
     <div className="dash-ask squircle absolute inset-x-2 bottom-2 flex max-h-[calc(100%-3rem)] flex-col gap-2 p-2.5">
       <div className="flex min-h-0 items-start gap-2">
@@ -192,6 +192,17 @@ function NetworkAsk({ card }: { card: DashboardCard }) {
   );
 }
 
+/**
+ * Whether this window may allow a card's refresh or network: the computer's own window, or the owner's device on one of
+ * their self-hosted servers (a VPS has no window of its own: the device paired as its owner is the only hand on it, and
+ * the server hears it as the owner, handlers.ts). Never AppuBot Cloud's, nor the web app.
+ */
+function canAllowHere(): boolean {
+  if (IS_WEB) return false;
+  if (activeComputer() === 'local') return true;
+  return isSelfHostedTarget(useCloudLink.getState().team);
+}
+
 /** "every 5 min", in the app's language */
 function useEvery(seconds: number): string {
   const locale = useLocale();
@@ -204,7 +215,7 @@ function SourceAsk({ card }: { card: DashboardCard }) {
   const s = card.source!;
   const every = useEvery(s.everyS);
   // a URL or a command run on the computer, again and again: the computer's own window allows it (handlers.ts)
-  const canAllow = activeComputer() === 'local' && !IS_WEB;
+  const canAllow = canAllowHere();
   return (
     <div className="dash-ask squircle absolute inset-x-2 top-10 bottom-2 flex flex-col gap-2 p-2.5">
       <div className="flex min-h-0 flex-1 items-start gap-2">
