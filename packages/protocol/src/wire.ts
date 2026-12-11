@@ -178,7 +178,7 @@ const HistoryCursor = z.object({ id: Id, createdAt: Timestamp, role: z.enum(['us
  * and another bot's name/job/instructions wait for the user's "Allow" in the caller's chat.
  */
 /** A page of the app a bot can open for the user. */
-export const UI_PAGES = ['chat', 'bot-settings', 'new-bot', 'planning', 'library', 'marketplace', 'usage', 'dashboard', 'search', 'settings', 'pair-phone'] as const;
+export const UI_PAGES = ['chat', 'bot-settings', 'new-bot', 'planning', 'library', 'marketplace', 'usage', 'dashboard', 'journal', 'search', 'settings', 'pair-phone'] as const;
 export const UiNavigateSchema = z.object({
   to: z.enum(UI_PAGES),
   /** settings: the section (general, appearance, providers, apps, devices, computer, channels, voice, usage, storage, server…) */

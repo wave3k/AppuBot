@@ -158,6 +158,9 @@ server.registerTool('note_open_loop', { description: U.note_open_loop.descriptio
 server.registerTool('close_open_loop', { description: U.close_open_loop.description, inputSchema: U.close_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); await client.call('agent.loop.close', { id: a.id, status: a.status ?? 'done', ...(a.outcome ? { outcome: a.outcome } : {}) }); return text('Closed.'); } catch (e) { return err(e); }
 });
+server.registerTool('schedule_wake', { description: U.schedule_wake.description, inputSchema: U.schedule_wake.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+  try { await waitConnected(); const r = await client.call('agent.proactive.schedule', a); return text(`You will be woken at ${new Date(r.at).toISOString().slice(0, 16).replace('T', ' ')} UTC to look at it (${r.id}).`); } catch (e) { return err(e); }
+});
 server.registerTool('stay_quiet', { description: U.stay_quiet.description, inputSchema: U.stay_quiet.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); await client.call('agent.proactive.quiet', { reason: a.reason ?? '' }); return text('Staying quiet: nothing reaches the user. End your turn now.'); } catch (e) { return err(e); }
 });
@@ -598,20 +601,38 @@ function renderHistory(botName: string, page: MethodResult<'agent.bots.history'>
   return `${botName}'s threads as one history, oldest first:\n\n${lines.join('\n\n')}\n\n${more}`;
 }
 
-async function main() {
-  client.connect();
-  // listed before the agent asks for the tools; without the gateway the bridge still starts, with its own tools only
-  if (connectors) {
+/**
+ * The custom connectors' tools, added once the gateway lists them: after the agent has the bridge's own tools, so a
+ * slow gateway or a connector slow to start never holds up the bridge's start (2026-12-11: an agent whose harness gave
+ * up on a slow MCP server, OpenCode's after a few seconds, ran the whole session without AppuBot's tools). Adding a tool
+ * once connected tells the agent its list changed; a failed listing is tried again a few times.
+ */
+async function loadConnectorTools(): Promise<void> {
+  for (let i = 0; i < 4; i++) {
     try {
-      await waitConnected();
+      await waitConnected(30_000);
       const { tools } = await client.call('agent.connectors.tools', {});
       addConnectorTools(server, tools, async (name, args) => { await waitConnected(); return client.call('agent.connectors.call', { name, arguments: args }); });
       log('connector tools', tools.length);
-    } catch (e) { log('connector tools unavailable', e instanceof Error ? e.message : String(e)); }
+      return;
+    } catch (e) {
+      log('connector tools unavailable', e instanceof Error ? e.message : String(e));
+      await new Promise((r) => setTimeout(r, 5_000 * (i + 1)));
+    }
   }
+}
+
+// an error nothing caught must not take the bridge down: the agent would lose every AppuBot tool until it restarts
+process.on('uncaughtException', (e) => log('uncaught', e instanceof Error ? e.stack ?? e.message : String(e)));
+process.on('unhandledRejection', (e) => log('unhandled', e instanceof Error ? e.stack ?? e.message : String(e)));
+
+async function main() {
+  client.connect();
+  // the agent gets the bridge's own tools at once; the gateway is reached in the background (each tool waits for it)
   const transport = new StdioServerTransport();
   await server.connect(transport);
   log('ready', url, 'computerUse=' + computerUse, 'apps=' + apps);
+  if (connectors) void loadConnectorTools();
   const bye = () => { client.close(); process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye);
   process.stdin.on('end', bye);

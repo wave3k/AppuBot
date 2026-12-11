@@ -1026,6 +1026,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.eco.set': () => ({ text: '' }),
     // proactive bots (the dev window keeps no open loops)
     'proactive.loops': () => ({ loops: [] }),
+    'proactive.activity': () => ({ wakes: [] }),
+    'proactive.feedback': () => ({ ok: true as const }),
+    'agent.proactive.schedule': () => ({ id: 'loop_dev', at: Date.now() }),
     'proactive.dropLoop': () => ({ ok: true as const }),
     'agent.loop.note': () => ({ id: 'loop_dev' }),
     'agent.loop.close': () => ({ ok: true as const }),

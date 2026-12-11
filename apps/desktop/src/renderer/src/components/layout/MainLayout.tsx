@@ -13,7 +13,7 @@ import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
 import { PageBoundary } from './PageBoundary';
 import { PageHeader } from './PageHeader';
-import { Album, Calendar, Gauge, LayoutDashboard, Search, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Gauge, LayoutDashboard, ScrollText, Search, Store, type LucideIcon } from '../ui/icons';
 import { useT } from '../../lib/i18n';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
@@ -115,6 +115,7 @@ const PAGE_FACE: Record<string, { icon: LucideIcon; label: string }> = {
   library: { icon: Album, label: 'nav.page.library' },
   planning: { icon: Calendar, label: 'nav.page.planning' },
   usage: { icon: Gauge, label: 'nav.page.usage' },
+  journal: { icon: ScrollText, label: 'nav.page.journal' },
   marketplace: { icon: Store, label: 'nav.page.marketplace' },
 };
 
@@ -136,6 +137,8 @@ function PageIn({ id, children }: { id: string; children: ReactNode }) {
 }
 
 // the Dashboard (its charts, bodies and frames) loads when first opened, not with the window
+// the proactive bots' journal (what each wake came to, what they keep open)
+const JournalView = lazyComponent(() => import('../../features/journal/JournalView').then((m) => m.JournalView));
 const DashboardView = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
 const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 
@@ -213,6 +216,7 @@ export function MainLayout() {
                 : mainPage === 'marketplace' ? <MarketplaceView />
                 : mainPage === 'usage' ? <UsageView />
                 : mainPage === 'dashboard' ? <DashboardView />
+                : mainPage === 'journal' ? <JournalView />
                 : <SearchView />}
               </PageBoundary>
             </PageIn>

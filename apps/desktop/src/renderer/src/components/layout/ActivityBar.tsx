@@ -13,11 +13,11 @@ import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Menu, Tooltip, cn } from '../ui';
-import { Album, Calendar, Check, Chats, Gauge, LayoutDashboard, MoreHorizontal, Search, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Check, Chats, Gauge, LayoutDashboard, MoreHorizontal, ScrollText, Search, Store, type LucideIcon } from '../ui/icons';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { AccountButton } from './Sidebar';
 
-export type ActivityPage = 'chats' | 'search' | 'dashboard' | 'library' | 'planning' | 'usage' | 'marketplace';
+export type ActivityPage = 'chats' | 'search' | 'dashboard' | 'library' | 'planning' | 'usage' | 'journal' | 'marketplace';
 
 const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
   { id: 'chats', icon: Chats, label: 'nav.page.chats' },
@@ -26,6 +26,7 @@ const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
   { id: 'library', icon: Album, label: 'nav.page.library' },
   { id: 'planning', icon: Calendar, label: 'nav.page.planning' },
   { id: 'usage', icon: Gauge, label: 'nav.page.usage' },
+  { id: 'journal', icon: ScrollText, label: 'nav.page.journal' },
 ];
 /** the Marketplace sits at the foot, over the computer picker (2026-12-10, the owner's call) */
 const MARKETPLACE = { id: 'marketplace' as const, icon: Store, label: 'nav.page.marketplace' };
@@ -35,12 +36,17 @@ const MARKETPLACE = { id: 'marketplace' as const, icon: Store, label: 'nav.page.
  * Search, the Dashboard and the Library start out there; Discussions always shows.
  */
 const HIDDEN_KEY = 'appubot:activityHidden';
-const HIDDEN_DEFAULT: ActivityPage[] = ['search', 'dashboard', 'library'];
+const HIDDEN_DEFAULT: ActivityPage[] = ['search', 'dashboard', 'library', 'journal'];
+/** the pages the person's list was made with: a page added since starts as its default says (the Journal, hidden) */
+const KNOWN_KEY = 'appubot:activityKnown';
 function readHidden(): ActivityPage[] {
   try {
     const raw = localStorage.getItem(HIDDEN_KEY);
     const list = raw ? (JSON.parse(raw) as unknown) : null;
-    return Array.isArray(list) ? list.filter((x): x is ActivityPage => PAGES.some((p) => p.id === x && p.id !== 'chats')) : HIDDEN_DEFAULT;
+    if (!Array.isArray(list)) return HIDDEN_DEFAULT;
+    const kept = list.filter((x): x is ActivityPage => PAGES.some((p) => p.id === x && p.id !== 'chats'));
+    const known = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? '["chats","search","dashboard","library","planning","usage"]') as string[];
+    return [...kept, ...HIDDEN_DEFAULT.filter((id) => !known.includes(id) && !kept.includes(id))];
   } catch { return HIDDEN_DEFAULT; }
 }
 export const useActivityHidden = create<{ hidden: ActivityPage[] }>()(() => ({ hidden: readHidden() }));
@@ -49,7 +55,7 @@ export function toggleActivityPage(id: ActivityPage): void {
   const cur = useActivityHidden.getState().hidden;
   const hidden = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
   useActivityHidden.setState({ hidden });
-  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch { /* no storage */ }
+  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); localStorage.setItem(KNOWN_KEY, JSON.stringify(PAGES.map((p) => p.id))); } catch { /* no storage */ }
 }
 
 /** the activity page on screen: any page that isn't one of the bar's own is the chats' */

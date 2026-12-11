@@ -5,7 +5,7 @@
  */
 import type { OpenLoop } from '@appubot/protocol';
 
-export interface ProactiveWake {
+export interface ProactiveWakeInput {
   /** the computer's time now, as the bot should read it ("Thursday 11 December 2026, 14:05") */
   now: string;
   /** open loops due for a look, oldest first */
@@ -16,6 +16,10 @@ export interface ProactiveWake {
   newTalk: boolean;
   /** wakes left today after this one */
   wakesLeft: number;
+  /** nothing due and no talk since: it looks around by itself for something worth telling */
+  explore?: boolean;
+  /** what the person said of its last messages of its own accord ("not useful: …"), newest first */
+  feedback?: string[];
 }
 
 const ago = (t: number, now = Date.now()): string => {
@@ -23,7 +27,7 @@ const ago = (t: number, now = Date.now()): string => {
   return h < 1 ? 'under an hour ago' : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
-export function renderProactivePrompt(w: ProactiveWake, now = Date.now()): string {
+export function renderProactivePrompt(w: ProactiveWakeInput, now = Date.now()): string {
   const lines = [
     `(Proactive wake, ${w.now}: nobody wrote to you. AppuBot woke you because the person turned you proactive: you may come back to them by yourself when you have something worth their time.)`,
     '',
@@ -41,15 +45,53 @@ export function renderProactivePrompt(w: ProactiveWake, now = Date.now()): strin
     lines.push('The chat moved on since you last woke: read back over what the person said since, for anything they wanted and didn\'t get (a question left without an answer, something you couldn\'t find then, a site or a name they mentioned without details, something you said you would check).');
     lines.push('');
   }
+  if (w.explore) {
+    lines.push('Nothing is due and the chat hasn\'t moved: look around by yourself for something the person would want to know now, with the tools you have, reading only. For example their mail (unread messages, a bill or a payment due, someone waiting for their answer, a delivery), their calendar today and tomorrow, a deadline coming, what they work on with you. Don\'t make work up: if nothing stands out, stay quiet.');
+    lines.push('');
+  }
+  if (w.feedback?.length) {
+    lines.push('What the person said of your last messages of your own accord (keep to what they found useful, and be more selective after "not useful"):');
+    for (const f of w.feedback) lines.push(`- ${f}`);
+    lines.push('');
+  }
   lines.push(
     'What to do now:',
     '1. Pick what is worth doing now, at most two things. Do them yourself: search, read, open the site, check again, prepare a draft. Only what can be undone: never send, post, pay, buy, book, delete or change anything outside your folder; if something like that is the next step, prepare it and ask.',
-    '2. Keep your open loops current: close_open_loop for each one that is settled (done, with what you found; or dropped, when it no longer matters), note_open_loop for something new left open.',
-    '3. Then decide. If you found something the person would be glad to hear now (the answer they wanted, a real problem, something that changed), write it to them as one short message: start with what it follows up on ("Yesterday you were looking for…"), then what you found and what it means for them, then at most one question. If not (nothing new, only small progress, not sure yet), call stay_quiet with the reason and write nothing at all.',
+    '2. Keep your open loops current: close_open_loop for each one that is settled (done, with what you found; or dropped, when it no longer matters), note_open_loop for something new left open, schedule_wake when something is worth a look at a set time (a launch tomorrow at 9, a reply expected tonight).',
+    '3. Then decide. If you found something the person would be glad to hear now (the answer they wanted, a real problem, something that changed), write it to them as one short message: start with what it follows up on ("Yesterday you were looking for…"), then what you found and what it means for them, then at most one question. If not (nothing new, only small progress, not sure yet, your tools are not working), call stay_quiet with the reason and write nothing at all; if stay_quiet isn\'t there, answer exactly QUIET and nothing else.',
+    'On the way, if you come across something else they would want to know (a bill due, someone waiting on them, a meeting moved), tell that too.',
+    'Each finding is its own short message: put a line with only --- between two messages, at most 3, the most important first (the second can start "Also…").',
     'Most wakes should end in stay_quiet: an empty ping costs the person their attention. Never write to say you checked and found nothing.',
     w.wakesLeft > 0 ? `(${w.wakesLeft} more wake${w.wakesLeft === 1 ? '' : 's'} today.)` : '(This is your last wake today.)',
   );
   return lines.join('\n');
+}
+
+/** the word a wake answers with when it can't call stay_quiet: nothing reaches the person */
+export const PROACTIVE_QUIET_WORD = 'QUIET';
+
+/** "nothing new" in a few languages: a short reply saying only that is a quiet wake, not a message */
+const NOTHING_NEW = /\b(nothing (new|to report)|no news|no update)|aucune? (nouveaut|nouvelle|mise à jour)|rien (de neuf|de nouveau|à signaler)|nada (nuevo|que reportar)|sin novedades|nichts neues|keine neuigkeiten|niente di nuovo|nessuna novit|nada de novo|sem novidades/i;
+
+/**
+ * Whether what a wake wrote is no message at all (2026-12-11: a bot whose tools were down wrote "(Nothing new to
+ * report…)" instead of calling stay_quiet): the quiet word, a reply all in parentheses (an aside, not a message), or a
+ * short one that says only that there is nothing new.
+ */
+export function isQuietReply(text: string): boolean {
+  const s = text.trim();
+  if (!s) return true;
+  if (s.replace(/[^A-Za-z]/g, '').toUpperCase() === PROACTIVE_QUIET_WORD) return true;
+  if (/^\(.*\)$/s.test(s) && !s.slice(1, -1).includes(')')) return true;
+  return s.length < 280 && NOTHING_NEW.test(s);
+}
+
+/**
+ * A wake's reply as the messages it posts: its findings split on lines of only `---`, each one that is a message
+ * (`isQuietReply` drops the rest), at most `max`, in order.
+ */
+export function splitProactiveReply(text: string, max = 3): string[] {
+  return text.split(/^\s*-{3,}\s*$/m).map((x) => x.trim()).filter((x) => x && !isQuietReply(x)).slice(0, max);
 }
 
 /** What a proactive bot is told in its chats, so its open loops are there when it wakes (bots.ts system prompt). */

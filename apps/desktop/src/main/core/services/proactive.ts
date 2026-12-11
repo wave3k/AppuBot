@@ -11,8 +11,8 @@
  * longer each time and is dropped after OPEN_LOOP_MAX_ATTEMPTS looks. One wake at a time on the computer.
  */
 import { join } from 'node:path';
-import { OPEN_LOOP_MAX_ATTEMPTS, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, currentChat, ecoActive, newId, type Bot, type OpenLoop } from '@appubot/protocol';
-import { renderProactivePrompt } from '@appubot/chat-core';
+import { OPEN_LOOP_MAX_ATTEMPTS, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, PROACTIVE_MESSAGES_MAX, PROACTIVE_WAKES_KEPT, currentChat, ecoActive, newId, type Bot, type OpenLoop, type ProactiveVerdict, type ProactiveWake } from '@appubot/protocol';
+import { isQuietReply, renderProactivePrompt, splitProactiveReply } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -30,8 +30,21 @@ const LIMIT_PERCENT = 80;
 /** its messages in a row the person didn't answer, before it waits for them */
 const UNANSWERED_MAX = 2;
 
-interface BotState { day: string; count: number; lastWakeAt?: number; lastPostAt?: number; unanswered: number }
-interface ProactiveFile { loops: OpenLoop[]; bots: Record<string, BotState> }
+interface BotState {
+  day: string; count: number; lastWakeAt?: number; lastPostAt?: number; unanswered: number;
+  /** its last wake that looked around by itself (nothing due) */
+  lastExploreAt?: number;
+  /** after a "not useful", no wake before this */
+  coolUntil?: number;
+  /** the person's last words on its messages of its own accord, newest first (read with each wake) */
+  feedback?: string[];
+}
+interface ProactiveFile { loops: OpenLoop[]; bots: Record<string, BotState>; wakes?: Record<string, ProactiveWake[]> }
+
+/** a scheduled wake still leaves the chat this long after its last message */
+const SCHEDULED_GAP_MS = 10 * 60_000;
+/** the person's words on its messages it keeps */
+const FEEDBACK_KEPT = 5;
 
 const dayOf = (now: number): string => new Date(now).toDateString();
 
@@ -71,12 +84,12 @@ export class ProactiveService {
     return this.file.get().loops.filter((l) => l.botId === botId).sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  note(by: { botId: string; threadId: string }, p: { what: string; why?: string; checkInHours?: number }, now = Date.now()): { id: string } {
+  note(by: { botId: string; threadId: string }, p: { what: string; why?: string; checkInHours?: number; scheduled?: boolean }, now = Date.now()): { id: string } {
     const what = p.what.trim();
     if (!what) throw new RpcError('invalid_params', 'Say what is left open.');
     const loop: OpenLoop = {
       id: newId('loop'), botId: by.botId, threadId: by.threadId, what: what.slice(0, 400), ...(p.why?.trim() ? { why: p.why.trim().slice(0, 400) } : {}),
-      status: 'open', nextCheckAt: now + (p.checkInHours ? p.checkInHours * 3600_000 : FIRST_CHECK_MS), attempts: 0, createdAt: now, updatedAt: now,
+      status: 'open', nextCheckAt: now + (p.checkInHours ? p.checkInHours * 3600_000 : FIRST_CHECK_MS), attempts: 0, ...(p.scheduled ? { scheduled: true } : {}), createdAt: now, updatedAt: now,
     };
     this.edit((f) => {
       const mine = f.loops.filter((l) => l.botId === by.botId && l.status === 'open');
@@ -86,6 +99,52 @@ export class ProactiveService {
       return { ...f, loops: [...keep, loop] };
     });
     return { id: loop.id };
+  }
+
+  /** the bot asks to be woken at a time of its own (`schedule_wake`): a loop due then, that may wake it sooner after talk */
+  schedule(by: { botId: string; threadId: string }, p: { inHours: number; what: string; why?: string }, now = Date.now()): { id: string; at: number } {
+    const { id } = this.note(by, { what: p.what, ...(p.why ? { why: p.why } : {}), checkInHours: p.inHours, scheduled: true }, now);
+    return { id, at: now + p.inHours * 3600_000 };
+  }
+
+  /** what its last wakes came to, the newest first */
+  activity(botId: string): ProactiveWake[] {
+    return [...(this.file.get().wakes?.[botId] ?? [])].reverse();
+  }
+
+  private record(botId: string, w: ProactiveWake): void {
+    this.edit((f) => ({ ...f, wakes: { ...f.wakes, [botId]: [...(f.wakes?.[botId] ?? []), w].slice(-PROACTIVE_WAKES_KEPT) } }));
+  }
+
+  /**
+   * The person's word on a message the bot wrote of its own accord. Useful: it may speak again (its unanswered count and
+   * any wait go). Not useful: no wake for twice its spell, and it hears of it at its next wakes. Stop: the loops it
+   * followed up on are dropped. The message keeps the word, so the chat shows it.
+   */
+  feedback(p: { threadId: string; messageId: string; verdict: ProactiveVerdict }, now = Date.now()): { ok: true } {
+    const thread = this.ctx.s.threads.get(p.threadId);
+    const msg = this.ctx.s.threads.findMessage(p.threadId, p.messageId);
+    if (!thread || !msg?.proactive) throw notFound('message', p.messageId);
+    const bot = this.ctx.s.bots.get(thread.botId);
+    msg.proactive = { ...msg.proactive, feedback: p.verdict };
+    msg.updatedAt = now;
+    this.ctx.s.threads.touchMessage(p.threadId);
+    this.ctx.bus.emit('message.created', structuredClone(msg));
+    if (!bot) return { ok: true };
+    const level = PROACTIVE_LEVELS[bot.proactive?.level ?? 'normal'] ?? PROACTIVE_LEVELS.normal;
+    const said = msg.parts.map((x) => (x.type === 'text' ? x.text : '')).join(' ').replace(/\s+/g, ' ').slice(0, 140);
+    const st = this.state(bot.id, now);
+    const word = p.verdict === 'useful' ? 'useful' : p.verdict === 'not_useful' ? 'not useful' : 'stop following this up';
+    const feedback = [`${word}: "${said}"`, ...(st.feedback ?? [])].slice(0, FEEDBACK_KEPT);
+    if (p.verdict === 'useful') this.setState(bot.id, { ...st, unanswered: 0, coolUntil: undefined, feedback });
+    else if (p.verdict === 'not_useful') this.setState(bot.id, { ...st, coolUntil: now + 2 * level.idleMs, feedback });
+    else {
+      this.setState(bot.id, { ...st, unanswered: 0, feedback });
+      for (const id of msg.proactive.loopIds ?? []) {
+        if (this.file.get().loops.some((l) => l.id === id && l.status === 'open')) this.close(bot.id, { id, status: 'dropped', outcome: 'The person asked to stop following it up.' }, now);
+      }
+    }
+    return { ok: true };
   }
 
   close(botId: string, p: { id: string; status: 'done' | 'dropped'; outcome?: string }, now = Date.now()): { ok: true } {
@@ -106,7 +165,8 @@ export class ProactiveService {
   forgetBot(botId: string): void {
     this.edit((f) => {
       const { [botId]: _gone, ...bots } = f.bots;
-      return { loops: f.loops.filter((l) => l.botId !== botId), bots };
+      const { [botId]: _w, ...wakes } = f.wakes ?? {};
+      return { loops: f.loops.filter((l) => l.botId !== botId), bots, wakes };
     });
   }
 
@@ -116,7 +176,9 @@ export class ProactiveService {
 
   private state(botId: string, now: number): BotState {
     const s = this.file.get().bots[botId];
-    if (!s || s.day !== dayOf(now)) return { day: dayOf(now), count: 0, unanswered: s?.unanswered ?? 0, ...(s?.lastWakeAt ? { lastWakeAt: s.lastWakeAt } : {}), ...(s?.lastPostAt ? { lastPostAt: s.lastPostAt } : {}) };
+    // a new day: its count starts again, everything else carries over (its wait after a "not useful", what it was told)
+    if (!s) return { day: dayOf(now), count: 0, unanswered: 0 };
+    if (s.day !== dayOf(now)) return { ...s, day: dayOf(now), count: 0 };
     return s;
   }
 
@@ -133,7 +195,7 @@ export class ProactiveService {
       const wake = this.wakeFor(bot, now);
       if (!wake) continue;
       this.waking = true;
-      try { await this.wake(bot, wake.threadId, now); } catch (e) {
+      try { await this.wake(bot, wake.threadId, now, !!wake.explore); } catch (e) {
         this.ctx.log.warn(`proactive: waking ${bot.name} failed`, errMsg(e));
       } finally { this.waking = false; }
       return bot.id;
@@ -142,7 +204,7 @@ export class ProactiveService {
   }
 
   /** Whether `bot` should wake now, and in which chat: every guard of the header. */
-  wakeFor(bot: Bot, now: number): { threadId: string } | null {
+  wakeFor(bot: Bot, now: number): { threadId: string; explore?: boolean } | null {
     const p = bot.proactive;
     if (!p?.on) return null;
     const level = PROACTIVE_LEVELS[p.level] ?? PROACTIVE_LEVELS.normal;
@@ -153,10 +215,12 @@ export class ProactiveService {
     if (chat.hasWork(thread.id) || chat.isHiddenTurn(thread.id)) return null;
     const st = this.state(bot.id, now);
     if (st.count >= level.perDay) return null;
-    if (st.lastWakeAt && now - st.lastWakeAt < level.idleMs) return null;
+    if (st.coolUntil && now < st.coolUntil) return null;
     const recent = this.ctx.s.threads.messages(thread.id, { limit: 40 });
     const last = recent.at(-1)?.createdAt ?? 0;
-    if (last && now - last < level.idleMs) return null;
+    // a time the bot set itself (`schedule_wake`) wakes it then, the chat quiet for a moment at least
+    const scheduled = this.loops(bot.id).some((l) => l.status === 'open' && l.scheduled && l.nextCheckAt <= now);
+    if (scheduled ? last && now - last < SCHEDULED_GAP_MS : (st.lastWakeAt && now - st.lastWakeAt < level.idleMs) || (last && now - last < level.idleMs)) return null;
     // the person wrote after its last message: it may speak again
     const lastUser = [...recent].reverse().find((m) => m.role === 'user' && m.via !== 'routine')?.createdAt ?? 0;
     if (st.unanswered && st.lastPostAt && lastUser > st.lastPostAt) { st.unanswered = 0; this.setState(bot.id, st); }
@@ -164,7 +228,9 @@ export class ProactiveService {
     if (this.planNearlyUsed(bot) || ecoActive(bot, now).on) return null;
     const due = this.loops(bot.id).some((l) => l.status === 'open' && l.nextCheckAt <= now);
     const newTalk = lastUser > (st.lastWakeAt ?? 0);
-    return due || newTalk ? { threadId: thread.id } : null;
+    if (due || newTalk) return { threadId: thread.id };
+    // nothing to follow up: now and then it looks around by itself (mail, calendar, work) for something worth telling
+    return !st.lastExploreAt || now - st.lastExploreAt >= level.exploreMs ? { threadId: thread.id, explore: true } : null;
   }
 
   private planNearlyUsed(bot: Bot): boolean {
@@ -173,7 +239,7 @@ export class ProactiveService {
     } catch { return false; }
   }
 
-  private async wake(bot: Bot, threadId: string, now: number): Promise<void> {
+  private async wake(bot: Bot, threadId: string, now: number, explore = false): Promise<void> {
     const level = PROACTIVE_LEVELS[bot.proactive!.level] ?? PROACTIVE_LEVELS.normal;
     const st = this.state(bot.id, now);
     const open = this.loops(bot.id).filter((l) => l.status === 'open');
@@ -182,13 +248,16 @@ export class ProactiveService {
     const prompt = renderProactivePrompt({
       now: new Date(now).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       due, later: open.filter((l) => !due.includes(l)).slice(0, 15), newTalk: lastUser > (st.lastWakeAt ?? 0), wakesLeft: Math.max(0, level.perDay - st.count - 1),
+      ...(st.feedback?.length ? { feedback: st.feedback } : {}),
+      ...(explore ? { explore: true } : {}),
     }, now);
-    this.setState(bot.id, { ...st, count: st.count + 1, lastWakeAt: now });
+    this.setState(bot.id, { ...st, count: st.count + 1, lastWakeAt: now, ...(explore ? { lastExploreAt: now } : {}) });
     this.ctx.log.info(`proactive: waking ${bot.name} (${due.length} loop(s) due)`);
     const out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
-    // the loops it looked at and left open wait longer; too many looks and they go
+    // the loops it looked at and left open wait longer; too many looks and they go (not when its tools were down: that
+    // look didn't count)
     const later = Date.now();
-    const looked = new Set(due.map((l) => l.id));
+    const looked = new Set(out?.toolsLost ? [] : due.map((l) => l.id));
     this.edit((f) => ({
       ...f,
       loops: f.loops.map((l) => {
@@ -199,22 +268,37 @@ export class ProactiveService {
           : { ...l, attempts, nextCheckAt: later + backoffMs(attempts), updatedAt: later };
       }),
     }));
-    if (!out || out.quiet || !out.text) {
+    // stay_quiet, or a reply that is no message (the quiet word, an aside, "nothing new"), or tools that were down
+    const base = { at: now, threadId, due: due.map((l) => l.what) };
+    if (!out) { this.record(bot.id, { ...base, outcome: 'failed' }); return; }
+    if (out.toolsLost) { this.record(bot.id, { ...base, outcome: 'tools' }); this.ctx.log.info(`proactive: ${bot.name}'s tools were down`); return; }
+    const found = out.quiet ? [] : splitProactiveReply(out.text, PROACTIVE_MESSAGES_MAX);
+    if (!found.length || isQuietReply(out.text)) {
+      this.record(bot.id, { ...base, outcome: 'quiet', ...(out.quietReason ? { note: out.quietReason.slice(0, 400) } : {}) });
       this.ctx.log.info(`proactive: ${bot.name} stayed quiet`);
       return;
     }
-    this.post(bot, threadId, out.text, due[0]?.what);
+    this.record(bot.id, { ...base, outcome: 'posted', note: found.map((x) => x.replace(/\s+/g, ' ')).join(' · ').slice(0, 400) });
+    this.post(bot, threadId, found, due[0]?.what, due.map((l) => l.id));
   }
 
   /** its message in the chat, marked as its own initiative, unread and notified like a reply */
-  private post(bot: Bot, threadId: string, text: string, reason?: string): void {
+  /** its messages in the chat (one per finding; the first carries what it followed up on), one notification for them all */
+  private post(bot: Bot, threadId: string, texts: string[], reason?: string, loopIds: string[] = []): void {
     const now = Date.now();
-    const id = newId('msg');
-    this.ctx.s.threads.addMessage({ id, threadId, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', via: 'system', proactive: reason ? { reason: reason.slice(0, 400) } : {}, createdAt: now, updatedAt: now });
-    this.ctx.s.threads.noteUnread(threadId, id);
+    let first = '';
+    texts.forEach((text, i) => {
+      const id = newId('msg');
+      // one millisecond apart, so they keep their order
+      const at = now + i;
+      const tag = i === 0 ? { ...(reason ? { reason: reason.slice(0, 400) } : {}), ...(loopIds.length ? { loopIds } : {}) } : {};
+      this.ctx.s.threads.addMessage({ id, threadId, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', via: 'system', proactive: tag, createdAt: at, updatedAt: at });
+      if (i === 0) { first = id; this.ctx.s.threads.noteUnread(threadId, id); }
+    });
+    if (!first) return;
     const st = this.state(bot.id, now);
     this.setState(bot.id, { ...st, lastPostAt: now, unanswered: st.unanswered + 1 });
-    const body = text.replace(/\s+/g, ' ').slice(0, 200);
+    const body = `${texts[0]!.replace(/\s+/g, ' ').slice(0, 180)}${texts.length > 1 ? ` (+${texts.length - 1})` : ''}`;
     this.ctx.s.notifications.notify({
       title: t('notify.proactive.title', { name: bot.name }), body, threadId, level: 'info',
       push: { kind: 'done', botId: bot.id, botName: bot.name, text: body },

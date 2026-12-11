@@ -56,6 +56,7 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   note_open_loop: 'Note something to follow up',
   close_open_loop: 'Close a follow-up',
   stay_quiet: 'Stay quiet',
+  schedule_wake: 'Set a time to look again',
   dashboard_list_cards: 'Look at your Dashboard',
   dashboard_set_card: 'Update your Dashboard',
   dashboard_remove_card: 'Remove a Dashboard card',

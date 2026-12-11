@@ -200,6 +200,14 @@ export const userTools = {
       outcome: z.string().max(600).optional().describe('What you found, or why you dropped it'),
     }),
   },
+  schedule_wake: {
+    description: 'When you are proactive: be woken at a time you set, to look at something then (a launch tomorrow at 9, a reply expected tonight, a price to check again next week). In how many hours, and what to look at. You wake even if the chat was busy shortly before.',
+    input: z.object({
+      inHours: z.number().min(0.25).max(336).describe('In how many hours (0.25 = 15 minutes)'),
+      what: z.string().min(1).max(400).describe('What to look at then'),
+      why: z.string().max(400).optional().describe('Why it matters to the user'),
+    }),
+  },
   stay_quiet: {
     description: 'Only in a proactive wake (AppuBot woke you, nobody wrote): end it without writing to the user, because you have nothing worth their time now. Give the reason in a few words. Whatever you write after it reaches nobody.',
     input: z.object({ reason: z.string().max(400).optional() }),
@@ -572,7 +580,7 @@ export const botTools = {
     input: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'usage', 'guide']).default('all') }),
   },
   open_in_app: {
-    description: 'Open a page of the user\'s AppuBot window to show them where something is ("where do I pair my phone?" → pair-phone; a setting → settings with its section): chat (a bot\'s chat), bot-settings (a bot\'s settings panel), new-bot, planning, library, marketplace, usage, dashboard, search (with query), settings (section: general, appearance, providers, instructions, about-you, vault, apps, devices, computer, channels, voice, usage, storage, server, account, billing, about), pair-phone (the QR code to scan). Then say in a line what to look at.',
+    description: 'Open a page of the user\'s AppuBot window to show them where something is ("where do I pair my phone?" → pair-phone; a setting → settings with its section): chat (a bot\'s chat), bot-settings (a bot\'s settings panel), new-bot, planning, library, marketplace, usage, dashboard, journal (what the proactive bots did when they woke by themselves, and what they keep open), search (with query), settings (section: general, appearance, providers, instructions, about-you, vault, apps, devices, computer, channels, voice, usage, storage, server, account, billing, about), pair-phone (the QR code to scan). Then say in a line what to look at.',
     input: z.object({
       to: z.enum(UI_PAGES),
       section: z.string().optional().describe('settings: the section id'),

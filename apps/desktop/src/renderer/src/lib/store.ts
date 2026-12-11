@@ -243,9 +243,9 @@ export interface AppState {
  * The pages that take the chat's place: what the bots did lately, every chat searched, and the activity bar's pages
  * (components/layout/ActivityBar.tsx): the Library of pictures, the Planning calendar, the Marketplace.
  */
-export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'marketplace' | 'usage';
+export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'marketplace' | 'usage' | 'journal';
 /** the activity bar's pages, which take the whole window beside it (the bots' list steps aside) */
-export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['search', 'dashboard', 'library', 'planning', 'marketplace', 'usage']);
+export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['search', 'dashboard', 'library', 'planning', 'marketplace', 'usage', 'journal']);
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;

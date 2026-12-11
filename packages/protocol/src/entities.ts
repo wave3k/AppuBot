@@ -736,7 +736,13 @@ export const MessageSchema = z.object({
    */
   forwarded: z.object({ messageId: Id, threadId: Id, role: z.enum(['user', 'agent']), name: z.string(), chat: z.string(), text: z.string() }).optional(),
   /** the bot wrote it of its own accord, on a proactive wake (nobody asked): `reason` is what it follows up on */
-  proactive: z.object({ reason: z.string().max(400).optional() }).optional(),
+  proactive: z.object({
+    reason: z.string().max(400).optional(),
+    /** the open loops it followed up on ("stop" drops them) */
+    loopIds: z.array(Id).optional(),
+    /** the person's word on it */
+    feedback: z.enum(['useful', 'not_useful', 'stop']).optional(),
+  }).optional(),
   /**
    * What the person may want next, in their words: up to four short lines the bot wrote at the end of this reply
    * (chat-core followUps.ts; the computer takes them out of the text). The apps offer them as pills under the chat's

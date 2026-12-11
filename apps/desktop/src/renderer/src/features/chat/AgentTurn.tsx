@@ -7,6 +7,7 @@
 // The desktop always shows the answers view now; with Settings › Appearance › Chat shows: Everything, the bot's work
 // reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
+import { rpc } from '../../lib/gateway';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Bot, Message, Part } from '@appubot/protocol';
 import { BotAvatar, cn } from '../../components/ui';
@@ -317,6 +318,30 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
 
 type FoldPhase = 'none' | 'open' | 'closing';
 
+/**
+ * The person's word on a message the bot wrote of its own accord (2026-12-11, proactive phase 2): useful, not useful
+ * (it waits longer and hears of it), stop (the loops it followed up on are dropped). Once given, the word stays shown.
+ */
+function ProactiveVerdicts({ msg }: { msg: Message }) {
+  const t = useT();
+  const given = msg.proactive?.feedback;
+  const [sent, setSent] = useState<typeof given>(undefined);
+  const now = given ?? sent;
+  const say = (verdict: NonNullable<typeof given>) => {
+    setSent(verdict);
+    void rpc('proactive.feedback', { threadId: msg.threadId, messageId: msg.id, verdict }).catch(() => setSent(undefined));
+  };
+  if (now) return <span className="ms-auto shrink-0 text-muted">{t(`chat.message.proactive.${now}`)}</span>;
+  const btn = 'ab-press shrink-0 rounded-full px-2 py-0.5 text-[11.5px] text-muted hover:bg-fg/[.07] hover:text-fg';
+  return (
+    <span className="ms-auto flex shrink-0 items-center gap-0.5">
+      <button type="button" className={btn} onClick={() => say('useful')}>👍 {t('chat.message.proactive.useful.ask')}</button>
+      <button type="button" className={btn} onClick={() => say('not_useful')}>👎 {t('chat.message.proactive.not_useful.ask')}</button>
+      {msg.proactive?.loopIds?.length ? <button type="button" className={btn} onClick={() => say('stop')}>{t('chat.message.proactive.stop.ask')}</button> : null}
+    </span>
+  );
+}
+
 function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Message; ctx: Ctx; cwd?: string; endAt: number; fold: FoldPhase; answers: boolean; trail: boolean }) {
   const L = useMemo(() => layoutTurn(msg.parts), [msg.parts]);
   const work = useMemo(() => chunkWork(L.work), [L.work]);
@@ -340,6 +365,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
           <span aria-hidden>✨</span>
           <span className="shrink-0 font-medium text-fg-2">{t('chat.message.proactive')}</span>
           {msg.proactive.reason ? <span className="min-w-0 truncate">· {msg.proactive.reason}</span> : null}
+          <ProactiveVerdicts msg={msg} />
         </div>
       ) : null}
       {fold !== 'none' && L.hasWork && !open ? (

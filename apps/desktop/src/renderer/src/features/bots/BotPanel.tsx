@@ -335,11 +335,16 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
               </span>
             ))}
           </div>
+          <button type="button" onClick={() => ui.openPage('journal')} className={cn(ROW, 'w-full text-start text-ui text-fg-2 hover:text-fg')}>
+            <span className="min-w-0 flex-1">{t('bots.panel.proactive.journal')}</span>
+            <Icon icon={ChevronRight} size={14} className="text-muted" />
+          </button>
         </>
       ) : null}
     </SettingsCard>
   );
 }
+
 
 export function BotPanel() {
   const t = useT();

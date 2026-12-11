@@ -137,7 +137,7 @@ interface ThreadRun {
    */
   needsInstructions?: { changed: boolean };
   /** a hidden turn is running (AppuBot asking what to remember): its reply collects here and nothing reaches the chat */
-  hidden?: { text: string; part: number; /** the bot reacted back during it (the `react` tool) */ reacted?: boolean; /** the latest text part alone (a proactive wake's message: not what it said along the way) */ last?: string; /** a proactive wake the bot ended with `stay_quiet` */ quiet?: boolean };
+  hidden?: { text: string; part: number; /** the bot reacted back during it (the `react` tool) */ reacted?: boolean; /** the latest text part alone (a proactive wake's message: not what it said along the way) */ last?: string; /** a proactive wake the bot ended with `stay_quiet` */ quiet?: boolean; quietReason?: string; /** AppuBot's tools went missing during it */ toolsLost?: boolean };
   /** turns with a user message answered since the session started or last said what to remember */
   userTurns: number;
   /** the user left this thread while it was busy: ask what to remember once it is idle */
@@ -1662,6 +1662,9 @@ export class ChatService {
     // a hidden turn's reply is AppuBot's to read (and its title, tools and settings nobody's)
     const hidden = this.runs.get(threadId)?.hidden;
     if (hidden) {
+      // a tool that found none of AppuBot's tools fails here too: the agent's next turn starts it again
+      const hrun = this.runs.get(threadId);
+      if (hrun && op.op === 'part' && op.part.type === 'tool_call' && op.part.status === 'failed') { this.noteMissingBridge(hrun, op.part); if (hrun.restart) hidden.toolsLost = true; }
       if (op.op === 'delta' && op.partType === 'text') {
         if (hidden.part !== op.partIndex) { if (hidden.text) hidden.text += '\n'; hidden.last = ''; }
         hidden.part = op.partIndex;
@@ -2057,20 +2060,20 @@ export class ChatService {
    * nobody is there to answer). Gives what it wrote last and whether it ended with `stay_quiet`; null when it couldn't
    * run (busy, its agent didn't start), or was given up (the person wrote meanwhile, or it ran past `timeoutMs`).
    */
-  async proactiveTurn(threadId: string, prompt: string, timeoutMs: number): Promise<{ text: string; quiet: boolean } | null> {
+  async proactiveTurn(threadId: string, prompt: string, timeoutMs: number): Promise<{ text: string; quiet: boolean; quietReason?: string; toolsLost?: boolean } | null> {
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || this.ctx.s.appUpdate?.stopped || this.closing) return null;
     const run = this.run(threadId);
     if (run.inflight || run.queue.length || run.opening) return null;
-    let sid = this.liveSession(threadId);
-    if (!sid) {
-      try { sid = await this.ensureSession(run, thread, bot); } catch (e) {
-        this.ctx.log.info(`thread ${threadId}: starting ${bot.name}'s agent for a proactive wake failed`, errMsg(e));
-        return null;
-      }
-      if (run.inflight || run.queue.length || this.closing) return null;
+    // the same checks as a turn of the person's (2026-12-11): an agent that lost AppuBot's tools (apps, Gmail…), or
+    // whose instructions or apps changed since it started (turning proactive on changes them), starts again first
+    let sid: string;
+    try { sid = await this.ensureSession(run, thread, bot); } catch (e) {
+      this.ctx.log.info(`thread ${threadId}: starting ${bot.name}'s agent for a proactive wake failed`, errMsg(e));
+      return null;
     }
+    if (run.inflight || run.queue.length || this.closing) return null;
     this.markMemoryTurns(thread);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
@@ -2078,7 +2081,7 @@ export class ChatService {
     try {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
       if (result.stopReason === 'cancelled') return null;
-      return { text: withoutNoReply(splitFollowUps(run.hidden.last ?? run.hidden.text).text).trim(), quiet: !!run.hidden.quiet };
+      return { text: withoutNoReply(splitFollowUps(run.hidden.last ?? run.hidden.text).text).trim(), quiet: !!run.hidden.quiet, ...(run.hidden.quietReason ? { quietReason: run.hidden.quietReason } : {}), toolsLost: !!run.hidden.toolsLost };
     } catch (e) {
       this.ctx.log.info(`thread ${threadId}: ${bot.name}'s proactive wake failed`, errMsg(e));
       return null;
@@ -2088,10 +2091,11 @@ export class ChatService {
   }
 
   /** The bot ended its proactive wake with `stay_quiet`: what it wrote reaches nobody. False outside such a turn. */
-  markQuiet(threadId: string): boolean {
+  markQuiet(threadId: string, reason?: string): boolean {
     const h = this.runs.get(threadId)?.hidden;
     if (!h) return false;
     h.quiet = true;
+    if (reason?.trim()) h.quietReason = reason.trim();
     return true;
   }
 

@@ -120,6 +120,63 @@ describe('proactive bots', () => {
     expect(pro().wakeFor(ada, at + 6 * H)).toBeNull();
   });
 
+  it('posts nothing when it only says there is nothing new (its tools down, no stay_quiet), and keeps that in its activity', async () => {
+    turnOn();
+    onWake = () => "(Aucune nouveauté à signaler — la connexion aux outils est coupée à l'instant.)";
+    const before = msgs(chat).length;
+    expect(await pro().tick(Date.now() + 4 * H)).toBe(ada.id);
+    expect(msgs(chat).length).toBe(before);
+    expect(pro().activity(ada.id)[0]).toMatchObject({ outcome: 'quiet', threadId: chat });
+  });
+
+  it('hears the person’s word on its message: not useful waits longer, stop drops what it followed up', async () => {
+    turnOn();
+    const { id } = pro().note({ botId: ada.id, threadId: chat }, { what: 'Check Treg', checkInHours: 1 });
+    onWake = () => 'Treg added Nano Banana 3 this morning.';
+    const at = Date.now() + 4 * H;
+    await pro().tick(at);
+    const mine = msgs(chat).at(-1)!;
+    expect(mine.proactive).toMatchObject({ loopIds: [id] });
+    expect(pro().activity(ada.id)[0]).toMatchObject({ outcome: 'posted', due: ['Check Treg'] });
+    pro().feedback({ threadId: chat, messageId: mine.id, verdict: 'not_useful' }, at);
+    expect(msgs(chat).at(-1)!.proactive?.feedback).toBe('not_useful');
+    // a new loop due and a spell later: still waiting, as it was told it wasn't useful
+    pro().note({ botId: ada.id, threadId: chat }, { what: 'Something else', checkInHours: 1 });
+    expect(pro().wakeFor(ada, at + 4 * H)).toBeNull();
+    // the next wake hears of it
+    expect(await pro().tick(at + 7 * H)).toBe(ada.id);
+    expect(wakes.at(-1)).toContain('not useful: "Treg added Nano Banana 3 this morning."');
+    pro().feedback({ threadId: chat, messageId: mine.id, verdict: 'stop' });
+    expect(pro().loops(ada.id).find((l) => l.id === id)?.status).toBe('dropped');
+  });
+
+  it('wakes at the time it set itself, even soon after the chat was busy', async () => {
+    turnOn();
+    const { at } = pro().schedule({ botId: ada.id, threadId: chat }, { inHours: 0.5, what: 'Check the launch' });
+    // the chat's last message was a moment ago: a plain wake would wait for the spell
+    expect(pro().wakeFor(ada, at + 60_000)).toEqual({ threadId: chat });
+    expect(pro().wakeFor(ada, at - 60_000)).toBeNull();
+  });
+
+  it('with nothing due, looks around by itself now and then, and posts each finding apart with one notification', async () => {
+    turnOn();
+    const at = Date.now() + 4 * H;
+    // the person's question was answered: talk since its last wake makes the first wake a follow-up, not a look around
+    expect(await pro().tick(at)).toBe(ada.id);
+    expect(wakes[0]).not.toContain('look around by yourself');
+    // a spell later, nothing due and no talk since: it looks around
+    onWake = () => 'Your Cloudflare invoice is due today.\n---\nAlso: Sam is waiting for your answer since Monday.';
+    const before = msgs(chat).length;
+    expect(pro().wakeFor(ada, at + 4 * H)).toEqual({ threadId: chat, explore: true });
+    expect(await pro().tick(at + 4 * H)).toBe(ada.id);
+    expect(wakes[1]).toContain('look around by yourself');
+    const posted = msgs(chat).slice(before);
+    expect(posted.map((m) => m.parts[0])).toEqual([{ type: 'text', text: 'Your Cloudflare invoice is due today.' }, { type: 'text', text: 'Also: Sam is waiting for your answer since Monday.' }]);
+    expect(posted.every((m) => m.proactive)).toBe(true);
+    // not again before its exploring spell (6 h at normal)
+    expect(pro().wakeFor(ada, at + 8 * H)).toBeNull();
+  });
+
   it('reads its hours over midnight and waits longer after each look', () => {
     const at = (h: number) => new Date(2026, 11, 11, h).getTime();
     expect(inHours(22, 7, at(23))).toBe(true);
