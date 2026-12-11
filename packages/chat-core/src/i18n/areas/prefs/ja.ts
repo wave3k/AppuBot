@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "API の設定を読み込めませんでした",
   "prefs.kw.apiKeys": "api キー トークン スクリプト http curl 自動化 連携",
   "prefs.kw.mcp": "mcp サーバー claude desktop cursor codex ツール",
+  'prefs.usage.byBot': "ボット別",
+  'prefs.usage.topBot': "最も多く使用",
+  'prefs.usage.botShare': "ボット使用量の {share} · {requests} 件のリクエスト",
+  'prefs.api.tailscaleAddress': "Tailscale 経由",
 } satisfies Translation<typeof en>;

@@ -12,7 +12,8 @@ import { create } from 'zustand';
 import type { DashboardCard } from '@appubot/protocol';
 import { Globe, RotateCw } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
-import { pageFrameUrl } from '../../lib/gateway';
+import { activeComputer, localGateway, localGatewayUrl, pageFrameUrl, rpc } from '../../lib/gateway';
+import { useCloudLink } from '../cloud/cloudClient';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -53,13 +54,40 @@ function useOnScreen<T extends HTMLElement>(): [React.RefObject<T | null>, boole
   return [ref, on];
 }
 
+/**
+ * The address the card's frame loads: this computer's own page, or, for another computer's card (a self-hosted
+ * server's, whose gateway this window can't frame), its page brought over the channel (`dashboard.page`) and served
+ * by this computer's gateway (`dashboard.hostPage`) under the same policy. Null while there is nothing to load.
+ */
+function useFrameSrc(card: DashboardCard, dark: boolean, blocked: boolean): string | null {
+  const team = useCloudLink((l) => l.team);
+  const remote = activeComputer() !== 'local';
+  const [hosted, setHosted] = useState<string | null>(null);
+  const want = !!card.page && !blocked;
+  useEffect(() => {
+    setHosted(null);
+    if (!remote || !want) return;
+    let alive = true;
+    const computer = (team ?? 'cloud').replace(/[^A-Za-z0-9_:-]/g, '_').slice(0, 120);
+    void rpc('dashboard.page', { id: card.id })
+      .then((p) => localGateway().call('dashboard.hostPage', { computer, id: card.id, ...p }))
+      .then((r) => { if (alive) setHosted(r.path); })
+      .catch((e: unknown) => console.warn('[dashboard] card page', e));
+    return () => { alive = false; };
+  }, [remote, want, team, card.id, card.page]);
+  if (!want) return null;
+  if (!remote) return pageFrameUrl(card.page!, dark);
+  const url = hosted ? localGatewayUrl(hosted) : null;
+  return url ? `${url}&theme=${dark ? 'dark' : 'light'}&font=app` : null;
+}
+
 export function FramedBody({ card }: { card: DashboardCard }) {
   const t = useT();
   const dark = useIsDark();
   const app = card.kind === 'app';
   // a link the person hasn't allowed has nothing to draw: the card asks first (DashboardView's NetworkAsk)
   const blocked = !app && !card.network?.allowed;
-  const src = card.page && !blocked ? pageFrameUrl(card.page, dark) : null;
+  const src = useFrameSrc(card, dark, blocked);
   const run = useReloads((s) => s[card.id] ?? 0);
   const [host, onScreen] = useOnScreen<HTMLDivElement>();
   const [paused, setPaused] = useState(false);

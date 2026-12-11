@@ -143,10 +143,9 @@ export function PlanningView() {
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-        <header className="drag flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-8 pt-10 pb-4">
+        <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 px-8 pt-2 pb-4">
           <div className="ab-fade-up min-w-0 flex-1">
-            <h1 className="font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.planning')}</h1>
-            <p className="mt-2 text-copy text-muted">{t('planning.subtitle')}</p>
+            <p className="text-copy text-muted">{t('planning.subtitle')}</p>
           </div>
           <div className="no-drag flex items-center gap-2">
             <Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('planning.new')}</Button>

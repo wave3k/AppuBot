@@ -104,6 +104,20 @@ describe('bots handing each other work', () => {
     expect(heard.Ledger[0]).toContain('Only the user approves anything risky');
   });
 
+  it('counts the chat as waiting on its teammates until their answers are in (its turn then notifies nobody)', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    says.Ledger = () => 'Status: done\nResult: ok';
+    says.Ada = () => 'ok';
+    const before = runtime.reply!;
+    runtime.reply = (text, sid) => (text.includes('to Ledger') ? held.then(() => before(text, sid)) : before(text, sid));
+    await ask('Ledger', 'Goal: check it, to Ledger');
+    expect(bridge().awaitsAnswers(chat)).toBe(true);
+    release();
+    await until(() => !bridge().awaitsAnswers(chat) && heard.Ada.length === 1 && idle(chat));
+    runtime.reply = before;
+  });
+
   it('still waits when asked to, and returns the answer', async () => {
     says.Ledger = () => 'Status: done\nResult: 42';
     const r = await ask('Ledger', 'quick: how much? to Ledger', true);

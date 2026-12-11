@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "โหลดการตั้งค่า API ไม่ได้",
   "prefs.kw.apiKeys": "api คีย์ โทเค็น สคริปต์ http curl อัตโนมัติ",
   "prefs.kw.mcp": "mcp เซิร์ฟเวอร์ claude desktop cursor codex เครื่องมือ",
+  'prefs.usage.byBot': "ตามบอท",
+  'prefs.usage.topBot': "ใช้มากที่สุด",
+  'prefs.usage.botShare': "{share} ของที่บอทใช้ · {requests} คำขอ",
+  'prefs.api.tailscaleAddress': "ผ่าน Tailscale",
 } satisfies Translation<typeof en>;

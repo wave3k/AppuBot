@@ -358,7 +358,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
         // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
         <Flow
           list={answer}
-          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" replied /> }}
+          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer) }}
         />
       ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
@@ -368,11 +368,11 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       <RoutineCards msg={msg} botId={ctx.botId} className={answer.length || failed ? 'mt-1.5' : undefined} />
       {/* your reaction stays visible under the reply; click it to take it back */}
       {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div> : null}
-      {answerText && !answers ? (
-        // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
-        // inset so its glyph lines up with the text
+      {answerText ? (
+        // the actions under the whole reply (either view), shown while it is hovered: beside each bubble they sat in the
+        // middle of a long one (2026-12-11); the first pulls left by its own inset so its glyph lines up with the text
         <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
-          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied className="group-hover/turn:opacity-100" />
+          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied className="group-hover/turn:opacity-100 group-hover/turn:translate-y-0 group-hover/turn:scale-100" />
         </div>
       ) : null}
     </div>

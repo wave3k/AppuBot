@@ -18,19 +18,18 @@ export function MarketplaceView() {
   const [tab, setTab] = useState<Tab>('apps');
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="drag relative shrink-0 overflow-hidden px-8 pt-10">
+      <header className="relative shrink-0 overflow-hidden px-8 pt-2">
         {/* two soft lights drifting behind the title */}
         <span aria-hidden className="ab-drift pointer-events-none absolute -top-24 end-[8%] size-[300px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--ab-primary)_28%,transparent),transparent_70%)]" />
         <span aria-hidden className="ab-drift-2 pointer-events-none absolute -top-32 end-[30%] size-[240px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,#c084fc_22%,transparent),transparent_70%)]" />
-        <div className="relative flex items-end gap-4">
+        <div className="relative flex items-center gap-4">
           <div className="ab-fade-up min-w-0 flex-1">
-            <h1 className="font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.marketplace')}</h1>
-            <p className="mt-2 max-w-[560px] text-copy text-muted">{t('marketplace.subtitle')}</p>
+            <p className="max-w-[560px] text-copy text-muted">{t('marketplace.subtitle')}</p>
           </div>
-          <div className="no-drag mb-1"><AppsConnectedLink /></div>
+          <div className="no-drag"><AppsConnectedLink /></div>
         </div>
         {/* the Marketplace's own pages */}
-        <nav aria-label={t('marketplace.pages')} className="no-drag relative mt-6 flex gap-1 border-b border-[var(--ab-hairline)]">
+        <nav aria-label={t('marketplace.pages')} className="no-drag relative mt-4 flex gap-1 border-b border-[var(--ab-hairline)]">
           {TABS.map((x) => {
             const on = tab === x.id;
             return (

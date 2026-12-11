@@ -39,6 +39,8 @@ export const ApiStatusSchema = z.object({
   tailscale: z.boolean(),
   /** where scripts on this computer reach it (`http://127.0.0.1:<port>/api/v1`) */
   url: z.string(),
+  /** while `tailscale` is on: where the person's other devices reach it over Tailscale (a self-hosted server's way in) */
+  tailscaleUrl: z.string().optional(),
   /** what an MCP client is given to start the server, as JSON (`mcpServers`) */
   mcpConfig: z.string().optional(),
 });

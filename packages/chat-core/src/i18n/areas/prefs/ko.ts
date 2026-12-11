@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "API 설정을 불러오지 못했습니다",
   "prefs.kw.apiKeys": "api 키 토큰 스크립트 http curl 자동화 연동",
   "prefs.kw.mcp": "mcp 서버 claude desktop cursor codex 도구",
+  'prefs.usage.byBot': "봇별",
+  'prefs.usage.topBot': "가장 많이 사용",
+  'prefs.usage.botShare': "봇 사용량의 {share} · 요청 {requests}건",
+  'prefs.api.tailscaleAddress': "Tailscale로",
 } satisfies Translation<typeof en>;

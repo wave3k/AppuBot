@@ -27,6 +27,8 @@ export interface UsageRecord {
   cacheWrite1h: number;
   /** it ran in a bot's folder */
   bot: boolean;
+  /** which bot's: its folder's name under the bots' folder (the agents that log where they ran) */
+  botDir?: string;
   /** what the agent itself says it cost, USD (taken over the price table) */
   costUsd?: number;
   /** model calls it stands for (Grok logs a whole turn at once); 1 when absent */
@@ -53,6 +55,16 @@ export function inBotsRoot(cwd: unknown, botsRoot: string | undefined, platform:
   const root = norm(botsRoot);
   const dir = norm(cwd);
   return dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
+}
+
+/** The bot's folder `cwd` is in: its name right under the bots' folder (`<botsRoot>/<slug>/…`), else undefined. */
+export function botFolder(cwd: unknown, botsRoot: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
+  if (!botsRoot || typeof cwd !== 'string' || !inBotsRoot(cwd, botsRoot, platform)) return undefined;
+  const sep = (x: string) => (platform === 'win32' ? x.replace(/\\/g, '/') : x);
+  const root = sep(botsRoot).replace(/\/+$/, '');
+  const rest = sep(cwd).slice(root.length).replace(/^\/+/, '');
+  const name = rest.split('/')[0];
+  return name ? name : undefined;
 }
 
 /* ---------------- Claude Code ---------------- */
@@ -84,7 +96,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
     cacheRead: num(usage.cache_read_input_tokens),
     cacheWrite,
     cacheWrite1h: Math.min(cacheWrite, num(split?.ephemeral_1h_input_tokens)),
-    bot: inBotsRoot(rec.cwd, botsRoot),
+    bot: inBotsRoot(rec.cwd, botsRoot), botDir: botFolder(rec.cwd, botsRoot),
   };
   if (id || req) r.key = `claude:${id ?? ''}:${req ?? ''}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -96,6 +108,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
 export interface CodexState {
   model: string;
   bot: boolean;
+  botDir?: string;
   sawMeta: boolean;
   /** the last request's counts (an older event without totals repeated as is is a re-emission) */
   lastSig?: string;
@@ -123,7 +136,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
   if (!rec || !p) return null;
   if (rec.type === 'session_meta') {
     // only the first: a forked session copies its parent's meta after its own
-    if (!state.sawMeta) { state.sawMeta = true; state.bot = inBotsRoot(p.cwd, botsRoot); }
+    if (!state.sawMeta) { state.sawMeta = true; state.bot = inBotsRoot(p.cwd, botsRoot); state.botDir = botFolder(p.cwd, botsRoot); }
     return null;
   }
   if (rec.type === 'turn_context') {
@@ -150,7 +163,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
     cacheRead: last.cached,
     cacheWrite: last.cacheWrite,
     cacheWrite1h: 0,
-    bot: state.bot,
+    bot: state.bot, botDir: state.botDir,
   };
 }
 
@@ -267,7 +280,7 @@ export function parseOpenCodeMessage(source: string, botsRoot?: string, row: { i
     cacheRead: num(cache?.read),
     cacheWrite: num(cache?.write),
     cacheWrite1h: 0,
-    bot: inBotsRoot(text(obj(m.path)?.cwd) || row.cwd, botsRoot),
+    bot: inBotsRoot(text(obj(m.path)?.cwd) || row.cwd, botsRoot), botDir: botFolder(text(obj(m.path)?.cwd) || row.cwd, botsRoot),
   };
   if (r.input + r.output + r.cacheRead + r.cacheWrite === 0) return null;
   const id = row.id || text(m.id);
@@ -279,7 +292,7 @@ export function parseOpenCodeMessage(source: string, botsRoot?: string, row: { i
 /* ---------------- Pi ---------------- */
 
 /** What a Pi session file carries from line to line. */
-export interface PiState { sessionId: string; bot: boolean }
+export interface PiState { sessionId: string; bot: boolean; botDir?: string }
 export const piState = (): PiState => ({ sessionId: '', bot: false });
 
 /** Pi's usage that belongs to no model (tool results, compactions, branch summaries) */
@@ -298,7 +311,7 @@ export function parsePiLine(line: string, state: PiState, botsRoot?: string): Us
   if (!e) return null;
   if (e.type === 'session') {
     if (typeof e.id === 'string') state.sessionId = e.id;
-    state.bot = inBotsRoot(e.cwd, botsRoot);
+    state.bot = inBotsRoot(e.cwd, botsRoot); state.botDir = botFolder(e.cwd, botsRoot);
     return null;
   }
   if (typeof e.id !== 'string' || !e.id || typeof e.timestamp !== 'string') return null;
@@ -326,7 +339,7 @@ export function parsePiLine(line: string, state: PiState, botsRoot?: string): Us
     cacheRead: num(usage.cacheRead),
     cacheWrite: num(usage.cacheWrite),
     cacheWrite1h: 0,
-    bot: state.bot,
+    bot: state.bot, botDir: state.botDir,
   };
   if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) r.costUsd = cost;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 || r.costUsd ? r : null;
@@ -412,7 +425,7 @@ export function parseCopilotRow(row: CopilotUsageRow, botsRoot?: string): UsageR
   }
   const r: UsageRecord = {
     ts, model: row.model, input, output: num(row.output_tokens), cacheRead, cacheWrite, cacheWrite1h: 0,
-    bot: inBotsRoot(row.cwd, botsRoot),
+    bot: inBotsRoot(row.cwd, botsRoot), botDir: botFolder(row.cwd, botsRoot),
   };
   if (typeof row.id === 'string' || typeof row.id === 'number') r.key = `copilot:${row.id}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -599,6 +612,8 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
   const series: UsageBucket[] = starts.map((start) => ({ start, tokens: 0, costUsd: 0 }));
   const totals = zero();
   const byBots = { tokens: 0, costUsd: 0 };
+  // each bot's share, by its folder's name (usage.ts names the bot)
+  const perBot = new Map<string, { tokens: number; costUsd: number; requests: number }>();
   const models = new Map<string, UsageModelRow>();
   const agentRows: UsageAgentRow[] = [];
   const seen = new Set<string>();
@@ -625,6 +640,11 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       else if (priced) m.priced = true;
       add(m, r, cost, savings, priced);
       if (r.bot) { byBots.tokens += tokens; byBots.costUsd += cost; }
+      if (r.botDir) {
+        let b = perBot.get(r.botDir);
+        if (!b) perBot.set(r.botDir, (b = { tokens: 0, costUsd: 0, requests: 0 }));
+        b.tokens += tokens; b.costUsd += cost; b.requests += r.requests ?? 1;
+      }
       // the last bucket that starts at or before it
       let i = starts.length - 1;
       while (i > 0 && starts[i]! > r.ts) i--;
@@ -635,6 +655,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
   }
   return {
     range, scope, from, to: now, totals, byBots,
+    bots: [...perBot].map(([dir, b]) => ({ id: dir, name: dir, ...b })).sort((a, b) => b.costUsd - a.costUsd || b.tokens - a.tokens),
     bucket: range === 'today' ? 'hour' : 'day',
     series,
     models: [...models.values()].sort(byCost),

@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "Không thể tải cài đặt API",
   "prefs.kw.apiKeys": "api khóa token script http curl tự động hóa tích hợp",
   "prefs.kw.mcp": "mcp máy chủ claude desktop cursor codex công cụ",
+  'prefs.usage.byBot': "Theo bot",
+  'prefs.usage.topBot': "Dùng nhiều nhất",
+  'prefs.usage.botShare': "{share} lượng bot đã dùng · {requests} yêu cầu",
+  'prefs.api.tailscaleAddress': "Qua Tailscale",
 } satisfies Translation<typeof en>;

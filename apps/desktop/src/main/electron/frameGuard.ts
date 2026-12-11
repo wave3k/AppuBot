@@ -4,7 +4,7 @@
  * elsewhere (`location.href = …`), and the address would carry what it read: so a frame showing one of those pages
  * stays on it. Reloading the same page is fine; its links go to the browser through the window instead.
  */
-const GATEWAY_PAGE = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/(pages|cloud-pages|dashboard-pages)\//;
+const GATEWAY_PAGE = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/(pages|cloud-pages|dashboard-pages|hosted-dashboard-pages)\//;
 
 const withoutHash = (url: string): string => url.split('#')[0]!;
 

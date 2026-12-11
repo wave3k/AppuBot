@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "Tidak bisa memuat pengaturan API",
   "prefs.kw.apiKeys": "api kunci token skrip http curl otomatisasi integrasi",
   "prefs.kw.mcp": "mcp server claude desktop cursor codex alat",
+  'prefs.usage.byBot': "Per bot",
+  'prefs.usage.topBot': "Paling banyak memakai",
+  'prefs.usage.botShare': "{share} dari pemakaian bot · {requests} permintaan",
+  'prefs.api.tailscaleAddress': "Lewat Tailscale",
 } satisfies Translation<typeof en>;

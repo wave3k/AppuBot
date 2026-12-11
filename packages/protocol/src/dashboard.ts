@@ -344,6 +344,13 @@ export const DashboardMethods = {
   'dashboard.allowNetwork': { params: z.object({ id: Id, origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX) }), result: DashboardSchema },
   /** the person's Don't allow: the card stays, with no network */
   'dashboard.denyNetwork': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** a framed card's page as its computer serves it (its document, the origins it may reach): another computer's window frames it through its own gateway */
+  'dashboard.page': { params: z.object({ id: Id }), result: z.object({ html: z.string(), origins: z.array(z.string()), app: z.boolean() }) },
+  /** this window keeps another computer's card page for a moment and frames it from this computer's gateway (owner only) */
+  'dashboard.hostPage': {
+    params: z.object({ computer: z.string().regex(/^[A-Za-z0-9_:-]{1,120}$/), id: Id, html: z.string().max(DASHBOARD_APP_MAX + 20_000), origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX), app: z.boolean() }),
+    result: z.object({ path: z.string() }),
+  },
   'agent.dashboard.list': { params: z.object({}).default({}), result: z.object({ text: z.string() }) },
   'agent.dashboard.set': { params: DashboardSetParamsSchema, result: z.object({ id: Id, text: z.string() }) },
   'agent.dashboard.remove': { params: z.object({ id: Id }), result: z.object({ text: z.string() }) },

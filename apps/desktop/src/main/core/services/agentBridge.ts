@@ -409,6 +409,11 @@ export class AgentBridgeService {
     this.handedSince.set(threadId, { userMessageId: key, count });
   }
 
+  /** Whether the chat's bot is waiting on answers from bots it handed work to (its turn ending now isn't its last word). */
+  awaitsAnswers(threadId: string): boolean {
+    return (this.awaiting.get(threadId)?.pending.size ?? 0) > 0;
+  }
+
   /** Wake the chat's bot with this answer once it is in, together with every other answer it waits on. */
   private awaitAnswer(callerThreadId: string, replyId: string, name: string): void {
     const box = this.awaiting.get(callerThreadId) ?? { pending: new Map<string, string>(), answers: [] };

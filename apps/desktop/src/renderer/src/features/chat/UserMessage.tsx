@@ -118,7 +118,7 @@ const FromBot = memo(function FromBot({ msg }: { msg: Message }) {
   // over the note's corner, a folded corner on the right, the sender named on a tab of its own
   return (
     <div className="flex w-full justify-start">
-      <div className="group/msg flex max-w-[85%] min-w-0 items-end gap-1.5">
+      <div className="group/msg flex max-w-[85%] min-w-0 flex-col items-start gap-0.5">
         <div className="relative min-w-0 pt-3 ps-3">
           <span className="absolute start-0 top-0 z-[1] rounded-full p-[2px]" style={{ background: `conic-gradient(from 200deg, ${color}, color-mix(in srgb, ${color} 30%, transparent), ${color})` }}>
             {sender ? <BotAvatar bot={sender} size={24} still className="rounded-full bg-[var(--ab-content)]" /> : <span className="grid size-6 place-items-center rounded-full bg-surface-2"><Icon icon={BotIcon} size={13} /></span>}
@@ -134,7 +134,9 @@ const FromBot = memo(function FromBot({ msg }: { msg: Message }) {
             <div className="text-lead leading-6"><ChatMarkdown text={text} /></div>
           </div>
         </div>
-        <MessageActions text={text} sent={msg} at={msg.createdAt} side="right" />
+        <div className="flex h-6 items-center ps-3">
+          <MessageActions text={text} sent={msg} at={msg.createdAt} side="right" />
+        </div>
       </div>
     </div>
   );
@@ -193,7 +195,6 @@ const YourMessage = memo(function YourMessage({ msg, botName, waiting }: { msg: 
         ))}
         {body || paths.length ? (
           <div className="flex max-w-full min-w-0 items-center gap-1.5">
-            <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />
             {themed ? (
               <Bubble side="out" at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
             ) : (
@@ -205,7 +206,11 @@ const YourMessage = memo(function YourMessage({ msg, botName, waiting }: { msg: 
               </div>
             )}
           </div>
-        ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />}
+        ) : null}
+        {/* its actions under it, while the pointer is on it (beside a long message they sat far from where you read) */}
+        <div className="flex h-6 items-center justify-end">
+          <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />
+        </div>
         {/* under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (

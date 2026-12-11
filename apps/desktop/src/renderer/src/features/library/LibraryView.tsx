@@ -140,12 +140,11 @@ export function LibraryView() {
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         {/* the page's title, big, with the count beside it */}
-        <header className="drag px-8 pt-10 pb-4">
-          <div className="ab-fade-up flex items-end gap-3">
-            <h1 className="font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.library')}</h1>
-            {items?.length ? <span className="mb-1 rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{items.length}</span> : null}
+        <header className="px-8 pt-2 pb-2">
+          <div className="ab-fade-up flex items-center gap-2.5">
+            <p className="max-w-[560px] text-copy text-muted">{t('library.subtitle')}</p>
+            {items?.length ? <span className="rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{items.length}</span> : null}
           </div>
-          <p className="ab-fade-up mt-2 max-w-[560px] text-copy text-muted [animation-delay:60ms]">{t('library.subtitle')}</p>
         </header>
 
         {/* the filters, kept in view while the tiles scroll */}

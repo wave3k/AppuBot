@@ -794,4 +794,8 @@ export default {
   "prefs.api.loadFailed": "Não foi possível carregar as configurações da API",
   "prefs.kw.apiKeys": "api chave token script http curl automação integração",
   "prefs.kw.mcp": "mcp servidor claude desktop cursor codex ferramentas",
+  'prefs.usage.byBot': "Por bot",
+  'prefs.usage.topBot': "Quem mais consumiu",
+  'prefs.usage.botShare': "{share} do que os bots consumiram · {requests} solicitações",
+  'prefs.api.tailscaleAddress': "Pelo Tailscale",
 } satisfies Translation<typeof en>;

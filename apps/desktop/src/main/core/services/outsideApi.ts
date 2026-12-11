@@ -13,6 +13,7 @@
  */
 import { rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { networkInterfaces } from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
 import { API_PATH, BOT_KEY_PREFIX, MCP_KEY_PREFIX, type ApiKeyGrant, type ApiStatus, type NetRoute } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
@@ -33,6 +34,18 @@ const USED_EVERY_MS = 60_000;
 
 /** Who a key is: one bot's (`botId`), or the MCP mode's, which reaches every bot. */
 export interface ApiCaller { botId?: string }
+
+/** this computer's Tailscale address (100.64.0.0/10), if it is on a tailnet */
+function tailscaleAddress(): string | undefined {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const a of list ?? []) {
+      if (a.family !== 'IPv4' || a.internal) continue;
+      const [x, y] = a.address.split('.').map(Number);
+      if (x === 100 && y! >= 64 && y! <= 127) return a.address;
+    }
+  }
+  return undefined;
+}
 
 const hintOf = (key: string): string => `${key.slice(0, BOT_KEY_PREFIX.length)}…${key.slice(-4)}`;
 
@@ -84,6 +97,7 @@ export class OutsideApiService {
       mcp: !!f.mcp,
       tailscale: !!f.tailscale,
       url: `${this.url}${API_PATH}`,
+      ...(f.tailscale && tailscaleAddress() ? { tailscaleUrl: `http://${tailscaleAddress()}:${this.ctx.gateway.port}${API_PATH}` } : {}),
       mcpConfig,
     };
   }

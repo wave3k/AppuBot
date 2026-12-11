@@ -12,7 +12,7 @@ import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'dashboard.page' | 'dashboard.hostPage' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
@@ -168,6 +168,9 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
     },
     'dashboard.allowNetwork': (p) => set(cards.map((x) => (x.id === p.id && x.network ? { ...x, network: { ...x.network, allowed: true } } : x))),
     'dashboard.denyNetwork': (p) => set(cards.map((x) => { if (x.id !== p.id) return x; const { network: _n, ...rest } = x; return rest as DashboardCard; })),
+    // the dev window frames no card pages (no gateway to serve them)
+    'dashboard.page': () => ({ html: '', origins: [], app: true }),
+    'dashboard.hostPage': () => ({ path: '' }),
     'dashboard.deny': (p) => set(cards.map((x) => { if (x.id !== p.id) return x; const { source: _s, ...rest } = x; return rest as DashboardCard; })),
     'agent.dashboard.list': () => ({ text: cards.map((c) => `- ${c.id} · ${c.kind} · "${c.title}"`).join('\n') || 'The Dashboard has no cards.' }),
     'agent.dashboard.set': (p) => {

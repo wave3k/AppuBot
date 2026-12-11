@@ -1241,7 +1241,10 @@ export class ChatService {
     const bot = this.ctx.s.bots.get(thread.botId);
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
-    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
+    // a turn that handed work to other bots and waits on them isn't the end: the bot's answer once they reply notifies
+    // (2026-12-11: the notice came before the real reply, every time a bot delegated)
+    const handing = !error && status === 'complete' && !!this.ctx.s.agentBridge?.awaitsAnswers?.(run.threadId);
+    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew && !handing) {
       const body = error ? t('main.chat.errorPreview', { error }) : (messagePreview(msg) || t('notify.push.done'));
       this.ctx.s.notifications.notify({
         title: bot.name,

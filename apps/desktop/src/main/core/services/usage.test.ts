@@ -8,7 +8,7 @@ import { checkRole } from '../handlers';
 import { silentLogger } from '../util';
 import { UsageService, readJsonLines } from './usage';
 import {
-  GROK_TICKS_PER_USD, PI_OTHER_MODEL, bucketStarts, codexState, costOf, inBotsRoot, cacheSavingsOf, modelName, normalizeModel, parseClaudeLine, parseCodexLine,
+  GROK_TICKS_PER_USD, PI_OTHER_MODEL, botFolder, bucketStarts, codexState, costOf, inBotsRoot, cacheSavingsOf, modelName, normalizeModel, parseClaudeLine, parseCodexLine,
   parseCopilotRow, parseGeminiFile, parseGeminiLine, parseGrokLine, parseOpenCodeMessage, parsePiLine, piState, priceOf, rangeStart, summarize,
   type UsageRecord,
 } from './usageLogs';
@@ -488,5 +488,23 @@ describe('UsageService with every agent', () => {
     expect(s.byBots.tokens).toBe(2100 + 220);
     // read again unchanged: the same
     expect((await service.summary('30d', 'all', NOW)).totals).toEqual(s.totals);
+  });
+});
+
+describe('usage per bot', () => {
+  it('names the bot folder a session ran in, and nothing outside the bots’ folder', () => {
+    expect(botFolder('/home/me/AppuBot/bots/ada/sub', '/home/me/AppuBot/bots', 'linux')).toBe('ada');
+    expect(botFolder('/home/me/AppuBot/bots/ada', '/home/me/AppuBot/bots/', 'linux')).toBe('ada');
+    expect(botFolder('/home/me/AppuBot/bots', '/home/me/AppuBot/bots', 'linux')).toBeUndefined();
+    expect(botFolder('/home/me/code', '/home/me/AppuBot/bots', 'linux')).toBeUndefined();
+    expect(botFolder('C:\\Users\\me\\bots\\Ada\\x', 'c:/users/me/bots', 'win32')).toBe('Ada');
+  });
+
+  it('adds up each bot’s share, the most expensive first', () => {
+    const rec = (botDir: string | undefined, output: number) => ({ ts: 1_000, model: 'claude-sonnet-4-5', input: 0, output, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, bot: !!botDir, ...(botDir ? { botDir } : {}) });
+    const now = Date.now();
+    const at = (r: ReturnType<typeof rec>) => ({ ...r, ts: now - 60_000 });
+    const s = summarize([{ id: 'claude', name: 'Claude', records: [rec('ada', 100), rec('bob', 900), rec('ada', 50), rec(undefined, 5000)].map(at) }], '7d', now);
+    expect(s.bots?.map((b) => [b.id, b.tokens, b.requests])).toEqual([['bob', 900, 1], ['ada', 150, 2]]);
   });
 });

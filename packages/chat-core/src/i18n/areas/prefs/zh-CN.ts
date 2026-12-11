@@ -773,4 +773,8 @@ export default {
   "prefs.api.loadFailed": "无法加载 API 设置",
   "prefs.kw.apiKeys": "api 密钥 令牌 脚本 http curl 自动化 集成",
   "prefs.kw.mcp": "mcp 服务器 claude desktop cursor codex 工具",
+  'prefs.usage.byBot': "按机器人",
+  'prefs.usage.topBot': "用量最多",
+  'prefs.usage.botShare': "占机器人用量的 {share} · {requests} 次请求",
+  'prefs.api.tailscaleAddress': "通过 Tailscale",
 } satisfies Translation<typeof en>;

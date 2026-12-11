@@ -96,6 +96,7 @@ export function ApiSection() {
       >
         {bots.map((b) => <BotKeyRow key={b.id} bot={b} hint={hints.get(b.id)} onCreate={() => void create(b)} onRevoke={() => revoke(b)} />)}
         <InfoRow label={t('prefs.api.address')} mono>{status.url}</InfoRow>
+        {status.tailscaleUrl ? <InfoRow label={t('prefs.api.tailscaleAddress')} mono>{status.tailscaleUrl}</InfoRow> : null}
       </SettingsGroup>
       <SettingsGroup title={API_MCP_TITLE}>
         <SettingRow title={t('prefs.api.mcpServer')}>

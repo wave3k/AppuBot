@@ -162,7 +162,11 @@ export class UsageService {
       const paths = this.sourceFiles.get(dir) ?? [];
       return (function* () { for (const p of paths) yield* files.get(p)?.records ?? []; })();
     };
-    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope);
+    const sum = summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope);
+    // a bot's folder to the bot it is (gone bots keep the folder's name)
+    const byFolder = new Map<string, { id: string; name: string }>();
+    for (const b of this.ctx.s?.bots?.list() ?? []) if (b.workspace) byFolder.set(basename(b.workspace), { id: b.id, name: b.name });
+    return { ...sum, bots: sum.bots?.map((r) => ({ ...r, ...(byFolder.get(r.id) ?? {}) })) };
   }
 
   /** the agents' log folders that exist: the built-ins' own, then each profile's (one folder counts once) */

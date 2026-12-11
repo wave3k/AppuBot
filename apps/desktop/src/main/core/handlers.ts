@@ -59,7 +59,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping', 'system.stats',
   // the Dashboard, to look at (moving cards and allowing their refreshes stay with full access and the computer)
-  'dashboard.get',
+  'dashboard.get', 'dashboard.page',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
@@ -124,6 +124,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // a Dashboard card's refresh reads a URL or runs a command on the computer, again and again, and a card's network
       // reaches the internet: allowed from its own window only
       if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
+      // another computer's card page served from this one: this computer's own window only
+      if (method === 'dashboard.hostPage') deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -601,6 +603,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.deny': (p) => s.dashboard.deny(p.id),
     'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
     'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
+    'dashboard.page': (p) => {
+      const page = s.dashboard.pageOf(p.id);
+      if (!page) throw new RpcError('not_found', 'No such card page');
+      return page;
+    },
+    'dashboard.hostPage': (p) => ({ path: s.dashboard.hostPage(p) }),
     'agent.tasks.start': async (p, cx) => ({ id: await s.tasks.start(agentCtx(cx), p) }),
     'agent.tasks.output': (p, cx) => ({ text: s.tasks.output(agentCtx(cx), p.id, p.lines) }),
     'agent.tasks.stop': (p, cx) => ({ text: s.tasks.stop(agentCtx(cx), p.id) }),

@@ -794,4 +794,8 @@ export default {
   "prefs.api.loadFailed": "API ayarları yüklenemedi",
   "prefs.kw.apiKeys": "api anahtar token betik http curl otomasyon entegrasyon",
   "prefs.kw.mcp": "mcp sunucu claude desktop cursor codex araçlar",
+  'prefs.usage.byBot': "Bota göre",
+  'prefs.usage.topBot': "En çok tüketen",
+  'prefs.usage.botShare': "Botların tüketiminin {share} kadarı · {requests} istek",
+  'prefs.api.tailscaleAddress': "Tailscale üzerinden",
 } satisfies Translation<typeof en>;

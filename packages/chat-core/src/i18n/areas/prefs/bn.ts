@@ -794,4 +794,8 @@ export default {
   "prefs.api.loadFailed": "API সেটিংস লোড করা যায়নি",
   "prefs.kw.apiKeys": "api কী টোকেন স্ক্রিপ্ট http curl অটোমেশন",
   "prefs.kw.mcp": "mcp সার্ভার claude desktop cursor codex টুল",
+  'prefs.usage.byBot': "বট অনুযায়ী",
+  'prefs.usage.topBot': "সবচেয়ে বেশি ব্যবহার করেছে",
+  'prefs.usage.botShare': "বটগুলোর ব্যবহারের {share} · {requests}টি অনুরোধ",
+  'prefs.api.tailscaleAddress': "Tailscale দিয়ে",
 } satisfies Translation<typeof en>;

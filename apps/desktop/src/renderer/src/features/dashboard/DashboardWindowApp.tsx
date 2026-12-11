@@ -12,6 +12,7 @@ import { LayoutDashboard } from '../../components/ui/icons';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { DashboardView } from './DashboardView';
 import { PageBoundary } from '../../components/layout/PageBoundary';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 /** the computer this window is for, from its address */
 function target(): { team?: string } | null {
@@ -48,7 +49,12 @@ export function DashboardWindowApp() {
           <div className="grid flex-1 place-items-center"><EmptyState icon={LayoutDashboard} title={t('dashboard.unreachable')} body={failed} /></div>
         ) : hold ? (
           <div className="grid flex-1 place-items-center"><Spinner size={16} className="text-muted" /></div>
-        ) : <PageBoundary><DashboardView standalone /></PageBoundary>}
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PageHeader icon={LayoutDashboard} title={t('dashboard.title')} />
+            <PageBoundary><DashboardView standalone /></PageBoundary>
+          </div>
+        )}
       </div>
     </MotionConfig>
   );

@@ -878,4 +878,8 @@ export default {
   "prefs.api.loadFailed": "تعذّر تحميل إعدادات API",
   "prefs.kw.apiKeys": "api مفتاح رمز سكربت http curl أتمتة تكامل",
   "prefs.kw.mcp": "mcp خادم claude desktop cursor codex أدوات",
+  'prefs.usage.byBot': "حسب البوت",
+  'prefs.usage.topBot': "الأكثر استهلاكًا",
+  'prefs.usage.botShare': "{share} مما استهلكته البوتات · {requests} طلبات",
+  'prefs.api.tailscaleAddress': "عبر Tailscale",
 } satisfies Translation<typeof en>;

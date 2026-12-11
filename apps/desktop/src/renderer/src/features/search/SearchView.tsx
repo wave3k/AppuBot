@@ -122,9 +122,8 @@ export function SearchView() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={searching || undefined}>
-        <header className="drag px-8 pt-10 pb-4">
-          <h1 className="ab-fade-up font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('common.search')}</h1>
-          <p className="ab-fade-up mt-2 max-w-[560px] text-copy text-muted [animation-delay:60ms]">{t('search.subtitle')}</p>
+        <header className="px-8 pt-2 pb-2">
+          <p className="ab-fade-up max-w-[560px] text-copy text-muted">{t('search.subtitle')}</p>
         </header>
 
         {/* the field and the filters, kept in view while the results scroll */}

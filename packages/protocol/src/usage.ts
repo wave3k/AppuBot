@@ -65,6 +65,8 @@ export const UsageSummarySchema = z.object({
   totals: UsageTotalsSchema,
   /** the part of it that ran in a bot's folder (the rest is the agents used outside AppuBot) */
   byBots: z.object({ tokens: z.number().int().nonnegative(), costUsd: z.number().nonnegative() }),
+  /** each bot's share (the agents that log the folder they ran in), the most expensive first; absent from older computers */
+  bots: z.array(z.object({ id: z.string(), name: z.string(), tokens: z.number().nonnegative(), costUsd: z.number().nonnegative(), requests: z.number().nonnegative() })).optional(),
   bucket: z.enum(['hour', 'day']),
   series: z.array(UsageBucketSchema),
   /** most expensive first */

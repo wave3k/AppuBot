@@ -248,6 +248,9 @@ const minutes = (s: number): string => {
   return m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${Number.isInteger(m) ? m : m.toFixed(1)} min`;
 };
 
+/** another computer's card pages kept to frame here (`hostPage`) */
+const HOSTED_MAX = 40;
+
 export class DashboardService {
   private file: JsonFile<DashboardFile>;
   /** each allowed card's next run and its failures in a row (this run only: a restart starts them over) */
@@ -301,6 +304,25 @@ export class DashboardService {
   /** the gateway's path to a framed card's page, with its viewing key; a change to the card is a new path */
   private pagePath(c: StoredCard): string {
     return `/dashboard-pages/${c.id}?v=${this.ctx.s.files.pageViewKey(`dashboard:${c.id}`)}&at=${c.updatedAt}`;
+  }
+
+  /**
+   * Card pages of another computer (a self-hosted server's) this window shows: its gateway can't be framed from here,
+   * so the window brings the page over its channel and this computer serves it (`/hosted-dashboard-pages/…`) under the
+   * same policy, with a viewing key of its own. Kept in memory, the latest few only.
+   */
+  private hosted = new Map<string, { id: string; html: string; origins: string[]; app: boolean }>();
+
+  hostPage(p: { computer: string; id: string; html: string; origins: string[]; app: boolean }): string {
+    const key = `${p.computer}~${p.id}`;
+    this.hosted.delete(key);
+    this.hosted.set(key, { id: p.id, html: p.html, origins: p.origins, app: p.app });
+    while (this.hosted.size > HOSTED_MAX) this.hosted.delete(this.hosted.keys().next().value!);
+    return `/hosted-dashboard-pages/${encodeURIComponent(key)}?v=${this.ctx.s.files.pageViewKey(`hosted-dashboard:${key}`)}&at=${Date.now()}`;
+  }
+
+  hostedPageOf(key: string): { id: string; html: string; origins: string[]; app: boolean } | null {
+    return this.hosted.get(key) ?? null;
   }
 
   /** what the gateway serves for a card's page: its document and the origins it may reach (none until allowed) */

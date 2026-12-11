@@ -794,4 +794,8 @@ export default {
   "prefs.api.loadFailed": "API सेटिंग लोड नहीं हो सकीं",
   "prefs.kw.apiKeys": "api कुंजी टोकन स्क्रिप्ट http curl ऑटोमेशन",
   "prefs.kw.mcp": "mcp सर्वर claude desktop cursor codex टूल",
+  'prefs.usage.byBot': "बॉट के अनुसार",
+  'prefs.usage.topBot': "सबसे ज़्यादा खपत",
+  'prefs.usage.botShare': "बॉट्स की खपत का {share} · {requests} अनुरोध",
+  'prefs.api.tailscaleAddress': "Tailscale से",
 } satisfies Translation<typeof en>;

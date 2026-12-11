@@ -12,6 +12,9 @@ import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
 import { PageBoundary } from './PageBoundary';
+import { PageHeader } from './PageHeader';
+import { Album, Calendar, Gauge, LayoutDashboard, Search, Store, type LucideIcon } from '../ui/icons';
+import { useT } from '../../lib/i18n';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
@@ -105,16 +108,29 @@ const MarketplaceView = lazyComponent(() => import('../../features/marketplace/M
 
 /** A page coming on screen: it rises and fades in (no exit: the next one simply takes its place). Transform and
  * opacity only, so it costs the compositor, not a layout or a repaint per frame. */
+/** each page's name and icon, in the capsule at the top (the one the Dashboard had), as in the activity bar */
+const PAGE_FACE: Record<string, { icon: LucideIcon; label: string }> = {
+  search: { icon: Search, label: 'common.search' },
+  dashboard: { icon: LayoutDashboard, label: 'nav.page.dashboard' },
+  library: { icon: Album, label: 'nav.page.library' },
+  planning: { icon: Calendar, label: 'nav.page.planning' },
+  usage: { icon: Gauge, label: 'nav.page.usage' },
+  marketplace: { icon: Store, label: 'nav.page.marketplace' },
+};
+
 function PageIn({ id, children }: { id: string; children: ReactNode }) {
+  const t = useT();
+  const face = PAGE_FACE[id];
   return (
     <motion.div
       key={id}
-      className="flex min-h-0 min-w-0 flex-1"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.8 }}
     >
-      {children}
+      {face ? <PageHeader icon={face.icon} title={t(face.label)} /> : null}
+      <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
     </motion.div>
   );
 }

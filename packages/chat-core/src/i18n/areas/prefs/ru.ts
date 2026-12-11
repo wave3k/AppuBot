@@ -836,4 +836,8 @@ export default {
   "prefs.api.loadFailed": "Не удалось загрузить настройки API",
   "prefs.kw.apiKeys": "api ключ токен скрипт http curl автоматизация интеграция",
   "prefs.kw.mcp": "mcp сервер claude desktop cursor codex инструменты",
+  'prefs.usage.byBot': "По ботам",
+  'prefs.usage.topBot': "Потратил больше всех",
+  'prefs.usage.botShare': "{share} расхода ботов · {requests} запросов",
+  'prefs.api.tailscaleAddress': "Через Tailscale",
 } satisfies Translation<typeof en>;

@@ -118,9 +118,8 @@ export function UsageView() {
   const t = useT();
   return (
     <div className={cn('settings-sheet flex min-w-0 flex-1 flex-col overflow-y-auto bg-[var(--ab-content)] [scrollbar-gutter:stable]')}>
-      <header className="drag shrink-0 px-8 pt-10 pb-4">
-        <h1 className="ab-fade-up font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.usage')}</h1>
-        <p className="mt-2 text-copy text-muted">{t('usagePage.subtitle')}</p>
+      <header className="shrink-0 px-8 pt-2 pb-4">
+        <p className="ab-fade-up text-copy text-muted">{t('usagePage.subtitle')}</p>
       </header>
       <div className="settings-page mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 pb-12">
         <section className="flex flex-col gap-3">

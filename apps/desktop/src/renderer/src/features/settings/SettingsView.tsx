@@ -1,3 +1,4 @@
+import { isSelfHostedTarget } from '@appubot/protocol';
 import { useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
 import { X } from '../../components/ui/icons';
@@ -95,8 +96,10 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const onTeam = useCloud((s) => !!s.view?.signedIn && !!s.view.teams?.length);
   // Transfer brings bots from this Mac to the AppuBot computer on screen: only there (one way)
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
+  // one of the person's own servers keeps its API (reached over Tailscale); AppuBot Cloud's computers have none
+  const onOwnServer = useCloudLink((s) => s.computer === 'cloud' && isSelfHostedTarget(s.team));
   return (id) => !(id === 'voice' && lacks.voice && !speaks)
-    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud);
+    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud && !onOwnServer);
 }
 
 /** The left column: the search field on top, the computer switcher, then the pages. */

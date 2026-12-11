@@ -794,4 +794,8 @@ export default {
   "prefs.api.loadFailed": "Impossible de charger les réglages de l’API",
   "prefs.kw.apiKeys": "api clé jeton script http curl automatisation intégration",
   "prefs.kw.mcp": "mcp serveur claude desktop cursor codex outils",
+  'prefs.usage.byBot': "Par bot",
+  'prefs.usage.topBot': "A le plus consommé",
+  'prefs.usage.botShare': "{share} de ce qu'ont consommé les bots · {requests} requêtes",
+  'prefs.api.tailscaleAddress': "Via Tailscale",
 } satisfies Translation<typeof en>;

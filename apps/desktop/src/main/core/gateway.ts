@@ -507,6 +507,20 @@ export class Gateway {
       return new Response(html, { headers: { ...PAGE_HEADERS, 'content-security-policy': pagePolicy(page.origins) } });
     });
 
+    // another computer's card page this window brought over (DashboardService.hostPage), framed like one of this computer's
+    app.get('/hosted-dashboard-pages/:key', (c) => {
+      const key = c.req.param('key');
+      const want = Buffer.from(this.ctx.s.files.pageViewKey(`hosted-dashboard:${key}`));
+      const got = Buffer.from(c.req.query('v') ?? '');
+      if (got.length !== want.length || !timingSafeEqual(got, want)) return c.text('Not found', 404);
+      c.set('authed', true);
+      const page = this.ctx.s.dashboard.hostedPageOf(key);
+      if (!page) return c.text('Not found', 404);
+      const theme = c.req.query('theme') === 'light' ? 'light' : 'dark';
+      const html = pageDocument(page.html, { id: `dashboard:${page.id}`, theme, font: this.pageFont(c.req.query('font')), beat: page.app });
+      return new Response(html, { headers: { ...PAGE_HEADERS, 'content-security-policy': pagePolicy(page.origins) } });
+    });
+
     app.get('/pages/:id', (c) => {
       const id = c.req.param('id');
       const files = this.ctx.s.files;

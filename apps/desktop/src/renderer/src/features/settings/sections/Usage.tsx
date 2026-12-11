@@ -3,7 +3,7 @@ import { agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
-import { Button, Tooltip, cn } from '../../../components/ui';
+import { BotAvatar, Button, Tooltip, cn } from '../../../components/ui';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { GitHubActivity, type ActivityDay } from '../../../components/rare/GitHubActivity';
 import { call } from '../../../lib/actions';
@@ -36,6 +36,55 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
       <div className="text-[24px] leading-tight font-semibold tracking-[-0.02em] tabular-nums text-fg"><RollingText text={value} /></div>
       {sub ? <div className="text-note leading-snug text-muted">{sub}</div> : null}
     </SettingsCard>
+  );
+}
+
+/**
+ * Which bots used the most (2026-12-11): the first one large with its share of what the bots used, the others as rows
+ * with a bar. From the agents that log the folder they ran in; a computer that doesn't say leaves it out.
+ */
+function BotsUsage({ rows }: { rows: NonNullable<UsageSummary['bots']> }) {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  const total = rows.reduce((n, r) => n + r.costUsd, 0) || rows.reduce((n, r) => n + r.tokens, 0) || 1;
+  const share = (r: (typeof rows)[number]) => (rows.some((x) => x.costUsd > 0) ? r.costUsd : r.tokens) / total;
+  const pct = (v: number) => new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(v);
+  const [top, ...rest] = rows;
+  if (!top) return null;
+  const topBot = bots.find((b) => b.id === top.id);
+  return (
+    <div className="flex flex-col gap-3">
+      <SettingsCard divided={false} className="flex min-w-0 items-center gap-3.5 px-4 py-3.5">
+        {topBot ? <BotAvatar bot={topBot} size={44} still /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="text-note text-muted">{t('prefs.usage.topBot')}</div>
+          <div className="truncate text-[20px] leading-tight font-semibold tracking-[-0.02em] text-fg">{topBot?.name ?? top.name}</div>
+          <div className="text-note text-muted">{t('prefs.usage.botShare', { share: pct(share(top)), requests: top.requests.toLocaleString(intlLocale()) })}</div>
+        </div>
+        <div className="shrink-0 text-end">
+          <div className="text-[20px] leading-tight font-semibold tabular-nums text-fg">{formatUsd(top.costUsd)}</div>
+          <div className="text-note tabular-nums text-muted">{formatTokens(top.tokens)}</div>
+        </div>
+      </SettingsCard>
+      {rest.length ? (
+        <SettingsCard>
+          {rest.slice(0, 12).map((r) => {
+            const b = bots.find((x) => x.id === r.id);
+            return (
+              <div key={r.id} className={cn(SETTINGS_ROW, 'gap-3')}>
+                {b ? <BotAvatar bot={b} size={24} still /> : <span className="size-6 shrink-0" />}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate text-ui text-fg">{b?.name ?? r.name}</span>
+                  <span className="h-1 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-fg/40" style={{ width: `${Math.max(2, Math.round(share(r) * 100))}%` }} /></span>
+                </div>
+                <span className="w-12 shrink-0 text-end text-note tabular-nums text-muted">{pct(share(r))}</span>
+                <span className="w-20 shrink-0 text-end text-ui tabular-nums text-fg">{formatUsd(r.costUsd)}</span>
+              </div>
+            );
+          })}
+        </SettingsCard>
+      ) : null}
+    </div>
   );
 }
 
@@ -361,6 +410,12 @@ export function UsageSection() {
           </div>
         )}
       </SettingsGroup>
+
+      {data && !empty && !unused && data.bots?.length ? (
+        <SettingsGroup title={t('prefs.usage.byBot')} bare>
+          <BotsUsage rows={data.bots} />
+        </SettingsGroup>
+      ) : null}
 
       {data && !empty ? <ActivityGroup shown={data} /> : null}
 
