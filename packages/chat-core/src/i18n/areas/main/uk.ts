@@ -262,6 +262,7 @@ export default {
   'main.goals.usedTurns': 'використано ходи: {count}',
   'main.goals.limitWait': "Чекає скидання ліміту {limit}: продовжить о {time}",
   'notify.goals.milestone': "{name} пройшов етап",
+  'notify.proactive.title': "{name}, з власної ініціативи",
   'main.goals.outOfTime': 'час вичерпано',
   'notify.goals.pausedTitle': '{name} призупинив ціль',
   'notify.goals.pausedTurns': 'Використано ходи: {count}. Відновіть, щоб продовжити.',

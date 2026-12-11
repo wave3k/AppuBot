@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': '你的机器人完成后会读这条消息',
   'chat.send.stopAndRead': '停止并立即读取',
   'chat.message.routine': '例行任务',
+  'chat.message.proactive': "主动发起",
   'chat.message.from': '来自 {name}',
   'chat.exchange.to': '发给 {name}',
   'chat.exchange.everyone': '发给所有机器人',

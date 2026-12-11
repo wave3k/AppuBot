@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': 'hat seine {count} Durchgänge verbraucht',
   'main.goals.limitWait': "Wartet, bis das Limit {limit} zurückgesetzt wird: geht um {time} weiter",
   'notify.goals.milestone': "{name} hat einen Meilenstein erreicht",
+  'notify.proactive.title': "{name}, aus eigenem Antrieb",
   'main.goals.outOfTime': 'keine Zeit mehr',
   'notify.goals.pausedTitle': '{name} hat sein Ziel pausiert',
   'notify.goals.pausedTurns': 'Es hat seine {count} Durchgänge verbraucht. Setze es fort, um weiterzumachen.',

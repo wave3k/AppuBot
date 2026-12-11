@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': 'บอทของคุณจะอ่านข้อความนี้เมื่อทำเสร็จ',
   'chat.send.stopAndRead': 'หยุดแล้วอ่านตอนนี้',
   'chat.message.routine': 'รูทีน',
+  'chat.message.proactive': "ทำเองโดยไม่ต้องสั่ง",
   'chat.message.from': 'จาก {name}',
   'chat.exchange.to': 'ถึง {name}',
   'chat.exchange.everyone': 'ถึงบอททั้งหมด',

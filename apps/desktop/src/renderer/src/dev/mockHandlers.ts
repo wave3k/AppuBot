@@ -1024,6 +1024,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.about.add': () => ({ added: true }),
     ...createDashboardHandlers(g),
     'agent.eco.set': () => ({ text: '' }),
+    // proactive bots (the dev window keeps no open loops)
+    'proactive.loops': () => ({ loops: [] }),
+    'proactive.dropLoop': () => ({ ok: true as const }),
+    'agent.loop.note': () => ({ id: 'loop_dev' }),
+    'agent.loop.close': () => ({ ok: true as const }),
+    'agent.proactive.quiet': () => ({ ok: true as const }),
     'agent.tasks.start': () => ({ id: 'task_mock' }),
     'agent.tasks.output': () => ({ text: '' }),
     'agent.tasks.stop': () => ({ text: '' }),

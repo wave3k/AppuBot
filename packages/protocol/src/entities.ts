@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ProviderOptionSelection } from './model/contracts';
 import { DotLookSchema } from './dots';
+import { ProactiveSettingSchema } from './proactive';
 import { BotVoiceSchema, CloudVoiceId, DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, HearWith, ReadWith, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
@@ -275,6 +276,11 @@ export const BotSchema = z.object({
    * on by itself while the agent's plan is nearly used up (`ECO_AUTO_PERCENT`). `ecoActive` says whether it is on now.
    */
   eco: z.object({ on: z.boolean(), until: z.number().optional(), auto: z.boolean().optional() }).optional(),
+  /**
+   * Proactive (2026-12-11): the bot wakes by itself after a quiet spell, looks at what was left open with it, does what
+   * can be undone, and writes only when it found something worth the person's time (protocol proactive.ts). Off when absent.
+   */
+  proactive: ProactiveSettingSchema.optional(),
   /**
    * A custom character from the computer's library (`characters.*`) the bot wears instead of `shape`; absent, or one
    * that is gone, draws `shape`. `''` in `bots.update` takes it off.
@@ -729,6 +735,8 @@ export const MessageSchema = z.object({
    * bot gets them with the turn (chat-core `renderForwardNote`); the apps draw them as a card in the bubble.
    */
   forwarded: z.object({ messageId: Id, threadId: Id, role: z.enum(['user', 'agent']), name: z.string(), chat: z.string(), text: z.string() }).optional(),
+  /** the bot wrote it of its own accord, on a proactive wake (nobody asked): `reason` is what it follows up on */
+  proactive: z.object({ reason: z.string().max(400).optional() }).optional(),
   /**
    * What the person may want next, in their words: up to four short lines the bot wrote at the end of this reply
    * (chat-core followUps.ts; the computer takes them out of the text). The apps offer them as pills under the chat's

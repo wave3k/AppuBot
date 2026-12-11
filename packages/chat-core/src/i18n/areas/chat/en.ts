@@ -218,6 +218,7 @@ export const en = {
   'chat.send.yourBotReadsLater': 'Your bot will read this when it finishes',
   'chat.send.stopAndRead': 'Stop and read now',
   'chat.message.routine': 'Routine',
+  'chat.message.proactive': "Of its own accord",
   'chat.message.from': 'From {name}',
   'chat.exchange.to': 'To {name}',
   'chat.exchange.everyone': 'To every bot',

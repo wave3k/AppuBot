@@ -256,6 +256,7 @@ export default {
   'main.goals.usedTurns': 'đã dùng hết {count} lượt',
   'main.goals.limitWait': "Đang chờ giới hạn {limit} đặt lại: tiếp tục lúc {time}",
   'notify.goals.milestone': "{name} đã đạt một mốc",
+  'notify.proactive.title': "{name}, tự chủ động",
   'main.goals.outOfTime': 'đã hết thời gian',
   'notify.goals.pausedTitle': '{name} đã tạm dừng mục tiêu',
   'notify.goals.pausedTurns': 'Đã dùng hết {count} lượt. Hãy tiếp tục để nó chạy tiếp.',

@@ -19,6 +19,7 @@ export * from './voiceModels';
 export * from './cloud';
 export * from './selfHosted';
 export * from './dashboard';
+export * from './proactive';
 export * from './browser';
 export * from './viewerControl';
 export * from './transfer';

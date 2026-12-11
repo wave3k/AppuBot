@@ -217,6 +217,7 @@ export default {
   'chat.send.yourBotReadsLater': 'আপনার বট কাজ শেষ হলে এটি পড়বে',
   'chat.send.stopAndRead': 'থামিয়ে এখনই পড়ুক',
   'chat.message.routine': 'রুটিন',
+  'chat.message.proactive': "নিজের উদ্যোগে",
   'chat.message.from': '{name}-এর কাছ থেকে',
   'chat.exchange.to': '{name}-কে',
   'chat.exchange.everyone': 'সব বটকে',

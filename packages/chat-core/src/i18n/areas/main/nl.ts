@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': 'heeft zijn {count} beurten gebruikt',
   'main.goals.limitWait': "Wacht tot de limiet {limit} wordt gereset: gaat verder om {time}",
   'notify.goals.milestone': "{name} heeft een mijlpaal bereikt",
+  'notify.proactive.title': "{name}, uit eigen beweging",
   'main.goals.outOfTime': 'geen tijd meer',
   'notify.goals.pausedTitle': '{name} heeft zijn doel gepauzeerd',
   'notify.goals.pausedTurns': 'Het heeft zijn {count} beurten gebruikt. Hervat het om door te gaan.',

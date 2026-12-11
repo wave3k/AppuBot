@@ -325,7 +325,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const answer = useMemo(() => chunkWork(voiceFirst((answers ? answerOnly(L) : [...L.pinned, ...L.answer]).filter((x) => !(failed && x.part.type === 'system' && x.part.level === 'error')))), [L, answers, failed]);
   const changes = useMemo(() => turnFileChanges(msg.parts), [msg.parts]);
   const [open, setOpen] = useState(false);
-  useT();
+  const t = useT();
   const themed = useMessagesTheme();
   const header = turnHeader(msg, endAt);
   const label = formatTurnHeaderLabel(header);
@@ -334,6 +334,14 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
 
   return (
     <div className={cn('group/turn flex flex-col', answers ? 'pb-3.5' : 'pb-2')}>
+      {/* written of its own accord, on a proactive wake: say so, and what it follows up on */}
+      {msg.proactive ? (
+        <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted">
+          <span aria-hidden>✨</span>
+          <span className="shrink-0 font-medium text-fg-2">{t('chat.message.proactive')}</span>
+          {msg.proactive.reason ? <span className="min-w-0 truncate">· {msg.proactive.reason}</span> : null}
+        </div>
+      ) : null}
       {fold !== 'none' && L.hasWork && !open ? (
         // the work as it read live, closing above the new header so the turn doesn't jump shut in one frame
         <div aria-hidden inert className="pointer-events-none mb-3 select-none">

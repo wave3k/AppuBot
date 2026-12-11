@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': 'a utilisé ses {count} tours',
   'main.goals.limitWait': "En attente de la remise à zéro de la limite {limit} : reprise à {time}",
   'notify.goals.milestone': "{name} a franchi une étape",
+  'notify.proactive.title': "{name}, de sa propre initiative",
   'main.goals.outOfTime': 'plus de temps',
   'notify.goals.pausedTitle': '{name} a mis son objectif en pause',
   'notify.goals.pausedTurns': 'Il a utilisé ses {count} tours. Reprenez-le pour continuer.',

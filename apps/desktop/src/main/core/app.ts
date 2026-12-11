@@ -34,6 +34,7 @@ import { HandoffService } from './services/handoffs';
 import { BackgroundTasksService } from './services/bgTasks';
 import { DashboardService } from './services/dashboard';
 import { GoalsService } from './services/goals';
+import { ProactiveService } from './services/proactive';
 import { ChannelsService } from './services/channels';
 import { MessengersService } from './services/messengers';
 import { ComposioService } from './services/composio';
@@ -157,6 +158,7 @@ export function createCore(deps: CoreDeps): Core {
   s.groups = new GroupsService(ctx);
   s.handoffs = new HandoffService(ctx);
   s.goals = new GoalsService(ctx);
+  s.proactive = new ProactiveService(ctx);
   s.tasks = new BackgroundTasksService(ctx);
   s.dashboard = new DashboardService(ctx);
   s.channels = new ChannelsService(ctx);
@@ -248,6 +250,8 @@ export function createCore(deps: CoreDeps): Core {
         s.digest.start();
         // the Dashboard's cards that refresh themselves
         s.dashboard.start();
+        // the bots turned proactive: they wake by themselves after a quiet spell
+        s.proactive.start();
         s.endpoints.start();
         // the person's other computers: their notices and their bots in the tray
         s.remotes.start();
@@ -287,6 +291,7 @@ export function createCore(deps: CoreDeps): Core {
       s.endpoints.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
+      s.proactive.shutdown();
       await step('channels', () => s.channels.stop(false));
       await step('apps', () => s.composio.shutdown());
       await step('connectors', () => s.connectors.shutdown());

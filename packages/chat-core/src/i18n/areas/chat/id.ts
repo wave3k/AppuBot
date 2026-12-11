@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Bot Anda akan membacanya setelah selesai',
   'chat.send.stopAndRead': 'Hentikan dan baca sekarang',
   'chat.message.routine': 'Rutinitas',
+  'chat.message.proactive': "Atas inisiatif sendiri",
   'chat.message.from': 'Dari {name}',
   'chat.exchange.to': 'Untuk {name}',
   'chat.exchange.everyone': 'Untuk semua bot',

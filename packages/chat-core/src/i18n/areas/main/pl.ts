@@ -262,6 +262,7 @@ export default {
   'main.goals.usedTurns': 'wykorzystano tury: {count}',
   'main.goals.limitWait': "Czeka na odnowienie limitu {limit}: wznowi o {time}",
   'notify.goals.milestone': "{name} osiągnął kamień milowy",
+  'notify.proactive.title': "{name}, z własnej inicjatywy",
   'main.goals.outOfTime': 'skończył się czas',
   'notify.goals.pausedTitle': '{name} wstrzymał swój cel',
   'notify.goals.pausedTurns': 'Wykorzystano tury: {count}. Wznów, by kontynuować.',

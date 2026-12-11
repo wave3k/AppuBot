@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': 'usou suas {count} rodadas',
   'main.goals.limitWait': "Aguardando o limite {limit} ser renovado: continua às {time}",
   'notify.goals.milestone': "{name} chegou a uma etapa",
+  'notify.proactive.title': "{name}, por iniciativa própria",
   'main.goals.outOfTime': 'sem tempo',
   'notify.goals.pausedTitle': '{name} pausou o objetivo',
   'notify.goals.pausedTurns': 'Usou suas {count} rodadas. Retome para continuar.',

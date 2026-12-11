@@ -225,6 +225,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Ваш бот прочитає це, коли закінчить',
   'chat.send.stopAndRead': 'Зупинити й прочитати зараз',
   'chat.message.routine': 'Рутина',
+  'chat.message.proactive': "З власної ініціативи",
   'chat.message.from': 'Від: {name}',
   'chat.exchange.to': 'Для {name}',
   'chat.exchange.everyone': 'Усім ботам',

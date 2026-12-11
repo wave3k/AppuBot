@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': '봇이 작업을 마치면 읽습니다',
   'chat.send.stopAndRead': '멈추고 지금 읽기',
   'chat.message.routine': '루틴',
+  'chat.message.proactive': "스스로",
   'chat.message.from': '보낸 사람: {name}',
   'chat.exchange.to': '{name}에게',
   'chat.exchange.everyone': '모든 봇에게',

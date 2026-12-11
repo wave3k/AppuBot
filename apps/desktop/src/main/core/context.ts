@@ -22,6 +22,7 @@ import type { RoutinesService } from './services/routines';
 import type { GroupsService } from './services/groups';
 import type { HandoffService } from './services/handoffs';
 import type { GoalsService } from './services/goals';
+import type { ProactiveService } from './services/proactive';
 import type { ChannelsService } from './services/channels';
 import type { MessengersService } from './services/messengers';
 import type { ComposioService } from './services/composio';
@@ -373,6 +374,8 @@ export interface Services {
   handoffs: HandoffService;
   /** goals bots work toward on their own (`services/goals.ts`) */
   goals: GoalsService;
+  /** bots that wake by themselves to follow up (`services/proactive.ts`) */
+  proactive: ProactiveService;
   /** commands bots run in the background, waking them when they end (`run_task`) */
   tasks: import('./services/bgTasks').BackgroundTasksService;
   /** the Dashboard's cards (`services/dashboard.ts`) */

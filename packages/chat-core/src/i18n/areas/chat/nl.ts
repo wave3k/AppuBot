@@ -217,6 +217,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Je bot leest dit zodra hij klaar is',
   'chat.send.stopAndRead': 'Stoppen en nu lezen',
   'chat.message.routine': 'Routine',
+  'chat.message.proactive': "Uit eigen beweging",
   'chat.message.from': 'Van {name}',
   'chat.exchange.to': 'Aan {name}',
   'chat.exchange.everyone': 'Aan alle bots',

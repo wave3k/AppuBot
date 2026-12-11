@@ -262,6 +262,7 @@ export default {
   'main.goals.usedTurns': 'израсходованы ходы: {count}',
   'main.goals.limitWait': "Ждёт сброса лимита {limit}: продолжит в {time}",
   'notify.goals.milestone': "{name} прошёл этап",
+  'notify.proactive.title': "{name}, по своей инициативе",
   'main.goals.outOfTime': 'время вышло',
   'notify.goals.pausedTitle': '{name} приостановил цель',
   'notify.goals.pausedTurns': 'Израсходованы ходы: {count}. Возобновите, чтобы продолжить.',

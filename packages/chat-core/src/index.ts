@@ -10,6 +10,7 @@ export * from './messageRefs';
 export * from './delegation';
 export * from './botNames';
 export * from './goals';
+export * from './proactive';
 export * from './diff';
 export * from './computerSummary';
 export * from './toolText';

@@ -217,6 +217,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Botunuz işini bitirince bunu okuyacak',
   'chat.send.stopAndRead': 'Durdur ve şimdi oku',
   'chat.message.routine': 'Rutin',
+  'chat.message.proactive': "Kendiliğinden",
   'chat.message.from': 'Gönderen: {name}',
   'chat.exchange.to': '{name} için',
   'chat.exchange.everyone': 'Tüm botlara',

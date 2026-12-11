@@ -256,6 +256,7 @@ export default {
   'main.goals.usedTurns': 'ใช้ไป {count} รอบแล้ว',
   'main.goals.limitWait': "รอให้ขีดจำกัด {limit} รีเซ็ต: ทำต่อเวลา {time}",
   'notify.goals.milestone': "{name} ผ่านขั้นสำคัญแล้ว",
+  'notify.proactive.title': "{name} ทำเองโดยไม่ต้องสั่ง",
   'main.goals.outOfTime': 'หมดเวลาแล้ว',
   'notify.goals.pausedTitle': '{name} หยุดเป้าหมายชั่วคราว',
   'notify.goals.pausedTurns': 'ใช้ไป {count} รอบแล้ว ดำเนินการต่อเพื่อให้ทำงานต่อ',

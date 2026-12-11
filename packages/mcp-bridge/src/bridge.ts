@@ -152,6 +152,15 @@ server.registerTool('set_plan', { description: U.set_plan.description, inputSche
 server.registerTool('save_progress', { description: U.save_progress.description, inputSchema: U.save_progress.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); await client.call('agent.goal.progress', a); return text(a.notify ? 'Saved, and the user was told.' : 'Saved: the goal carries on from here.'); } catch (e) { return err(e); }
 });
+server.registerTool('note_open_loop', { description: U.note_open_loop.description, inputSchema: U.note_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+  try { await waitConnected(); const r = await client.call('agent.loop.note', a); return text(`Noted (${r.id}). You will look at it again by yourself.`); } catch (e) { return err(e); }
+});
+server.registerTool('close_open_loop', { description: U.close_open_loop.description, inputSchema: U.close_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+  try { await waitConnected(); await client.call('agent.loop.close', { id: a.id, status: a.status ?? 'done', ...(a.outcome ? { outcome: a.outcome } : {}) }); return text('Closed.'); } catch (e) { return err(e); }
+});
+server.registerTool('stay_quiet', { description: U.stay_quiet.description, inputSchema: U.stay_quiet.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+  try { await waitConnected(); await client.call('agent.proactive.quiet', { reason: a.reason ?? '' }); return text('Staying quiet: nothing reaches the user. End your turn now.'); } catch (e) { return err(e); }
+});
 server.registerTool('send_message', { description: U.send_message.description, inputSchema: U.send_message.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try {
     await waitConnected();

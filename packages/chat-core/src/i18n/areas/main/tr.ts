@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': '{count} turunu kullandı',
   'main.goals.limitWait': "{limit} sınırının sıfırlanması bekleniyor: {time} itibarıyla devam eder",
   'notify.goals.milestone': "{name} bir aşamayı tamamladı",
+  'notify.proactive.title': "{name}, kendiliğinden",
   'main.goals.outOfTime': 'süresi doldu',
   'notify.goals.pausedTitle': '{name} hedefini duraklattı',
   'notify.goals.pausedTurns': '{count} turunu kullandı. Devam etmesi için sürdürün.',

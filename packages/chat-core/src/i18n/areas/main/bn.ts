@@ -258,6 +258,7 @@ export default {
   'main.goals.usedTurns': 'এর {count}টি টার্ন ব্যবহার হয়ে গেছে',
   'main.goals.limitWait': "{limit} সীমা রিসেটের অপেক্ষা: {time}-এ আবার চলবে",
   'notify.goals.milestone': "{name} একটি ধাপ পেরিয়েছে",
+  'notify.proactive.title': "{name}, নিজের উদ্যোগে",
   'main.goals.outOfTime': 'সময় শেষ',
   'notify.goals.pausedTitle': '{name} তার লক্ষ্যে বিরতি দিয়েছে',
   'notify.goals.pausedTurns': 'এর {count}টি টার্ন ব্যবহার হয়ে গেছে। চালিয়ে যেতে আবার শুরু করুন।',

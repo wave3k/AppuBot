@@ -184,6 +184,26 @@ export const userTools = {
       })).min(1).max(30),
     }),
   },
+  note_open_loop: {
+    description: 'Note something left open with the user that you can come back to by yourself later, when you are proactive: a question you could not answer yet, something not available yet, a site or a name they mentioned without details, a check you promised. What, why it matters to them, and in how many hours to look again. Not for routine things, or what you finish in this turn.',
+    input: z.object({
+      what: z.string().min(1).max(400).describe('What is open, as something to do ("Find whether Nano Banana 3 is on Treg")'),
+      why: z.string().max(400).optional().describe('Why it matters to the user, or what they wanted from it'),
+      checkInHours: z.number().min(1).max(336).optional().describe('When to look again, in hours (default 3)'),
+    }),
+  },
+  close_open_loop: {
+    description: 'Close one of your open loops (by its id, as a proactive wake lists them): done, with what you found, or dropped when it no longer matters.',
+    input: z.object({
+      id: z.string().min(1),
+      status: z.enum(['done', 'dropped']).optional(),
+      outcome: z.string().max(600).optional().describe('What you found, or why you dropped it'),
+    }),
+  },
+  stay_quiet: {
+    description: 'Only in a proactive wake (AppuBot woke you, nobody wrote): end it without writing to the user, because you have nothing worth their time now. Give the reason in a few words. Whatever you write after it reaches nobody.',
+    input: z.object({ reason: z.string().max(400).optional() }),
+  },
   save_progress: {
     description: 'While a goal is on (start_goal): save where the work stands, so it carries on from there after a restart, a compacted context or a change of model. Call it after each real milestone, never for routine steps: what is done (with what shows it: files, links, results), what comes next, and any decision taken. notify=true also tells the user in a line (a milestone they would want to hear of).',
     input: z.object({

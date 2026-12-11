@@ -1,0 +1,133 @@
+/**
+ * Proactive bots (2026-12-11): a bot turned proactive wakes by itself once its chat has been quiet long enough and
+ * something is open, in a turn nobody sees; it writes one message marked as its own initiative, or stays quiet; and
+ * every guard (off, its hours, its wakes a day, a recent message, unanswered messages) keeps it asleep.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Bot, Message } from '@appubot/protocol';
+import { createCore, type Core } from '../app';
+import { FakeRuntime } from '../testing/fakeRuntime';
+import { silentLogger } from '../util';
+import { backoffMs, inHours } from './proactive';
+
+let core: Core;
+let root: string;
+let runtime: FakeRuntime;
+let ada: Bot;
+let chat: string;
+/** what Ada answers a wake with (null: the default reply) */
+let onWake: ((text: string) => string) | null;
+let wakes: string[];
+
+const H = 3600_000;
+const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const msgs = (threadId: string): Message[] => core.services.threads.messages(threadId);
+const idle = (threadId: string) => !core.services.chat.hasWork(threadId) && !msgs(threadId).some((m) => m.status === 'streaming');
+const pro = () => core.services.proactive;
+const turnOn = (patch: Partial<NonNullable<Bot['proactive']>> = {}) => { ada = core.services.bots.update(ada.id, { proactive: { on: true, level: 'normal', from: 0, to: 24, ...patch } }); };
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'appubot-proactive-'));
+  core = createCore({
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+    version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
+    computerBackends: () => [], helperTransport: () => null,
+  });
+  await core.start();
+  await core.services.providers.refresh();
+  ada = core.services.bots.update(core.services.bots.list()[0]!.id, { name: 'Ada' });
+  runtime.reply = (text) => {
+    if (text.includes('Proactive wake')) { wakes.push(text); return onWake ? onWake(text) : 'Found it.'; }
+    return 'ok';
+  };
+});
+afterAll(async () => {
+  await core.stop();
+  rmSync(root, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+  onWake = null;
+  wakes = [];
+  for (const b of core.services.bots.list()) pro().forgetBot(b.id);
+  ada = core.services.bots.update(ada.id, { proactive: { on: false, level: 'normal', from: 0, to: 24 } });
+  chat = core.services.chat.startThread(ada.id).id;
+  await until(() => idle(chat));
+  core.services.chat.send({ threadId: chat, text: 'Is Nano Banana 3 on Treg yet?', attachments: [], images: [] }, 'desktop');
+  await until(() => idle(chat) && msgs(chat).some((m) => m.role === 'agent' && m.status === 'complete'));
+});
+
+describe('proactive bots', () => {
+  it('keeps a bot’s open loops, closes them, and forgets them with the bot', () => {
+    const { id } = pro().note({ botId: ada.id, threadId: chat }, { what: 'Check Treg for Nano Banana 3', why: 'launch visuals' });
+    expect(pro().loops(ada.id)[0]).toMatchObject({ id, what: 'Check Treg for Nano Banana 3', why: 'launch visuals', status: 'open', attempts: 0 });
+    pro().close(ada.id, { id, status: 'done', outcome: 'It is out' });
+    expect(pro().loops(ada.id)[0]).toMatchObject({ status: 'done', outcome: 'It is out' });
+    expect(() => pro().close('someone-else', { id, status: 'done' })).toThrow();
+  });
+
+  it('sleeps while off, out of its hours, right after a message, and once its wakes for the day are used', () => {
+    const later = Date.now() + 4 * H;
+    expect(pro().wakeFor(ada, later)).toBeNull();
+    turnOn();
+    expect(pro().wakeFor(ada, Date.now())).toBeNull();
+    expect(pro().wakeFor(ada, later)).toEqual({ threadId: chat });
+    const h = new Date(later).getHours();
+    turnOn({ from: (h + 1) % 24, to: (h + 2) % 24 || 24 });
+    expect(pro().wakeFor(ada, later)).toBeNull();
+  });
+
+  it('wakes in a turn nobody sees and posts what it found, marked as its own initiative', async () => {
+    turnOn();
+    pro().note({ botId: ada.id, threadId: chat }, { what: 'Check Treg for Nano Banana 3', checkInHours: 1 });
+    onWake = () => 'Yesterday you asked about Nano Banana 3: it is on Treg now.';
+    const before = msgs(chat).length;
+    expect(await pro().tick(Date.now() + 4 * H)).toBe(ada.id);
+    expect(wakes[0]).toContain('Check Treg for Nano Banana 3');
+    const posted = msgs(chat).slice(before);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ role: 'agent', proactive: { reason: 'Check Treg for Nano Banana 3' } });
+    expect(posted[0]!.parts[0]).toMatchObject({ type: 'text', text: 'Yesterday you asked about Nano Banana 3: it is on Treg now.' });
+    // the loop it looked at and didn't close waits longer
+    expect(pro().loops(ada.id)[0]).toMatchObject({ status: 'open', attempts: 1 });
+    // and it doesn't wake again right away
+    expect(pro().wakeFor(ada, Date.now() + 4 * H)).toBeNull();
+  });
+
+  it('posts nothing when it stays quiet', async () => {
+    turnOn();
+    onWake = () => { core.services.chat.markQuiet(chat); return 'Nothing new.'; };
+    const before = msgs(chat).length;
+    expect(await pro().tick(Date.now() + 4 * H)).toBe(ada.id);
+    expect(wakes).toHaveLength(1);
+    expect(msgs(chat).length).toBe(before);
+  });
+
+  it('waits for the person after two of its messages went unanswered', async () => {
+    turnOn({ level: 'active' });
+    onWake = () => 'Something new.';
+    let at = Date.now() + 4 * H;
+    expect(await pro().tick(at)).toBe(ada.id);
+    // talk since its wake gives it a reason to wake again, a spell later
+    at += 2 * H;
+    pro().note({ botId: ada.id, threadId: chat }, { what: 'Look again', checkInHours: 1 });
+    expect(await pro().tick(at + 2 * H)).toBe(ada.id);
+    expect(pro().wakeFor(ada, at + 6 * H)).toBeNull();
+  });
+
+  it('reads its hours over midnight and waits longer after each look', () => {
+    const at = (h: number) => new Date(2026, 11, 11, h).getTime();
+    expect(inHours(22, 7, at(23))).toBe(true);
+    expect(inHours(22, 7, at(3))).toBe(true);
+    expect(inHours(22, 7, at(12))).toBe(false);
+    expect(inHours(9, 22, at(22))).toBe(false);
+    expect(backoffMs(1)).toBe(6 * H);
+    expect(backoffMs(2)).toBe(12 * H);
+    expect(backoffMs(9)).toBe(72 * H);
+  });
+});

@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': 'ボットは作業が終わったらこれを読みます',
   'chat.send.stopAndRead': '止めて今すぐ読ませる',
   'chat.message.routine': 'ルーティン',
+  'chat.message.proactive': "自発的に",
   'chat.message.from': '{name} から',
   'chat.exchange.to': '{name} へ',
   'chat.exchange.everyone': 'すべてのボットへ',

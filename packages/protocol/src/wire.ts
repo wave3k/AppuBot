@@ -17,6 +17,7 @@ import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import { SelfHostedEvents, SelfHostedMethods } from './selfHosted';
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { ProactiveMethods } from './proactive';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1264,6 +1265,7 @@ export const Methods = {
   /* self-hosted computers this app pairs with (selfHosted.ts, owner only) */
   ...SelfHostedMethods,
   ...DashboardMethods,
+  ...ProactiveMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;

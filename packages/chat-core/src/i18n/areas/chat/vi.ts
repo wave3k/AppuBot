@@ -213,6 +213,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Bot của bạn sẽ đọc tin này khi xong việc',
   'chat.send.stopAndRead': 'Dừng và đọc ngay',
   'chat.message.routine': 'Thói quen',
+  'chat.message.proactive': "Tự chủ động",
   'chat.message.from': 'Từ {name}',
   'chat.exchange.to': 'Gửi {name}',
   'chat.exchange.everyone': 'Gửi tất cả bot',

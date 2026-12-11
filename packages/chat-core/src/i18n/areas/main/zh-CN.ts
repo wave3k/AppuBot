@@ -256,6 +256,7 @@ export default {
   'main.goals.usedTurns': '已用完 {count} 轮',
   'main.goals.limitWait': "等待 {limit} 限额重置：{time} 继续",
   'notify.goals.milestone': "{name} 完成了一个阶段",
+  'notify.proactive.title': "{name}（主动）",
   'main.goals.outOfTime': '时间已用完',
   'notify.goals.pausedTitle': '{name} 暂停了目标',
   'notify.goals.pausedTurns': '已用完 {count} 轮。恢复即可继续。',

@@ -266,6 +266,7 @@ export default {
   'main.goals.usedTurns': 'استخدم {count} من الأدوار',
   'main.goals.limitWait': "بانتظار إعادة ضبط حد {limit}: يستأنف عند {time}",
   'notify.goals.milestone': "{name} أنجز مرحلة",
+  'notify.proactive.title': "{name}، بمبادرة منه",
   'main.goals.outOfTime': 'نفد الوقت',
   'notify.goals.pausedTitle': 'أوقف {name} هدفه مؤقتًا',
   'notify.goals.pausedTurns': 'استخدم {count} من الأدوار. استأنف ليتابع.',

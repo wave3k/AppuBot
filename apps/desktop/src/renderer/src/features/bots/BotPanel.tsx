@@ -8,11 +8,12 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, ecoActive, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, PROACTIVE_LEVELS, ecoActive, type OpenLoop, type ProactiveLevel, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
+import { rpc } from '../../lib/gateway';
 import { useAutoSave, useNow } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
@@ -272,6 +273,74 @@ function EcoCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof 
   );
 }
 
+const HOURS = Array.from({ length: 25 }, (_, h) => h);
+
+/**
+ * Proactive (2026-12-11, protocol proactive.ts): the bot wakes by itself after a quiet spell, follows up on what was
+ * left open with the person, and writes only when it found something worth their time. How eagerly, between which
+ * hours, and what it has left open (the person may drop one).
+ */
+function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof updateBot>[1]) => void }) {
+  const t = useT();
+  const p = bot.proactive;
+  const on = !!p?.on;
+  const cur = { on, level: p?.level ?? 'normal' as ProactiveLevel, from: p?.from ?? 9, to: p?.to ?? 22 };
+  const set = (patch: Partial<typeof cur>) => onSave({ proactive: { ...cur, ...patch } });
+  const [loops, setLoops] = useState<OpenLoop[]>([]);
+  useEffect(() => {
+    if (!on) { setLoops([]); return; }
+    let live = true;
+    rpc('proactive.loops', { botId: bot.id }).then((r) => { if (live) setLoops(r.loops.filter((l) => l.status === 'open')); }, () => undefined);
+    return () => { live = false; };
+  }, [bot.id, on]);
+  const drop = (id: string) => { setLoops((l) => l.filter((x) => x.id !== id)); void rpc('proactive.dropLoop', { id }).catch(() => undefined); };
+  const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+  return (
+    <SettingsCard className="shrink-0">
+      <div className={cn(ROW, 'items-start pt-3')}>
+        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', on ? 'bg-[color-mix(in_srgb,var(--ab-primary)_22%,transparent)]' : 'bg-fg/[.06] grayscale')}>✨</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-copy text-fg">{t('bots.panel.proactive')}</span>
+          <span className="block text-note text-muted">{t('bots.panel.proactive.body')}</span>
+        </span>
+        <Switch checked={on} onChange={(v) => set({ on: v })} label={t('bots.panel.proactive')} />
+      </div>
+      {on ? (
+        <>
+          <Row label={t('bots.panel.proactive.level')}>
+            <Select fit value={cur.level} onChange={(e) => set({ level: e.target.value as ProactiveLevel })} aria-label={t('bots.panel.proactive.level')}>
+              {(Object.keys(PROACTIVE_LEVELS) as ProactiveLevel[]).map((l) => <option key={l} value={l}>{t(`bots.panel.proactive.${l}`)}</option>)}
+            </Select>
+          </Row>
+          <Row label={t('bots.panel.proactive.hours')}>
+            <span className="flex items-center gap-1.5">
+              <Select fit value={String(cur.from)} onChange={(e) => set({ from: Number(e.target.value) })} aria-label={t('bots.panel.proactive.from')}>
+                {HOURS.slice(0, 24).map((h) => <option key={h} value={h}>{hour(h)}</option>)}
+              </Select>
+              <span className="text-muted">–</span>
+              <Select fit value={String(cur.to)} onChange={(e) => set({ to: Number(e.target.value) })} aria-label={t('bots.panel.proactive.to')}>
+                {HOURS.slice(1).map((h) => <option key={h} value={h}>{hour(h)}</option>)}
+              </Select>
+            </span>
+          </Row>
+          <div className={cn(ROW, 'flex-col items-stretch gap-1.5 py-2.5')}>
+            <span className="text-note text-muted">{loops.length ? t('bots.panel.proactive.loops', { count: loops.length }) : t('bots.panel.proactive.noLoops')}</span>
+            {loops.slice(0, 6).map((l) => (
+              <span key={l.id} className="group/loop flex min-w-0 items-center gap-2 text-ui text-fg-2">
+                <span className="size-1.5 shrink-0 rounded-full bg-[var(--ab-primary)]" />
+                <span className="min-w-0 flex-1 truncate" title={l.why ?? l.what}>{l.what}</span>
+                <button type="button" aria-label={t('bots.panel.proactive.drop')} title={t('bots.panel.proactive.drop')} onClick={() => drop(l.id)} className="grid size-5 shrink-0 place-items-center rounded-full text-muted opacity-0 group-hover/loop:opacity-100 hover:bg-fg/10 focus-visible:opacity-100">
+                  <Icon icon={X} size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </SettingsCard>
+  );
+}
+
 export function BotPanel() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
@@ -380,6 +449,7 @@ export function BotPanel() {
         ) : null}
       </SettingsCard>
       <EcoCard bot={bot} onSave={save} />
+      <ProactiveCard bot={bot} onSave={save} />
     </div>
   );
 }

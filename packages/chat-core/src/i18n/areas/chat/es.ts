@@ -217,6 +217,7 @@ export default {
   'chat.send.yourBotReadsLater': 'Tu bot lo leerá cuando termine',
   'chat.send.stopAndRead': 'Detener y leer ya',
   'chat.message.routine': 'Rutina',
+  'chat.message.proactive': "Por iniciativa propia",
   'chat.message.from': 'De {name}',
   'chat.exchange.to': 'Para {name}',
   'chat.exchange.everyone': 'Para todos los bots',

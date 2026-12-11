@@ -259,6 +259,7 @@ export const en = {
   'main.goals.usedTurns': 'used its {count} turns',
   'main.goals.limitWait': "Waiting for the {limit} limit to reset: carries on at {time}",
   'notify.goals.milestone': "{name} reached a milestone",
+  'notify.proactive.title': "{name}, of its own accord",
   'main.goals.outOfTime': 'out of time',
   'notify.goals.pausedTitle': '{name} paused its goal',
   'notify.goals.pausedTurns': 'It used its {count} turns. Resume it to keep going.',

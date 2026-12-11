@@ -233,6 +233,7 @@ export default {
   'chat.send.yourBotReadsLater': 'سيقرأ روبوتك هذا بعد أن ينتهي',
   'chat.send.stopAndRead': 'أوقفه واقرأ الآن',
   'chat.message.routine': 'روتين',
+  'chat.message.proactive': "بمبادرة منه",
   'chat.message.from': 'من {name}',
   'chat.exchange.to': 'إلى {name}',
   'chat.exchange.everyone': 'إلى كل البوتات',
