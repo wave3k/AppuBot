@@ -85,6 +85,8 @@ describe('model endpoint helpers', () => {
   // a config of the person's own can allow `execute` again: the plugin keeps AppuBot's tools out of it
   it('brings its plugin to OpenCode 2 only', () => {
     expect(JSON.parse(openCodeConfig([], '2.4.5', '/data/opencode-plugin')).plugins).toEqual(['/data/opencode-plugin']);
+    expect(JSON.parse(openCodeConfig([], '2.4.2')).experimental).toEqual({ location_idle_timeout: false });
+    for (const version of [undefined, '1.19.6', '2.2.0']) expect(JSON.parse(openCodeConfig([], version)).experimental).toBeUndefined();
     for (const version of [undefined, '1.19.6']) expect(JSON.parse(openCodeConfig([], version, '/data/opencode-plugin')).plugins).toBeUndefined();
   });
 });

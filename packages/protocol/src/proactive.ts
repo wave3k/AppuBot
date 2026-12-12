@@ -30,6 +30,11 @@ export const ProactiveSettingSchema = z.object({
   level: ProactiveLevel.default('normal'),
   from: z.number().int().min(0).max(23).default(9),
   to: z.number().int().min(1).max(24).default(22),
+  /**
+   * the hour of its summary of the day (phase 3, 2026-12-12): what it followed, what is coming, what needs the person;
+   * none when absent. Not one of its level's wakes, and outside its waking hours too.
+   */
+  digest: z.number().int().min(0).max(23).optional(),
 });
 export type ProactiveSetting = z.infer<typeof ProactiveSettingSchema>;
 
@@ -65,11 +70,55 @@ export const OPEN_LOOP_MAX_ATTEMPTS = 5;
 /** open loops a bot keeps at most (the oldest go first) */
 export const OPEN_LOOPS_MAX = 40;
 
+/**
+ * Something the bot asked AppuBot to watch (phase 3, 2026-12-12; `watch_app`): one of its apps' read tools (new mail
+ * from someone, events coming up, new issues), run by AppuBot every so often without the model. What it returns is
+ * compared with what it returned before, and only something new wakes the bot, with what is new.
+ */
+export const WatchSchema = z.object({
+  id: Id,
+  botId: Id,
+  threadId: Id,
+  /** what it watches for, in the bot's words ("A new invoice from Cloudflare") */
+  what: z.string().min(1).max(300),
+  /** why the person wants to know */
+  why: z.string().max(400).optional(),
+  /** the app tool AppuBot runs (a read: FETCH, LIST, GET, SEARCH…) and its arguments */
+  tool: z.string().min(1).max(120),
+  arguments: z.record(z.string(), z.unknown()),
+  account: z.string().optional(),
+  /** how often it is run */
+  everyMin: z.number().int().min(15).max(24 * 60),
+  /** the items seen so far (their ids, or one fingerprint of the whole answer) */
+  seen: z.array(z.string()),
+  nextCheckAt: Timestamp,
+  lastCheckAt: Timestamp.optional(),
+  /** how many times something new woke the bot, and the last time */
+  fired: z.number().int().nonnegative(),
+  lastFiredAt: Timestamp.optional(),
+  /** the last run failed (the bot hears of it; three in a row and the watch stops) */
+  error: z.string().max(300).optional(),
+  failures: z.number().int().nonnegative().optional(),
+  status: z.enum(['on', 'stopped']),
+  createdAt: Timestamp,
+});
+export type Watch = z.infer<typeof WatchSchema>;
+/** watches a bot keeps at most */
+export const WATCHES_MAX = 12;
+
+/** what woke the bot: talk since or loops due, a time it set itself, a look around, a watch that saw something new, its summary of the day */
+export const WakeKind = z.enum(['followup', 'scheduled', 'explore', 'watch', 'digest']);
+export type WakeKind = z.infer<typeof WakeKind>;
+
 /** what one wake came to, for the bot's activity in its settings (the newest first) */
 export const ProactiveWakeSchema = z.object({
   at: Timestamp,
   threadId: Id,
-  /** the open loops it was woken for (their words) */
+  /** what woke it (absent on wakes before phase 3) */
+  kind: WakeKind.optional(),
+  /** how long the wake took */
+  ms: z.number().int().nonnegative().optional(),
+  /** the open loops it was woken for (their words), or the watch that saw something new */
   due: z.array(z.string()),
   /** quiet: nothing worth telling; posted: it wrote; tools: its tools were down; failed: the wake didn't run */
   outcome: z.enum(['quiet', 'posted', 'tools', 'failed']),
@@ -92,6 +141,24 @@ export const ProactiveMethods = {
    * longer before its next wake, and hears of it), stop (the loops it followed up on are dropped).
    */
   'proactive.feedback': { params: z.object({ threadId: Id, messageId: Id, verdict: ProactiveVerdict }), result: z.object({ ok: z.literal(true) }) },
+  /** the bot's watches, for its settings and the Journal */
+  'proactive.watches': { params: z.object({ botId: Id }), result: z.object({ watches: z.array(WatchSchema) }) },
+  /** the person stops one of a bot's watches */
+  'proactive.dropWatch': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * The bot asks AppuBot to watch one of its apps' read tools (`watch_app`): run now once (what it returns is what is
+   * already there), then every `everyMinutes`; something new wakes it.
+   */
+  'agent.watch.add': {
+    params: z.object({
+      what: z.string().min(1).max(300), why: z.string().max(400).optional(),
+      tool_slug: z.string().min(1).max(120), arguments: z.record(z.string(), z.unknown()).default({}), account: z.string().optional(),
+      everyMinutes: z.number().int().min(15).max(24 * 60).default(60),
+    }),
+    result: z.object({ id: Id, items: z.number().int().nonnegative() }),
+  },
+  /** the bot stops one of its watches (`stop_watch`) */
+  'agent.watch.stop': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the bot asks to be woken at a time of its own (`schedule_wake`), to look at something then */
   'agent.proactive.schedule': {
     params: z.object({ inHours: z.number().min(0.25).max(24 * 14), what: z.string().min(1).max(400), why: z.string().max(400).optional() }),

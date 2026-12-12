@@ -93,6 +93,12 @@ export function providerKeyFor(e: Pick<ModelEndpoint, 'kind' | 'name'>, taken: S
  * tools back in the catalog ("No tool named appubot_send_file"). So on OpenCode 2 AppuBot also brings a plugin
  * (`plugin`, its folder) that takes its own server out of Code Mode whatever the rules say (2026-12-05).
  */
+/** OpenCode 2.4 and later: their idle folders are put away unless told not to (`location_idle_timeout`) */
+const keepsServices = (version?: string): boolean => {
+  const m = /^v?(\d+)\.(\d+)\./.exec(version ?? '');
+  return !!m && (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 4));
+};
+
 export function openCodeConfig(endpoints: StoredEndpoint[], version?: string, plugin?: string): string {
   const provider = Object.fromEntries(endpoints.map((e) => [e.providerKey, {
     npm: '@ai-sdk/openai-compatible',
@@ -107,6 +113,9 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string, pl
     // OpenCode 1 refuses a key it doesn't know: only for a version known to be 2
     ...(plugin && /^v?2\./.test(version ?? '') ? { plugins: [plugin] } : {}),
     ...(endpoints.length ? { provider } : {}),
+    // OpenCode 2.4 puts a folder's services away after an hour idle and brings them back without the MCP servers the
+    // session was given: a bot woken after a quiet spell had none of AppuBot's tools (2026-12-12). Never put away.
+    ...(keepsServices(version) ? { experimental: { location_idle_timeout: false } } : {}),
   });
 }
 

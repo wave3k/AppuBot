@@ -11,7 +11,7 @@ import type { Bot, Message } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { backoffMs, inHours } from './proactive';
+import { backoffMs, fingerprint, inHours, isReadTool, watchItems } from './proactive';
 
 let core: Core;
 let root: string;
@@ -175,6 +175,55 @@ describe('proactive bots', () => {
     expect(posted.every((m) => m.proactive)).toBe(true);
     // not again before its exploring spell (6 h at normal)
     expect(pro().wakeFor(ada, at + 8 * H)).toBeNull();
+  });
+
+  it('watches an app by itself and wakes the bot only with what is new', async () => {
+    turnOn();
+    let inbox = [{ id: 'm1', subject: 'Welcome', from: 'news@x.com' }];
+    const services = core.services as unknown as { composioFor: unknown };
+    const real = services.composioFor;
+    services.composioFor = () => ({ offersApps: () => false, execute: async () => ({ text: JSON.stringify({ data: { messages: inbox } }), isError: false }) });
+    try {
+      await expect(pro().addWatch({ botId: ada.id, threadId: chat }, { what: 'Invoice from Cloudflare', tool_slug: 'GMAIL_SEND_EMAIL', arguments: {}, everyMinutes: 30 })).rejects.toThrow(/only read/);
+      const at = Date.now();
+      const { id, items } = await pro().addWatch({ botId: ada.id, threadId: chat }, { what: 'Invoice from Cloudflare', tool_slug: 'GMAIL_FETCH_EMAILS', arguments: { query: 'from:cloudflare.com' }, everyMinutes: 30 }, at);
+      expect(items).toBe(1);
+      // nothing new: no news, no wake for it
+      await pro().checkWatches(at + 31 * 60_000);
+      expect(pro().watches(ada.id)[0]).toMatchObject({ id, fired: 0 });
+      inbox = [...inbox, { id: 'm2', subject: 'Your invoice is ready', from: 'billing@cloudflare.com' }];
+      await pro().checkWatches(at + 62 * 60_000);
+      expect(pro().watches(ada.id)[0]).toMatchObject({ fired: 1 });
+      onWake = () => 'Cloudflare sent your invoice: 20 € due on the 15th.';
+      expect(pro().wakeFor(ada, at + 63 * 60_000)).toEqual({ threadId: chat, kind: 'watch' });
+      expect(await pro().tick(at + 63 * 60_000)).toBe(ada.id);
+      expect(wakes.at(-1)).toContain('Your invoice is ready');
+      expect(wakes.at(-1)).not.toContain('Welcome');
+      expect(pro().activity(ada.id)[0]).toMatchObject({ kind: 'watch', outcome: 'posted', due: ['Invoice from Cloudflare'] });
+      pro().dropWatch(id);
+      expect(pro().watches(ada.id)[0]!.status).toBe('stopped');
+    } finally { services.composioFor = real; }
+  });
+
+  it('writes its summary of the day once, at the hour set, outside its waking hours too', async () => {
+    const nine = new Date(); nine.setHours(9, 0, 0, 0);
+    const at = Math.max(nine.getTime(), Date.now() + 20 * 60_000);
+    turnOn({ from: 12, to: 13, digest: 0 });
+    onWake = () => 'Today: your call with Sam at 3 pm, and the Cloudflare invoice is due.';
+    expect(pro().wakeFor(ada, at)?.kind).toBe('digest');
+    expect(await pro().tick(at)).toBe(ada.id);
+    expect(wakes.at(-1)).toContain('summary of the day');
+    expect(pro().wakeFor(ada, at + 60_000)?.kind).not.toBe('digest');
+  });
+
+  it('reads items out of an app’s answer, and only lets a watch read', () => {
+    const text = JSON.stringify({ data: { results: [{ response: { data: { messages: [{ messageId: 'a', subject: 'Hi', from: 'x' }, { messageId: 'b', subject: 'Yo' }] } } }] }, log_id: 'l1' });
+    expect(watchItems(text).map((i) => i.id)).toEqual(['messageId:a', 'messageId:b']);
+    expect(watchItems(text)[0]!.line).toBe('subject: Hi | from: x');
+    expect(fingerprint('{"price": 3, "log_id": "a"}')).toBe(fingerprint('{"price": 3, "log_id": "b"}'));
+    expect(fingerprint('{"price": 3}')).not.toBe(fingerprint('{"price": 4}'));
+    for (const t of ['GMAIL_FETCH_EMAILS', 'GOOGLECALENDAR_EVENTS_LIST', 'GITHUB_LIST_ISSUES', 'NOTION_SEARCH']) expect(isReadTool(t)).toBe(true);
+    for (const t of ['GMAIL_SEND_EMAIL', 'GMAIL_DELETE_MESSAGE', 'GITHUB_CREATE_ISSUE', 'SLACK_POST_MESSAGE', 'GMAIL_FETCH_AND_MARK_READ']) expect(isReadTool(t)).toBe(false);
   });
 
   it('reads its hours over midnight and waits longer after each look', () => {

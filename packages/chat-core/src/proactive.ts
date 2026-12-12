@@ -20,6 +20,12 @@ export interface ProactiveWakeInput {
   explore?: boolean;
   /** what the person said of its last messages of its own accord ("not useful: …"), newest first */
   feedback?: string[];
+  /** watches that saw something new (phase 3): what each watches for, and what is new, as AppuBot read it */
+  events?: { id: string; what: string; why?: string; items: string }[];
+  /** its summary of the day, at the hour the person set */
+  digest?: boolean;
+  /** its watches still on (named, so it doesn't set them up again) */
+  watching?: { id: string; what: string }[];
 }
 
 const ago = (t: number, now = Date.now()): string => {
@@ -45,6 +51,20 @@ export function renderProactivePrompt(w: ProactiveWakeInput, now = Date.now()): 
     lines.push('The chat moved on since you last woke: read back over what the person said since, for anything they wanted and didn\'t get (a question left without an answer, something you couldn\'t find then, a site or a name they mentioned without details, something you said you would check).');
     lines.push('');
   }
+  if (w.events?.length) {
+    lines.push('Something you watch has news (AppuBot checked it for you; what is new is below):');
+    for (const e of w.events) lines.push(`- [${e.id}] ${e.what}${e.why ? ` (why: ${e.why})` : ''}. New:\n${e.items}`);
+    lines.push('Look at what is new and tell the person only what matters to them, with what it means (an amount, a date, what to do). A watch that no longer matters: stop_watch.');
+    lines.push('');
+  }
+  if (w.digest) {
+    lines.push('It is the hour of your summary of the day for the person. Gather in one short message: what you followed for them and where it stands, what is coming (today and tomorrow: meetings, deadlines, bills, deliveries, replies expected), and what needs them, most important first. Read their mail and calendar if you have them. Write it even if it is short; stay quiet only if there is truly nothing at all. One message, no --- splits.');
+    lines.push('');
+  }
+  if (w.watching?.length) {
+    lines.push(`Your watches (AppuBot checks them; don't set these up again): ${w.watching.map((x) => `[${x.id}] ${x.what}`).join('; ')}`);
+    lines.push('');
+  }
   if (w.explore) {
     lines.push('Nothing is due and the chat hasn\'t moved: look around by yourself for something the person would want to know now, with the tools you have, reading only. For example their mail (unread messages, a bill or a payment due, someone waiting for their answer, a delivery), their calendar today and tomorrow, a deadline coming, what they work on with you. Don\'t make work up: if nothing stands out, stay quiet.');
     lines.push('');
@@ -57,7 +77,7 @@ export function renderProactivePrompt(w: ProactiveWakeInput, now = Date.now()): 
   lines.push(
     'What to do now:',
     '1. Pick what is worth doing now, at most two things. Do them yourself: search, read, open the site, check again, prepare a draft. Only what can be undone: never send, post, pay, buy, book, delete or change anything outside your folder; if something like that is the next step, prepare it and ask.',
-    '2. Keep your open loops current: close_open_loop for each one that is settled (done, with what you found; or dropped, when it no longer matters), note_open_loop for something new left open, schedule_wake when something is worth a look at a set time (a launch tomorrow at 9, a reply expected tonight).',
+    '2. Keep your open loops current: close_open_loop for each one that is settled (done, with what you found; or dropped, when it no longer matters), note_open_loop for something new left open, schedule_wake when something is worth a look at a set time (a launch tomorrow at 9, a reply expected tonight), watch_app when something should be noticed as soon as it arrives (a reply from someone, an invoice, an event added): AppuBot checks it for you and wakes you only when there is something new.',
     '3. Then decide. If you found something the person would be glad to hear now (the answer they wanted, a real problem, something that changed), write it to them as one short message: start with what it follows up on ("Yesterday you were looking for…"), then what you found and what it means for them, then at most one question. If not (nothing new, only small progress, not sure yet, your tools are not working), call stay_quiet with the reason and write nothing at all; if stay_quiet isn\'t there, answer exactly QUIET and nothing else.',
     'On the way, if you come across something else they would want to know (a bill due, someone waiting on them, a meeting moved), tell that too.',
     'Each finding is its own short message: put a line with only --- between two messages, at most 3, the most important first (the second can start "Also…").',
@@ -95,4 +115,4 @@ export function splitProactiveReply(text: string, max = 3): string[] {
 }
 
 /** What a proactive bot is told in its chats, so its open loops are there when it wakes (bots.ts system prompt). */
-export const PROACTIVE_BOT_NOTE = 'You are proactive: AppuBot wakes you by yourself after a quiet spell to follow up on what was left open with the person. When something is left open in a chat (a question you couldn\'t answer yet, something not available yet, a site or a name they mentioned without details, a check you promised), note it with note_open_loop (what, why it matters to them, when to look again). Close one with close_open_loop when it is settled. Don\'t note routine things, or what is done in this turn.';
+export const PROACTIVE_BOT_NOTE = 'You are proactive: AppuBot wakes you by yourself after a quiet spell to follow up on what was left open with the person. When something is left open in a chat (a question you couldn\'t answer yet, something not available yet, a site or a name they mentioned without details, a check you promised), note it with note_open_loop (what, why it matters to them, when to look again). Close one with close_open_loop when it is settled. When the person wants to know as soon as something arrives (a reply, an invoice, a new event, a price), set up watch_app on one of their apps\' read tools: AppuBot runs it every so often without you and wakes you only when there is something new. Don\'t note routine things, or what is done in this turn. Your wakes, loops and watches show on the Journal page.';

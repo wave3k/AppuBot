@@ -27,6 +27,7 @@ import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
+import { mockLoops, mockWakes, mockWatches } from './mockProactive';
 
 /**
  * Settings › API in the mock: `?api=1` starts with two bots' keys and MCP on (a key's own characters are made up here,
@@ -1025,11 +1026,15 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createDashboardHandlers(g),
     'agent.eco.set': () => ({ text: '' }),
     // proactive bots (the dev window keeps no open loops)
-    'proactive.loops': () => ({ loops: [] }),
-    'proactive.activity': () => ({ wakes: [] }),
+    'proactive.loops': (p) => ({ loops: mockLoops(p.botId) }),
+    'proactive.activity': (p) => ({ wakes: mockWakes(p.botId) }),
     'proactive.feedback': () => ({ ok: true as const }),
     'agent.proactive.schedule': () => ({ id: 'loop_dev', at: Date.now() }),
+    'agent.watch.add': () => ({ id: 'watch_dev', items: 0 }),
+    'agent.watch.stop': () => ({ ok: true as const }),
     'proactive.dropLoop': () => ({ ok: true as const }),
+    'proactive.watches': (p) => ({ watches: mockWatches(p.botId) }),
+    'proactive.dropWatch': () => ({ ok: true as const }),
     'agent.loop.note': () => ({ id: 'loop_dev' }),
     'agent.loop.close': () => ({ ok: true as const }),
     'agent.proactive.quiet': () => ({ ok: true as const }),

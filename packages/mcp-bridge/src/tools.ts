@@ -208,6 +208,21 @@ export const userTools = {
       why: z.string().max(400).optional().describe('Why it matters to the user'),
     }),
   },
+  watch_app: {
+    description: 'When you are proactive: have AppuBot watch one of the user\'s apps for something new and wake you when it comes (a reply from someone, an invoice from a company, an event added to their calendar, a new issue). Give a read tool of the app (its slug from apps_search: a FETCH, LIST, GET or SEARCH tool, never one that sends or changes anything) and its arguments narrowed to what matters (a search query such as "from:cloudflare.com", a label, a time window). AppuBot runs it now once (what it returns is what is already there), then every `everyMinutes` by itself without you, and wakes you with only what is new. Use it rather than schedule_wake when the moment is unknown.',
+    input: z.object({
+      what: z.string().min(1).max(300).describe('What you watch for, in a few words ("A new invoice from Cloudflare")'),
+      why: z.string().max(400).optional().describe('Why the user wants to know'),
+      tool_slug: z.string().min(1).describe('The app\'s read tool, e.g. GMAIL_FETCH_EMAILS'),
+      arguments: z.record(z.string(), z.unknown()).describe('Its arguments, as apps_tool_schemas gives them'),
+      account: z.string().optional().describe('Which account of the app, when it has several'),
+      everyMinutes: z.number().int().min(15).max(1440).optional().describe('How often to look (default 60; 15 at least)'),
+    }),
+  },
+  stop_watch: {
+    description: 'Stop one of your watches (by its id, as your wakes list them), when it no longer matters.',
+    input: z.object({ id: z.string().min(1) }),
+  },
   stay_quiet: {
     description: 'Only in a proactive wake (AppuBot woke you, nobody wrote): end it without writing to the user, because you have nothing worth their time now. Give the reason in a few words. Whatever you write after it reaches nobody.',
     input: z.object({ reason: z.string().max(400).optional() }),

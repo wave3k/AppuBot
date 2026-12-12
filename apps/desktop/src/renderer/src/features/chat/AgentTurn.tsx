@@ -10,7 +10,8 @@
 import { rpc } from '../../lib/gateway';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Bot, Message, Part } from '@appubot/protocol';
-import { BotAvatar, cn } from '../../components/ui';
+import { BotAvatar, Icon, cn } from '../../components/ui';
+import { Initiative, NotWorthwhile, StopFollowing, Worthwhile } from '../../components/ui/ownIcons';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
@@ -331,13 +332,14 @@ function ProactiveVerdicts({ msg }: { msg: Message }) {
     setSent(verdict);
     void rpc('proactive.feedback', { threadId: msg.threadId, messageId: msg.id, verdict }).catch(() => setSent(undefined));
   };
-  if (now) return <span className="ms-auto shrink-0 text-muted">{t(`chat.message.proactive.${now}`)}</span>;
-  const btn = 'ab-press shrink-0 rounded-full px-2 py-0.5 text-[11.5px] text-muted hover:bg-fg/[.07] hover:text-fg';
+  const VERDICT_ICON = { useful: Worthwhile, not_useful: NotWorthwhile, stop: StopFollowing } as const;
+  if (now) return <span className="ms-auto flex shrink-0 items-center gap-1 text-muted"><Icon icon={VERDICT_ICON[now]} size={12} />{t(`chat.message.proactive.${now}`)}</span>;
+  const btn = 'ab-press flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] text-muted hover:bg-fg/[.07] hover:text-fg';
   return (
     <span className="ms-auto flex shrink-0 items-center gap-0.5">
-      <button type="button" className={btn} onClick={() => say('useful')}>👍 {t('chat.message.proactive.useful.ask')}</button>
-      <button type="button" className={btn} onClick={() => say('not_useful')}>👎 {t('chat.message.proactive.not_useful.ask')}</button>
-      {msg.proactive?.loopIds?.length ? <button type="button" className={btn} onClick={() => say('stop')}>{t('chat.message.proactive.stop.ask')}</button> : null}
+      <button type="button" className={btn} onClick={() => say('useful')}><Icon icon={Worthwhile} size={12} />{t('chat.message.proactive.useful.ask')}</button>
+      <button type="button" className={btn} onClick={() => say('not_useful')}><Icon icon={NotWorthwhile} size={12} />{t('chat.message.proactive.not_useful.ask')}</button>
+      {msg.proactive?.loopIds?.length ? <button type="button" className={btn} onClick={() => say('stop')}><Icon icon={StopFollowing} size={12} />{t('chat.message.proactive.stop.ask')}</button> : null}
     </span>
   );
 }
@@ -362,7 +364,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {/* written of its own accord, on a proactive wake: say so, and what it follows up on */}
       {msg.proactive ? (
         <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted">
-          <span aria-hidden>✨</span>
+          <Icon icon={Initiative} size={13} className="shrink-0 text-[var(--ab-primary)]" />
           <span className="shrink-0 font-medium text-fg-2">{t('chat.message.proactive')}</span>
           {msg.proactive.reason ? <span className="min-w-0 truncate">· {msg.proactive.reason}</span> : null}
           <ProactiveVerdicts msg={msg} />

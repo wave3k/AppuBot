@@ -63,4 +63,11 @@ describe('a wake with several findings', () => {
     expect(p).toContain('a bill or a payment due');
     expect(p).toContain('put a line with only --- between two messages');
   });
+
+  it('hands it what a watch saw, and asks for the summary of the day', () => {
+    const p = renderProactivePrompt({ now: 'x', due: [], later: [], newTalk: false, wakesLeft: 1, events: [{ id: 'watch_1', what: 'Invoice from Cloudflare', items: '  • subject: Your invoice' }], watching: [{ id: 'watch_1', what: 'Invoice from Cloudflare' }], digest: true });
+    expect(p).toContain('[watch_1] Invoice from Cloudflare. New:\n  • subject: Your invoice');
+    expect(p).toContain('summary of the day');
+    expect(p).toContain("don't set these up again");
+  });
 });

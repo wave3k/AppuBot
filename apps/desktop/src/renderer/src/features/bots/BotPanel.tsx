@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, PROACTIVE_LEVELS, ecoActive, type OpenLoop, type ProactiveLevel, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
+import { EcoLeaf, Initiative, Radar } from '../../components/ui/ownIcons';
 import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -256,7 +257,7 @@ function EcoCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof 
   return (
     <SettingsCard className="shrink-0">
       <div className={cn(ROW, 'items-start pt-3')}>
-        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', state.on ? 'bg-[color-mix(in_srgb,var(--ab-success)_22%,transparent)]' : 'bg-fg/[.06] grayscale')}>🌿</span>
+        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', state.on ? 'bg-[color-mix(in_srgb,var(--ab-success)_22%,transparent)]' : 'bg-fg/[.06] text-muted')}><Icon icon={EcoLeaf} size={14} className={state.on ? 'text-[var(--ab-success)]' : undefined} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-copy text-fg">{t('bots.panel.eco')}</span>
           <span className={cn('block text-note', state.on ? 'text-[var(--ab-success)]' : 'text-muted')}>{status ?? t('bots.panel.eco.body')}</span>
@@ -284,13 +285,19 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
   const t = useT();
   const p = bot.proactive;
   const on = !!p?.on;
-  const cur = { on, level: p?.level ?? 'normal' as ProactiveLevel, from: p?.from ?? 9, to: p?.to ?? 22 };
-  const set = (patch: Partial<typeof cur>) => onSave({ proactive: { ...cur, ...patch } });
+  const cur: { on: boolean; level: ProactiveLevel; from: number; to: number; digest?: number } = { on, level: p?.level ?? 'normal', from: p?.from ?? 9, to: p?.to ?? 22, ...(p?.digest !== undefined ? { digest: p.digest } : {}) };
+  const set = (patch: Partial<typeof cur>) => {
+    const next = { ...cur, ...patch };
+    if (next.digest === undefined) delete next.digest;
+    onSave({ proactive: next });
+  };
   const [loops, setLoops] = useState<OpenLoop[]>([]);
+  const [watching, setWatching] = useState(0);
   useEffect(() => {
-    if (!on) { setLoops([]); return; }
+    if (!on) { setLoops([]); setWatching(0); return; }
     let live = true;
     rpc('proactive.loops', { botId: bot.id }).then((r) => { if (live) setLoops(r.loops.filter((l) => l.status === 'open')); }, () => undefined);
+    rpc('proactive.watches', { botId: bot.id }).then((r) => { if (live) setWatching(r.watches.filter((w) => w.status === 'on').length); }, () => undefined);
     return () => { live = false; };
   }, [bot.id, on]);
   const drop = (id: string) => { setLoops((l) => l.filter((x) => x.id !== id)); void rpc('proactive.dropLoop', { id }).catch(() => undefined); };
@@ -298,7 +305,7 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
   return (
     <SettingsCard className="shrink-0">
       <div className={cn(ROW, 'items-start pt-3')}>
-        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', on ? 'bg-[color-mix(in_srgb,var(--ab-primary)_22%,transparent)]' : 'bg-fg/[.06] grayscale')}>✨</span>
+        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', on ? 'bg-[color-mix(in_srgb,var(--ab-primary)_22%,transparent)]' : 'bg-fg/[.06] text-muted')}><Icon icon={Initiative} size={14} className={on ? 'text-[var(--ab-primary)]' : undefined} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-copy text-fg">{t('bots.panel.proactive')}</span>
           <span className="block text-note text-muted">{t('bots.panel.proactive.body')}</span>
@@ -323,7 +330,14 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
               </Select>
             </span>
           </Row>
+          <Row label={t('bots.panel.proactive.digest')}>
+            <Select fit value={cur.digest === undefined ? 'off' : String(cur.digest)} onChange={(e) => set({ digest: e.target.value === 'off' ? undefined : Number(e.target.value) })} aria-label={t('bots.panel.proactive.digest')}>
+              <option value="off">{t('bots.panel.proactive.digest.off')}</option>
+              {HOURS.slice(0, 24).map((h) => <option key={h} value={h}>{hour(h)}</option>)}
+            </Select>
+          </Row>
           <div className={cn(ROW, 'flex-col items-stretch gap-1.5 py-2.5')}>
+            {watching ? <span className="flex items-center gap-1.5 text-note text-muted"><Icon icon={Radar} size={13} />{t('bots.panel.proactive.watching', { count: watching })}</span> : null}
             <span className="text-note text-muted">{loops.length ? t('bots.panel.proactive.loops', { count: loops.length }) : t('bots.panel.proactive.noLoops')}</span>
             {loops.slice(0, 6).map((l) => (
               <span key={l.id} className="group/loop flex min-w-0 items-center gap-2 text-ui text-fg-2">

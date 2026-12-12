@@ -10,8 +10,9 @@
  * messages in a row went unanswered it waits for the person to write. A loop looked at without being closed waits
  * longer each time and is dropped after OPEN_LOOP_MAX_ATTEMPTS looks. One wake at a time on the computer.
  */
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { OPEN_LOOP_MAX_ATTEMPTS, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, PROACTIVE_MESSAGES_MAX, PROACTIVE_WAKES_KEPT, currentChat, ecoActive, newId, type Bot, type OpenLoop, type ProactiveVerdict, type ProactiveWake } from '@appubot/protocol';
+import { OPEN_LOOP_MAX_ATTEMPTS, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, PROACTIVE_MESSAGES_MAX, PROACTIVE_WAKES_KEPT, WATCHES_MAX, currentChat, ecoActive, newId, type Bot, type OpenLoop, type ProactiveVerdict, type ProactiveWake, type Watch, type WakeKind } from '@appubot/protocol';
 import { isQuietReply, renderProactivePrompt, splitProactiveReply } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -38,13 +39,86 @@ interface BotState {
   coolUntil?: number;
   /** the person's last words on its messages of its own accord, newest first (read with each wake) */
   feedback?: string[];
+  /** wakes today for something a watch saw (their own cap, `WATCH_WAKES_PER_DAY`) */
+  events?: number;
+  /** the day its summary of the day was written */
+  digestDay?: string;
 }
-interface ProactiveFile { loops: OpenLoop[]; bots: Record<string, BotState>; wakes?: Record<string, ProactiveWake[]> }
+/** what a watch saw that is new, waiting for the bot's next wake */
+interface PendingEvent { watchId: string; what: string; why?: string; items: string; at: number }
+interface ProactiveFile {
+  loops: OpenLoop[]; bots: Record<string, BotState>; wakes?: Record<string, ProactiveWake[]>;
+  watches?: Watch[]; pending?: Record<string, PendingEvent[]>;
+}
 
 /** a scheduled wake still leaves the chat this long after its last message */
 const SCHEDULED_GAP_MS = 10 * 60_000;
 /** the person's words on its messages it keeps */
 const FEEDBACK_KEPT = 5;
+/** wakes a day for what its watches saw (apart from its level's wakes) */
+const WATCH_WAKES_PER_DAY = 6;
+/** watches run in one tick at most (the others wait for the next) */
+const WATCH_RUNS_PER_TICK = 4;
+/** a watch that failed this many times in a row stops */
+const WATCH_FAILURES_MAX = 3;
+/** ids a watch remembers */
+const WATCH_SEEN_KEPT = 400;
+/** news waiting per bot */
+const PENDING_KEPT = 10;
+
+/** an app tool that only reads (what a watch may run): FETCH, LIST, GET, SEARCH… and no word that changes anything */
+export const isReadTool = (slug: string): boolean =>
+  /(^|_)(FETCH|LIST|GET|SEARCH|FIND|READ|QUERY|RETRIEVE|LOOKUP|VIEW)(_|$)/i.test(slug)
+  && !/(^|_)(SEND|DELETE|CREATE|UPDATE|REMOVE|POST|PATCH|MOVE|ARCHIVE|TRASH|REPLY|FORWARD|INSERT|ADD|SET|MODIFY|EXECUTE|RUN|PUT|UPLOAD|STAR|MARK|APPROVE|PAY|CANCEL|INVITE|SHARE)(_|$)/i.test(slug);
+
+const ID_KEYS = ['id', 'messageId', 'message_id', 'threadId', 'thread_id', 'eventId', 'event_id', 'uid', 'uuid', 'sha', 'key', 'number', 'url', 'link'];
+const SHOW_KEYS = ['subject', 'from', 'sender', 'title', 'summary', 'name', 'snippet', 'preview', 'messageText', 'body', 'start', 'date', 'due', 'status', 'amount', 'total', 'html_url', 'url'];
+/** fields that change on every run, left out of a fingerprint */
+const VOLATILE = /(^|_)(log|time|timestamp|request|duration|execution|took|elapsed|session|nonce|etag)(_|$|id)/i;
+
+const parseJson = (text: string): unknown => {
+  try { return JSON.parse(text); } catch {
+    const i = text.indexOf('{');
+    if (i < 0) return undefined;
+    try { return JSON.parse(text.slice(i)); } catch { return undefined; }
+  }
+};
+
+/**
+ * What an app tool's answer holds, as items: each object in a list that has an id (a message, an event, an issue),
+ * with a short line of what it says; none when the answer has no list (then it is compared whole: `fingerprint`).
+ */
+export function watchItems(text: string): { id: string; line: string }[] {
+  const out = new Map<string, string>();
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 8 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        if (x && typeof x === 'object' && !Array.isArray(x)) {
+          const o = x as Record<string, unknown>;
+          const k = ID_KEYS.find((key) => typeof o[key] === 'string' || typeof o[key] === 'number');
+          if (k) {
+            const shown = SHOW_KEYS.filter((key) => o[key] !== undefined && o[key] !== null && o[key] !== '').map((key) => `${key}: ${typeof o[key] === 'string' ? (o[key] as string) : JSON.stringify(o[key])}`);
+            out.set(`${k}:${String(o[k])}`, (shown.length ? shown.join(' | ') : JSON.stringify(o)).replace(/\s+/g, ' ').slice(0, 300));
+          }
+        }
+        walk(x, depth + 1);
+      }
+      return;
+    }
+    for (const x of Object.values(v as Record<string, unknown>)) walk(x, depth + 1);
+  };
+  walk(parseJson(text), 0);
+  return [...out].map(([id, line]) => ({ id, line }));
+}
+
+/** one fingerprint of an answer without a list, its fields that change on every run left out */
+export function fingerprint(text: string): string {
+  const strip = (v: unknown): unknown => Array.isArray(v) ? v.map(strip)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => !VOLATILE.test(k)).map(([k, x]) => [k, strip(x)])) : v;
+  const json = parseJson(text);
+  return `#${createHash('sha256').update(json === undefined ? text : JSON.stringify(strip(json))).digest('hex').slice(0, 16)}`;
+}
 
 const dayOf = (now: number): string => new Date(now).toDateString();
 
@@ -166,8 +240,88 @@ export class ProactiveService {
     this.edit((f) => {
       const { [botId]: _gone, ...bots } = f.bots;
       const { [botId]: _w, ...wakes } = f.wakes ?? {};
-      return { loops: f.loops.filter((l) => l.botId !== botId), bots, wakes };
+      const { [botId]: _p, ...pending } = f.pending ?? {};
+      return { loops: f.loops.filter((l) => l.botId !== botId), bots, wakes, watches: (f.watches ?? []).filter((w) => w.botId !== botId), pending };
     });
+  }
+
+  /* ------------------------------------------------------------ watches (phase 3) */
+
+  watches(botId: string): Watch[] {
+    return (this.file.get().watches ?? []).filter((w) => w.botId === botId).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  /** what a watch's tool answers now (`agent.apps.execute` for the bot: only its apps) */
+  private async runTool(bot: Bot, w: Pick<Watch, 'tool' | 'arguments' | 'account'>): Promise<string> {
+    const apps = this.ctx.s.composioFor(this.ctx.s.logins.scopeOfBot(bot));
+    const r = await apps.execute(bot.id, { tools: [{ tool_slug: w.tool, arguments: w.arguments, ...(w.account ? { account: w.account } : {}) }] });
+    if (r.isError) throw new Error(r.text.replace(/\s+/g, ' ').slice(0, 300));
+    return r.text;
+  }
+
+  /** the bot sets up a watch (`watch_app`): its tool runs now once, and what it holds is what is already there */
+  async addWatch(by: { botId: string; threadId: string }, p: { what: string; why?: string; tool_slug: string; arguments: Record<string, unknown>; account?: string; everyMinutes: number }, now = Date.now()): Promise<{ id: string; items: number }> {
+    const bot = this.ctx.s.bots.get(by.botId);
+    if (!bot) throw notFound('bot', by.botId);
+    const tool = p.tool_slug.trim().toUpperCase();
+    if (!isReadTool(tool)) throw new RpcError('invalid_params', `${tool} doesn't only read: a watch runs a tool that reads (FETCH, LIST, GET, SEARCH…), never one that sends or changes anything.`);
+    const mine = this.watches(bot.id).filter((w) => w.status === 'on');
+    if (mine.length >= WATCHES_MAX) throw new RpcError('invalid_params', `You already watch ${mine.length} things, the most there can be: stop one first (stop_watch).`);
+    const text = await this.runTool(bot, { tool, arguments: p.arguments, ...(p.account ? { account: p.account } : {}) }).catch((e) => {
+      throw new RpcError('invalid_params', `The tool didn't answer: ${errMsg(e)}. Check its arguments with the apps tools, then try again.`);
+    });
+    const items = watchItems(text);
+    const watch: Watch = {
+      id: newId('watch'), botId: bot.id, threadId: by.threadId, what: p.what.trim().slice(0, 300), ...(p.why?.trim() ? { why: p.why.trim().slice(0, 400) } : {}),
+      tool, arguments: p.arguments, ...(p.account ? { account: p.account } : {}), everyMin: Math.max(15, Math.min(24 * 60, Math.round(p.everyMinutes))),
+      seen: items.length ? items.map((i) => i.id).slice(-WATCH_SEEN_KEPT) : [fingerprint(text)],
+      nextCheckAt: now + p.everyMinutes * 60_000, lastCheckAt: now, fired: 0, status: 'on', createdAt: now,
+    };
+    this.edit((f) => ({ ...f, watches: [...(f.watches ?? []).filter((w) => w.status === 'on' || now - w.createdAt < 7 * 86400_000), watch] }));
+    return { id: watch.id, items: items.length };
+  }
+
+  stopWatch(botId: string, id: string): { ok: true } {
+    const w = (this.file.get().watches ?? []).find((x) => x.id === id && x.botId === botId);
+    if (!w) throw notFound('watch', id);
+    this.edit((f) => ({ ...f, watches: (f.watches ?? []).map((x) => (x.id === id ? { ...x, status: 'stopped' as const } : x)), pending: { ...f.pending, [botId]: (f.pending?.[botId] ?? []).filter((e) => e.watchId !== id) } }));
+    return { ok: true };
+  }
+
+  /** the person stops a watch from the bot's settings or the Journal */
+  dropWatch(id: string): { ok: true } {
+    const w = (this.file.get().watches ?? []).find((x) => x.id === id);
+    if (!w) throw notFound('watch', id);
+    return this.stopWatch(w.botId, id);
+  }
+
+  /** Runs the watches that are due (a few each tick): what is new waits for the bot's next wake. Exposed for tests. */
+  async checkWatches(now = Date.now()): Promise<void> {
+    const due = (this.file.get().watches ?? []).filter((w) => w.status === 'on' && w.nextCheckAt <= now).sort((a, b) => a.nextCheckAt - b.nextCheckAt).slice(0, WATCH_RUNS_PER_TICK);
+    for (const w of due) {
+      const bot = this.ctx.s.bots.get(w.botId);
+      if (!bot?.proactive?.on) { this.patchWatch(w.id, { nextCheckAt: now + w.everyMin * 60_000 }); continue; }
+      let text: string;
+      try { text = await this.runTool(bot, w); } catch (e) {
+        const failures = (w.failures ?? 0) + 1;
+        this.patchWatch(w.id, { error: errMsg(e).slice(0, 300), failures, lastCheckAt: now, nextCheckAt: now + w.everyMin * 60_000, ...(failures >= WATCH_FAILURES_MAX ? { status: 'stopped' as const } : {}) });
+        this.ctx.log.info(`proactive: ${bot.name}'s watch "${w.what}" failed${failures >= WATCH_FAILURES_MAX ? ' again; stopped' : ''}`, errMsg(e));
+        continue;
+      }
+      const items = watchItems(text);
+      const seen = new Set(w.seen);
+      const fresh = items.length ? items.filter((i) => !seen.has(i.id)) : seen.has(fingerprint(text)) ? [] : [{ id: fingerprint(text), line: text.replace(/\s+/g, ' ').slice(0, 1200) }];
+      const nextSeen = items.length ? [...w.seen, ...fresh.map((i) => i.id)].slice(-WATCH_SEEN_KEPT) : [fingerprint(text)];
+      this.patchWatch(w.id, { seen: nextSeen, lastCheckAt: now, nextCheckAt: now + w.everyMin * 60_000, error: undefined, failures: 0, ...(fresh.length ? { fired: w.fired + 1, lastFiredAt: now } : {}) });
+      if (!fresh.length) continue;
+      const lines = fresh.slice(0, 8).map((i) => `  • ${i.line}`).join('\n') + (fresh.length > 8 ? `\n  …and ${fresh.length - 8} more` : '');
+      this.ctx.log.info(`proactive: ${bot.name}'s watch "${w.what}" saw ${fresh.length} new item(s)`);
+      this.edit((f) => ({ ...f, pending: { ...f.pending, [w.botId]: [...(f.pending?.[w.botId] ?? []), { watchId: w.id, what: w.what, ...(w.why ? { why: w.why } : {}), items: lines, at: now }].slice(-PENDING_KEPT) } }));
+    }
+  }
+
+  private patchWatch(id: string, patch: Partial<Watch>): void {
+    this.edit((f) => ({ ...f, watches: (f.watches ?? []).map((w) => (w.id === id ? { ...w, ...patch } : w)) }));
   }
 
   private edit(fn: (f: ProactiveFile) => ProactiveFile): void {
@@ -178,7 +332,7 @@ export class ProactiveService {
     const s = this.file.get().bots[botId];
     // a new day: its count starts again, everything else carries over (its wait after a "not useful", what it was told)
     if (!s) return { day: dayOf(now), count: 0, unanswered: 0 };
-    if (s.day !== dayOf(now)) return { ...s, day: dayOf(now), count: 0 };
+    if (s.day !== dayOf(now)) return { ...s, day: dayOf(now), count: 0, events: 0 };
     return s;
   }
 
@@ -191,11 +345,13 @@ export class ProactiveService {
   /** Looks for one bot to wake now and wakes it (one at a time). Exposed for tests. */
   async tick(now = Date.now()): Promise<string | null> {
     if (this.waking || this.ctx.s.appUpdate?.stopped || !this.ctx.s.system.cloudWorking()) return null;
+    this.waking = true;
+    try { await this.checkWatches(now); } catch (e) { this.ctx.log.warn('proactive: checking watches failed', errMsg(e)); } finally { this.waking = false; }
     for (const bot of this.ctx.s.bots.list()) {
       const wake = this.wakeFor(bot, now);
       if (!wake) continue;
       this.waking = true;
-      try { await this.wake(bot, wake.threadId, now, !!wake.explore); } catch (e) {
+      try { await this.wake(bot, wake.threadId, now, wake.kind ?? (wake.explore ? 'explore' : undefined)); } catch (e) {
         this.ctx.log.warn(`proactive: waking ${bot.name} failed`, errMsg(e));
       } finally { this.waking = false; }
       return bot.id;
@@ -204,16 +360,25 @@ export class ProactiveService {
   }
 
   /** Whether `bot` should wake now, and in which chat: every guard of the header. */
-  wakeFor(bot: Bot, now: number): { threadId: string; explore?: boolean } | null {
+  wakeFor(bot: Bot, now: number): { threadId: string; explore?: boolean; kind?: 'watch' | 'digest' } | null {
     const p = bot.proactive;
     if (!p?.on) return null;
     const level = PROACTIVE_LEVELS[p.level] ?? PROACTIVE_LEVELS.normal;
-    if (!inHours(p.from, p.to, now)) return null;
+    const digestDue = p.digest !== undefined && new Date(now).getHours() >= p.digest && this.state(bot.id, now).digestDay !== dayOf(now);
+    if (!digestDue && !inHours(p.from, p.to, now)) return null;
     const thread = currentChat(this.ctx.s.threads.conversationThreads(bot.id), bot.id);
     if (!thread || thread.status === 'error') return null;
     const chat = this.ctx.s.chat;
     if (chat.hasWork(thread.id) || chat.isHiddenTurn(thread.id)) return null;
     const st = this.state(bot.id, now);
+    // its summary of the day and what its watches saw come when they are due, the chat quiet for a moment at least
+    // (not its level's wakes; news waits for its waking hours, within its own cap)
+    const lastAt = this.ctx.s.threads.messages(thread.id, { limit: 1 }).at(-1)?.createdAt ?? 0;
+    if (!lastAt || now - lastAt >= SCHEDULED_GAP_MS) {
+      if (digestDue) return { threadId: thread.id, kind: 'digest' };
+      if (this.file.get().pending?.[bot.id]?.length && inHours(p.from, p.to, now) && (st.events ?? 0) < WATCH_WAKES_PER_DAY && !this.planNearlyUsed(bot)) return { threadId: thread.id, kind: 'watch' };
+    }
+    if (!inHours(p.from, p.to, now)) return null;
     if (st.count >= level.perDay) return null;
     if (st.coolUntil && now < st.coolUntil) return null;
     const recent = this.ctx.s.threads.messages(thread.id, { limit: 40 });
@@ -239,21 +404,37 @@ export class ProactiveService {
     } catch { return false; }
   }
 
-  private async wake(bot: Bot, threadId: string, now: number, explore = false): Promise<void> {
+  private async wake(bot: Bot, threadId: string, now: number, how?: 'explore' | 'watch' | 'digest'): Promise<void> {
     const level = PROACTIVE_LEVELS[bot.proactive!.level] ?? PROACTIVE_LEVELS.normal;
     const st = this.state(bot.id, now);
+    const explore = how === 'explore';
     const open = this.loops(bot.id).filter((l) => l.status === 'open');
     const due = open.filter((l) => l.nextCheckAt <= now).sort((a, b) => a.createdAt - b.createdAt).slice(0, 5);
+    // what its watches saw goes with this wake, whatever woke it
+    const events = this.file.get().pending?.[bot.id] ?? [];
+    if (events.length) this.edit((f) => ({ ...f, pending: { ...f.pending, [bot.id]: [] } }));
+    const kind: WakeKind = how === 'digest' ? 'digest' : how === 'watch' ? 'watch' : explore ? 'explore' : due.some((l) => l.scheduled) ? 'scheduled' : 'followup';
+    const watching = this.watches(bot.id).filter((w) => w.status === 'on').map((w) => ({ id: w.id, what: w.what }));
     const lastUser = [...this.ctx.s.threads.messages(threadId, { limit: 40 })].reverse().find((m) => m.role === 'user' && m.via !== 'routine')?.createdAt ?? 0;
     const prompt = renderProactivePrompt({
       now: new Date(now).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       due, later: open.filter((l) => !due.includes(l)).slice(0, 15), newTalk: lastUser > (st.lastWakeAt ?? 0), wakesLeft: Math.max(0, level.perDay - st.count - 1),
       ...(st.feedback?.length ? { feedback: st.feedback } : {}),
       ...(explore ? { explore: true } : {}),
+      ...(events.length ? { events: events.map((e) => ({ id: e.watchId, what: e.what, ...(e.why ? { why: e.why } : {}), items: e.items })) } : {}),
+      ...(kind === 'digest' ? { digest: true } : {}),
+      ...(watching.length ? { watching } : {}),
     }, now);
-    this.setState(bot.id, { ...st, count: st.count + 1, lastWakeAt: now, ...(explore ? { lastExploreAt: now } : {}) });
-    this.ctx.log.info(`proactive: waking ${bot.name} (${due.length} loop(s) due)`);
-    const out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
+    // a summary of the day and news are not its level's wakes
+    const counts = kind === 'digest' ? { digestDay: dayOf(now) } : kind === 'watch' ? { events: (st.events ?? 0) + 1 } : { count: st.count + 1, lastWakeAt: now };
+    this.setState(bot.id, { ...st, ...counts, ...(explore ? { lastExploreAt: now } : {}) });
+    this.ctx.log.info(`proactive: waking ${bot.name} (${kind}, ${due.length} loop(s) due${events.length ? `, ${events.length} watch news` : ''})`);
+    let out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
+    // its tools went missing: its agent starts again with them and it has its wake once more (2026-12-12)
+    if (out?.toolsLost) {
+      this.ctx.log.info(`proactive: ${bot.name}'s tools were down; trying again with them`);
+      out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
+    }
     // the loops it looked at and left open wait longer; too many looks and they go (not when its tools were down: that
     // look didn't count)
     const later = Date.now();
@@ -269,7 +450,7 @@ export class ProactiveService {
       }),
     }));
     // stay_quiet, or a reply that is no message (the quiet word, an aside, "nothing new"), or tools that were down
-    const base = { at: now, threadId, due: due.map((l) => l.what) };
+    const base = { at: now, threadId, kind, ms: Math.max(0, Date.now() - now), due: [...events.map((e) => e.what), ...due.map((l) => l.what)] };
     if (!out) { this.record(bot.id, { ...base, outcome: 'failed' }); return; }
     if (out.toolsLost) { this.record(bot.id, { ...base, outcome: 'tools' }); this.ctx.log.info(`proactive: ${bot.name}'s tools were down`); return; }
     const found = out.quiet ? [] : splitProactiveReply(out.text, PROACTIVE_MESSAGES_MAX);
@@ -279,7 +460,7 @@ export class ProactiveService {
       return;
     }
     this.record(bot.id, { ...base, outcome: 'posted', note: found.map((x) => x.replace(/\s+/g, ' ')).join(' · ').slice(0, 400) });
-    this.post(bot, threadId, found, due[0]?.what, due.map((l) => l.id));
+    this.post(bot, threadId, kind === 'digest' ? found.slice(0, 1) : found, events[0]?.what ?? due[0]?.what, due.map((l) => l.id));
   }
 
   /** its message in the chat, marked as its own initiative, unread and notified like a reply */

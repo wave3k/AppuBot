@@ -161,6 +161,18 @@ server.registerTool('close_open_loop', { description: U.close_open_loop.descript
 server.registerTool('schedule_wake', { description: U.schedule_wake.description, inputSchema: U.schedule_wake.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); const r = await client.call('agent.proactive.schedule', a); return text(`You will be woken at ${new Date(r.at).toISOString().slice(0, 16).replace('T', ' ')} UTC to look at it (${r.id}).`); } catch (e) { return err(e); }
 });
+if (apps) {
+  server.registerTool('watch_app', { description: U.watch_app.description, inputSchema: U.watch_app.input.shape }, async (a) => {
+    try {
+      await waitConnected();
+      const r = await client.call('agent.watch.add', { ...a, everyMinutes: a.everyMinutes ?? 60 });
+      return text(`Watching (${r.id}): ${r.items} item(s) there now. AppuBot looks every ${a.everyMinutes ?? 60} min and wakes you with only what is new.`);
+    } catch (e) { return err(e); }
+  });
+  server.registerTool('stop_watch', { description: U.stop_watch.description, inputSchema: U.stop_watch.input.shape }, async (a) => {
+    try { await waitConnected(); await client.call('agent.watch.stop', a); return text('Stopped.'); } catch (e) { return err(e); }
+  });
+}
 server.registerTool('stay_quiet', { description: U.stay_quiet.description, inputSchema: U.stay_quiet.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); await client.call('agent.proactive.quiet', { reason: a.reason ?? '' }); return text('Staying quiet: nothing reaches the user. End your turn now.'); } catch (e) { return err(e); }
 });

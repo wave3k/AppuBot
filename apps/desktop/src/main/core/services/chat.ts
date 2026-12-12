@@ -74,7 +74,15 @@ interface Job {
   preface?: string;
   /** a message from another bot (`via: 'bot'`): how many replies between bots led here (loop guard) */
   hop?: number;
+  /** the turn again after AppuBot's tools went missing in the last one (`TOOLS_BACK_PROMPT`): never a second time */
+  toolsBack?: boolean;
 }
+
+/**
+ * A turn whose agent lost AppuBot's tools partway ("No tool named appubot_…") is followed at once by this one, on the
+ * agent started again with them (2026-12-12): what it couldn't do gets done without the person asking again.
+ */
+const TOOLS_BACK_PROMPT = "AppuBot's tools (apps, mail, files, messages…) were missing during your last turn; they are back now. Do what you couldn't do without them, then answer as you would have. If nothing was left undone, say nothing more than one short line.";
 
 /**
  * What a turn said aloud in voice mode tells the agent with its words (never stored on the message): answer to be
@@ -125,6 +133,8 @@ interface ThreadRun {
   effortBeforeEco?: string;
   /** when its agent session was opened (its tools bridge has had time to connect a while after) */
   openedAt?: number;
+  /** when its agent last did anything (an update from it, a prompt sent): an agent idle long may have dropped its tools */
+  usedAt?: number;
   /** what the bot looked like to the agent when the session started (its instructions file, computer use) */
   profileKey?: string;
   /** the settings its model's switches gave the agent when the session started (`pickStart`) */
@@ -146,6 +156,8 @@ interface ThreadRun {
   idleSave?: NodeJS.Timeout;
   /** the agent refused a model/mode/effort switch mid-turn: it restarts (resuming) with the pick before the next turn */
   restart?: boolean;
+  /** this turn found AppuBot's tools missing (`noteMissingBridge`): the next one is `TOOLS_BACK_PROMPT` */
+  toolsLostTurn?: boolean;
   /** a session being started (a warm-up and the first turn share it instead of starting two) */
   opening?: Promise<string>;
   inflight: boolean;
@@ -223,6 +235,13 @@ const HIDDEN_TURN_MS = 120_000;
 const IDLE_SAVE_MS = 20 * 60_000;
 /** A session's tools bridge connects within this long of its start; missing after it, the bridge is gone. */
 const BRIDGE_GRACE_MS = 60_000;
+/**
+ * An agent other than Claude Code idle this long starts again (resuming its conversation) before its next turn: some
+ * put an idle session's workspace away and bring it back without the MCP servers the session was given (2026-12-12:
+ * OpenCode 2.4 evicts a folder's services after an hour idle, and a bot woken after a quiet spell had none of AppuBot's
+ * tools). AppuBot asks OpenCode not to (`openCodeConfig`); this holds for any agent, and an older OpenCode.
+ */
+const IDLE_RESTART_MS = 45 * 60_000;
 /** what an agent answers a call to a tool of AppuBot's it no longer has */
 const MISSING_BRIDGE = /no (?:such )?tool (?:named |called )?["'`]?(?:mcp__)?appubot[_.:/]|appubot[_.:/][a-z_]+["'`]? (?:is )?(?:not|no longer) (?:currently )?available/i;
 /** ...once it has answered at least this many of the user's messages since it was last asked. */
@@ -916,11 +935,15 @@ export class ChatService {
       if (run.cancelled) this.finish(run, 'cancelled', 'cancelled');
       else this.finish(run, 'error', undefined, errMsg(e));
     } finally {
+      const toolsBack = run.toolsLostTurn && !job.toolsBack && !run.cancelled && !this.closing && !run.queue.length;
+      run.toolsLostTurn = false;
       run.inflight = false;
       run.agentMsg = undefined;
       run.earlier = undefined;
       run.job = undefined;
       run.carry = undefined;
+      // its tools went missing partway: the agent starts again with them and finishes (once)
+      if (toolsBack) run.queue.push({ agentMessageId: newId('msg'), text: TOOLS_BACK_PROMPT, images: [], attachments: [], via: 'system', toolsBack: true, quiet: !!job.quiet, after: Date.now() });
       const next = this.closing ? undefined : run.queue.shift();
       const thread = this.ctx.s.threads.get(run.threadId);
       if (next && thread) void this.runTurn(run, next);
@@ -1340,7 +1363,9 @@ export class ChatService {
       // for them a call that finds no AppuBot tool tells it instead: `noteMissingBridge`)
       const bridgeLost = alive && thread.providerId.startsWith('claude-code') && !!this.ctx.gateway.bridgeLinked && Date.now() - (run.openedAt ?? Date.now()) > BRIDGE_GRACE_MS && !this.ctx.gateway.bridgeLinked(thread.id);
       if (bridgeLost) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge is gone; restarting its agent`);
-      if (alive && !bridgeLost && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
+      const idleLong = alive && !thread.providerId.startsWith('claude-code') && Date.now() - (run.usedAt ?? run.openedAt ?? Date.now()) > IDLE_RESTART_MS;
+      if (idleLong) this.ctx.log.info(`thread ${thread.id}: ${bot.name}'s agent was idle a long while; restarting it so it has its tools`);
+      if (alive && !bridgeLost && !idleLong && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) { run.usedAt = Date.now(); return sid; }
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1429,6 +1454,7 @@ export class ChatService {
     run.agentToken = token;
     run.appsKey = appsKey;
     run.openedAt = Date.now();
+    run.usedAt = run.openedAt;
     run.profileKey = profileKey;
     run.startKey = startKey;
     run.needsPreface = fresh;
@@ -1659,6 +1685,8 @@ export class ChatService {
     const threads = this.ctx.s.threads;
     const thread = threads.get(threadId);
     if (!thread) return;
+    const used = this.runs.get(threadId);
+    if (used) used.usedAt = Date.now();
     // a hidden turn's reply is AppuBot's to read (and its title, tools and settings nobody's)
     const hidden = this.runs.get(threadId)?.hidden;
     if (hidden) {
@@ -1791,6 +1819,7 @@ export class ChatService {
     const said = [part.title, ...part.content.map((c) => (c.type === 'text' ? c.text : '')), typeof part.rawOutput === 'string' ? part.rawOutput : JSON.stringify(part.rawOutput ?? '')].join(' ');
     if (!MISSING_BRIDGE.test(said)) return;
     run.restart = true;
+    if (run.inflight && !run.hidden) run.toolsLostTurn = true;
     this.ctx.log.warn(`thread ${run.threadId}: the agent has lost AppuBot's tools; its next turn restarts it`);
   }
 

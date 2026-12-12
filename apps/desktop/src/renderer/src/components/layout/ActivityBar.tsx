@@ -13,7 +13,8 @@ import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Menu, Tooltip, cn } from '../ui';
-import { Album, Calendar, Check, Chats, Gauge, LayoutDashboard, MoreHorizontal, ScrollText, Search, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Check, Chats, Gauge, LayoutDashboard, MoreHorizontal, Search, Store, type LucideIcon } from '../ui/icons';
+import { Journal } from '../ui/ownIcons';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { AccountButton } from './Sidebar';
 
@@ -26,7 +27,7 @@ const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
   { id: 'library', icon: Album, label: 'nav.page.library' },
   { id: 'planning', icon: Calendar, label: 'nav.page.planning' },
   { id: 'usage', icon: Gauge, label: 'nav.page.usage' },
-  { id: 'journal', icon: ScrollText, label: 'nav.page.journal' },
+  { id: 'journal', icon: Journal, label: 'nav.page.journal' },
 ];
 /** the Marketplace sits at the foot, over the computer picker (2026-12-10, the owner's call) */
 const MARKETPLACE = { id: 'marketplace' as const, icon: Store, label: 'nav.page.marketplace' };

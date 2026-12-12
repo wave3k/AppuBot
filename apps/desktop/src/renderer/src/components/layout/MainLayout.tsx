@@ -13,7 +13,8 @@ import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
 import { PageBoundary } from './PageBoundary';
 import { PageHeader } from './PageHeader';
-import { Album, Calendar, Gauge, LayoutDashboard, ScrollText, Search, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Gauge, LayoutDashboard, Search, Store, type LucideIcon } from '../ui/icons';
+import { Journal } from '../ui/ownIcons';
 import { useT } from '../../lib/i18n';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
@@ -115,7 +116,7 @@ const PAGE_FACE: Record<string, { icon: LucideIcon; label: string }> = {
   library: { icon: Album, label: 'nav.page.library' },
   planning: { icon: Calendar, label: 'nav.page.planning' },
   usage: { icon: Gauge, label: 'nav.page.usage' },
-  journal: { icon: ScrollText, label: 'nav.page.journal' },
+  journal: { icon: Journal, label: 'nav.page.journal' },
   marketplace: { icon: Store, label: 'nav.page.marketplace' },
 };
 

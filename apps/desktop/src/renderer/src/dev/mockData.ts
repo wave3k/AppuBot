@@ -233,6 +233,7 @@ const bots: Bot[] = [
     id: IDS.appu, slug: 'appu', name: 'Appu', emoji: '🪔', color: '#E87031', shape: 'circle', job: 'Your teammate on this Mac',
     instructions: 'You are Appu, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/AppuBot/appu/invoices.',
     providerId: 'claude-code', modelId: 'sonnet', modeId: 'auto', effort: 'medium', fast: false, workspace: APPU_WS, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: true, chief: true,
+    proactive: { on: true, level: 'active', from: 8, to: 23, digest: 8 },
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
   },
   {
@@ -240,6 +241,7 @@ const bots: Bot[] = [
     instructions: 'You keep the books for AppGrowthKit. Categorise expenses, track GST and prepare monthly summaries.',
     // the bookkeeper has no business in the code
     providerId: 'codex', modelId: 'opus', modeId: 'auto', effort: 'high', fast: false, workspace: LEDGER_WS, computerUse: false, autoApprove: 'never', appsOff: ['github'], pinned: false, chief: false,
+    proactive: { on: true, level: 'normal', from: 9, to: 19 },
     createdAt: ago(21 * DAY), updatedAt: ago(5 * DAY),
   },
 ];
