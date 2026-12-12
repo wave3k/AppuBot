@@ -730,6 +730,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Anda bisa menutup tab ini dan kembali ke AppuBot untuk menghubungkan aplikasi Anda.',
   'main.gateway.signedIn.retry': 'Proses masuk tidak selesai. Coba lagi dari Aplikasi di AppuBot.',
   'main.gateway.signedIn.theConnector': 'Konektor',
+  'main.gateway.signedIn.relayed': "Kembali di AppuBot: sedang menyelesaikan proses masuk di servermu",
   'main.gateway.pairTooMany': 'Terlalu banyak percobaan pemasangan dari alamat ini. Coba lagi dalam beberapa menit.',
   'main.gateway.fileTooLarge': 'File terlalu besar',
   'main.gateway.unreadable': 'Itu tidak bisa dibaca.',

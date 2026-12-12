@@ -730,6 +730,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Bạn có thể đóng thẻ này và quay lại AppuBot để kết nối ứng dụng.',
   'main.gateway.signedIn.retry': 'Đăng nhập chưa hoàn tất. Hãy thử lại từ Ứng dụng trong AppuBot.',
   'main.gateway.signedIn.theConnector': 'Trình kết nối',
+  'main.gateway.signedIn.relayed': "Đã quay lại AppuBot: đang hoàn tất đăng nhập trên máy chủ của bạn",
   'main.gateway.pairTooMany': 'Có quá nhiều lần thử ghép đôi từ địa chỉ này. Hãy thử lại sau vài phút.',
   'main.gateway.fileTooLarge': 'Tệp quá lớn',
   'main.gateway.unreadable': 'Không đọc được nội dung đó.',

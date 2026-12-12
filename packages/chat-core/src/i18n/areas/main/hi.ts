@@ -737,6 +737,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'अपने ऐप्स कनेक्ट करने के लिए आप यह टैब बंद करके AppuBot पर लौट सकते हैं।',
   'main.gateway.signedIn.retry': 'साइन-इन पूरा नहीं हुआ। AppuBot में ऐप्स से फिर कोशिश करें।',
   'main.gateway.signedIn.theConnector': 'कनेक्टर',
+  'main.gateway.signedIn.relayed': "AppuBot में वापस: यह आपके सर्वर पर साइन-इन पूरा कर रहा है",
   'main.gateway.pairTooMany': 'इस पते से पेयरिंग की बहुत ज़्यादा कोशिशें हुईं। कुछ मिनट में फिर कोशिश करें।',
   'main.gateway.fileTooLarge': 'फ़ाइल बहुत बड़ी है',
   'main.gateway.unreadable': 'इसे पढ़ा नहीं जा सका।',

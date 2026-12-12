@@ -623,7 +623,14 @@ export const Methods = {
   /** Which bots may use it. */
   'connectors.setBots': { params: z.object({ id: Id, bots: ConnectorBots }), result: ConnectorSchema },
   /** Opens the server's own sign-in page in this computer's browser (it comes back to the gateway). */
-  'connectors.signIn': { params: z.object({ id: Id }), result: z.object({ redirectUrl: z.string() }) },
+  /**
+   * Starts its sign-in. `returnTo`: the person's own computer, where the browser opens and comes back (its AppuBot at
+   * `http://127.0.0.1:<port>`), when the connector is on a server of theirs with no browser (a VPS): that computer hands
+   * the answer on with `connectors.finish`. Without it, the sign-in opens on the computer that has the connector.
+   */
+  'connectors.signIn': { params: z.object({ id: Id, returnTo: z.string().url().optional() }), result: z.object({ redirectUrl: z.string() }) },
+  /** The browser came back on the person's own computer for a sign-in started here (`returnTo`): finish it. */
+  'connectors.finish': { params: z.object({ state: z.string().min(1).max(200), code: z.string().max(4000).optional(), error: z.string().max(500).optional() }), result: z.object({ ok: z.boolean(), name: z.string().optional() }) },
   /** Forgets its sign-in here. */
   'connectors.signOut': { params: z.object({ id: Id }), result: ConnectorSchema },
 
@@ -633,6 +640,17 @@ export const Methods = {
   'api.createKey': { params: z.object({ botId: Id }), result: ApiKeyGrantSchema },
   'api.revokeKey': { params: z.object({ botId: Id }), result: ApiStatusSchema },
   'api.set': { params: z.object({ mcp: z.boolean().optional(), tailscale: z.boolean().optional() }), result: ApiStatusSchema },
+  /**
+   * The MCP mode's access from another computer of the person's over Tailscale (a server of theirs, a VPS: its bots used
+   * from their own computer's MCP clients, 2026-12-12): its address there and the MCP key. Only with the MCP mode and
+   * Tailscale on.
+   */
+  'api.mcpAccess': { params: Empty, result: z.object({ url: z.string(), key: z.string() }) },
+  /**
+   * On this computer: an access to a server of the person's MCP mode (`api.mcpAccess` there), kept in a file of its
+   * own, and the config that gives this computer's MCP clients that server's bots.
+   */
+  'api.useRemote': { params: z.object({ name: z.string().min(1).max(60), url: z.string().url(), key: z.string().min(8) }), result: z.object({ mcpConfig: z.string() }) },
 
   /* git and GitHub, carried from one of the person's computers to another (carry.ts): the computer's own window only */
   /** what this computer's git has to carry: its name and email, and whether a GitHub sign-in was found */
@@ -1341,6 +1359,8 @@ export const Events = {
   'apps.updated': AppsStatusSchema,
   /** a custom connector was added, changed, reached or removed: all of them */
   'connectors.updated': z.object({ connectors: z.array(ConnectorSchema) }),
+  /** the browser came back here from a sign-in this computer didn't start (one of a server of the person's): the window hands it on */
+  'connectors.returned': z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional() }),
   'device.updated': DeviceSchema,
   'device.deleted': z.object({ id: Id }),
   'pairing.updated': PairingInfoSchema.nullable(),

@@ -751,6 +751,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Можна закрити цю вкладку й повернутися в AppuBot, щоб під’єднати застосунки.',
   'main.gateway.signedIn.retry': 'Вхід не завершився. Спробуйте знову в розділі «Застосунки» в AppuBot.',
   'main.gateway.signedIn.theConnector': 'Конектор',
+  'main.gateway.signedIn.relayed': "Знову в AppuBot: вхід завершується на вашому сервері",
   'main.gateway.pairTooMany': 'Забагато спроб під’єднання з цієї адреси. Спробуйте за кілька хвилин.',
   'main.gateway.fileTooLarge': 'Файл завеликий',
   'main.gateway.unreadable': 'Не вдалося це прочитати.',

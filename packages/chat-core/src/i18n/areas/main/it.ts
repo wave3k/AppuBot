@@ -721,6 +721,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Puoi chiudere questa scheda e tornare ad AppuBot per collegare le tue app.',
   'main.gateway.signedIn.retry': 'L’accesso non è stato completato. Riprova da App in AppuBot.',
   'main.gateway.signedIn.theConnector': 'Il connettore',
+  'main.gateway.signedIn.relayed': "Di nuovo in AppuBot: sta completando l'accesso sul tuo server",
   'main.gateway.pairTooMany': 'Troppi tentativi di abbinamento da questo indirizzo. Riprova tra qualche minuto.',
   'main.gateway.fileTooLarge': 'File troppo grande',
   'main.gateway.unreadable': 'Impossibile leggerlo.',

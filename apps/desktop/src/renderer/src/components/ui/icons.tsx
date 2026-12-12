@@ -6,6 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
+import { BubbleChatSparkIcon, NotebookIcon, ArrowTurnBackwardIcon, AlarmClockIcon, CompassIcon, Radar01Icon, SunriseIcon, SleepingIcon, Unlink02Icon, ThumbsUpIcon, ThumbsDownIcon, RepeatOffIcon, Leaf01Icon } from '@hugeicons/core-free-icons';
 import { ReplyIcon, Forward01Icon, Link01Icon, DashboardSquare02Icon, GridViewIcon, SidebarRightIcon, CpuIcon, DashboardSpeed01Icon, Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
@@ -301,3 +302,20 @@ export const MicSolid: IconComponent = forwardRef<SVGSVGElement, IconProps>(func
     </svg>
   );
 }) as IconComponent;
+
+/* ---------- proactive bots (2026-12-12): what woke a bot, what it came to, the person's word on its message ---------- */
+/** a bot speaking of its own accord */
+export const Initiative = createIcon(BubbleChatSparkIcon, 'Initiative');
+export const Journal = createIcon(NotebookIcon, 'Journal');
+export const FollowUp = createIcon(ArrowTurnBackwardIcon, 'FollowUp');
+export const AlarmSet = createIcon(AlarmClockIcon, 'AlarmSet');
+export const LookAround = createIcon(CompassIcon, 'LookAround');
+export const Radar = createIcon(Radar01Icon, 'Radar');
+export const DayDigest = createIcon(SunriseIcon, 'DayDigest');
+export const StayedQuiet = createIcon(SleepingIcon, 'StayedQuiet');
+export const ToolsDown = createIcon(Unlink02Icon, 'ToolsDown');
+export const WakeFailed = createIcon(AlertCircleIcon, 'WakeFailed');
+export const Worthwhile = createIcon(ThumbsUpIcon, 'Worthwhile');
+export const NotWorthwhile = createIcon(ThumbsDownIcon, 'NotWorthwhile');
+export const StopFollowing = createIcon(RepeatOffIcon, 'StopFollowing');
+export const EcoLeaf = createIcon(Leaf01Icon, 'EcoLeaf');

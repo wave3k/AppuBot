@@ -3,7 +3,7 @@ import { startServerUnread } from '../../lib/serverUnread';
 import { playBotAct } from '../../lib/botActs';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
-import { isDialogOpen } from '../ui';
+import { cn, isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
 import { getState, ui, useStore, WIDE_PAGES } from '../../lib/store';
 import { motion } from 'motion/react';
@@ -14,7 +14,7 @@ import { SearchView } from '../../features/search/SearchView';
 import { PageBoundary } from './PageBoundary';
 import { PageHeader } from './PageHeader';
 import { Album, Calendar, Gauge, LayoutDashboard, Search, Store, type LucideIcon } from '../ui/icons';
-import { Journal } from '../ui/ownIcons';
+import { Journal } from '../ui/icons';
 import { useT } from '../../lib/i18n';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
@@ -126,13 +126,14 @@ function PageIn({ id, children }: { id: string; children: ReactNode }) {
   return (
     <motion.div
       key={id}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.8 }}
     >
-      {face ? <PageHeader icon={face.icon} title={t(face.label)} /> : null}
-      <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
+      {/* the page's name floats over its top: the page keeps the whole height (2026-12-12: "it takes a whole fixed space") */}
+      {face ? <PageHeader floating icon={face.icon} title={t(face.label)} /> : null}
+      <div className={cn('flex min-h-0 min-w-0 flex-1', face && 'pt-4')}>{children}</div>
     </motion.div>
   );
 }

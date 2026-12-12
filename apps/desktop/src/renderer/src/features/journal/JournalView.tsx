@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PROACTIVE_LEVELS, type Bot, type OpenLoop, type ProactiveWake, type Watch, type WakeKind } from '@appubot/protocol';
 import { X } from '../../components/ui/icons';
-import { AlarmSet, DayDigest, FollowUp, Initiative, Journal, LookAround, Radar, StayedQuiet, ToolsDown, WakeFailed } from '../../components/ui/ownIcons';
+import { AlarmSet, DayDigest, FollowUp, Initiative, Journal, LookAround, Radar, StayedQuiet, ToolsDown, WakeFailed } from '../../components/ui/icons';
 import { BotAvatar, EmptyState, Icon, cn } from '../../components/ui';
 import type { LucideIcon } from '../../components/ui/icons';
 import { rpc } from '../../lib/gateway';
@@ -99,7 +99,7 @@ export function JournalView() {
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
       <header className="mx-auto w-full max-w-5xl shrink-0 px-8 pt-2 pb-5">
-        <p className="ab-fade-up max-w-[620px] text-copy text-muted">{t('journal.subtitle')}</p>
+        <p className="ab-fade-up max-w-[min(620px,calc(50%-120px))] text-copy text-muted max-[1100px]:max-w-[620px]">{t('journal.subtitle')}</p>
       </header>
 
       {/* each bot's day, at a glance */}
@@ -126,7 +126,7 @@ export function JournalView() {
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={cn('ab-press rounded-full px-3 py-1 text-ui transition-colors', filter === f ? 'bg-fg text-[var(--ab-bg)]' : 'text-muted hover:bg-fg/[.07] hover:text-fg')}
+                className={cn('ab-press rounded-full px-3 py-1 text-ui', filter === f ? 'bg-fg text-[var(--ab-bg)]' : 'text-muted hover:bg-fg/[.07] hover:text-fg')}
               >
                 {t(`journal.filter.${f}`)}
               </button>
@@ -142,7 +142,7 @@ export function JournalView() {
           {data && !shown.length ? <p className="px-1 py-6 text-copy text-muted">{t('journal.noWakes')}</p> : null}
           {days.map((d) => (
             <div key={d.key} className="flex flex-col">
-              <h2 className="sticky top-0 z-[2] -mx-1 bg-[color-mix(in_srgb,var(--ab-bg)_88%,transparent)] px-1 pt-4 pb-2 text-note font-medium text-muted/80 backdrop-blur-sm first-letter:uppercase">{dayLabel(d.at)}</h2>
+              <h2 className="sticky top-14 z-[2] -mx-1 bg-[color-mix(in_srgb,var(--ab-bg)_88%,transparent)] px-1 pt-4 pb-2 text-note font-medium text-muted/80 backdrop-blur-sm first-letter:uppercase">{dayLabel(d.at)}</h2>
               <ol className="relative flex flex-col">
                 {/* the rail the wakes hang on */}
                 <span aria-hidden className="absolute start-[15px] top-3 bottom-3 w-px bg-[var(--ab-hairline)]" />
@@ -255,7 +255,7 @@ function DayRibbon({ bot, now, wakes, selected, onSelect }: { bot: Bot; now: num
   const x = (at: number) => `${Math.min(100, Math.max(0, ((at - t0) / 86400_000) * 100))}%`;
   const posted = today.filter((w) => w.outcome === 'posted').length;
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} className={cn('flex w-full min-w-0 items-center gap-4 px-4 py-3 text-start transition-colors first:rounded-t-[18px] last:rounded-b-[18px]', selected ? 'bg-fg/[.06]' : 'hover:bg-fg/[.03]')}>
+    <button type="button" onClick={onSelect} aria-pressed={selected} className={cn('flex w-full min-w-0 items-center gap-4 px-4 py-3 text-start first:rounded-t-[18px] last:rounded-b-[18px]', selected ? 'bg-fg/[.06]' : 'hover:bg-fg/[.03]')}>
       <span className="flex w-52 shrink-0 items-center gap-2.5">
         <BotAvatar bot={bot} size={30} still />
         <span className="flex min-w-0 flex-col">

@@ -14,7 +14,7 @@ import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Menu, Tooltip, cn } from '../ui';
 import { Album, Calendar, Check, Chats, Gauge, LayoutDashboard, MoreHorizontal, Search, Store, type LucideIcon } from '../ui/icons';
-import { Journal } from '../ui/ownIcons';
+import { Journal } from '../ui/icons';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { AccountButton } from './Sidebar';
 

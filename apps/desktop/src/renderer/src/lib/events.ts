@@ -352,6 +352,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     /* custom connectors: Settings › Apps keeps them while it shows them (features/apps/connectorsData) */
     case 'connectors.updated':
+    // a server's sign-in back on this computer: connectorsData hands it on
+    case 'connectors.returned':
       return;
 
     /* ---------- devices & pairing ---------- */

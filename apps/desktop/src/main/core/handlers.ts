@@ -338,7 +338,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'connectors.check': (p) => s.connectors.check(p.id),
     'connectors.setTool': (p) => s.connectors.setTool(p.id, p.tool, p.on),
     'connectors.setBots': (p) => s.connectors.setBots(p.id, p.bots),
-    'connectors.signIn': (p) => s.connectors.signIn(p.id),
+    'connectors.signIn': (p) => s.connectors.signIn(p.id, p.returnTo),
+    'connectors.finish': async (p) => {
+      const name = s.connectors.signingIn(p.state);
+      const ok = await s.connectors.finish(p);
+      return { ok: !!ok, ...(name ? { name } : {}) };
+    },
     'connectors.signOut': (p) => s.connectors.signOut(p.id),
 
     // git and GitHub carried between the person's computers (the computer's own window: `checkRole`)
@@ -351,6 +356,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'api.createKey': (p) => s.api.createKey(p.botId),
     'api.revokeKey': (p) => s.api.revokeKey(p.botId),
     'api.set': (p) => s.api.set(p),
+    'api.mcpAccess': () => s.api.mcpAccess(),
+    'api.useRemote': (p) => s.api.useRemote(p),
     'macLink.status': () => s.macLink.status(),
     'macLink.setFolders': (p) => s.macLink.setFolders(p.folders),
     'macLink.create': (p) => s.macLink.create(p.name),

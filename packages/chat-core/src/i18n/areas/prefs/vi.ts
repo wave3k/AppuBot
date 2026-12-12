@@ -777,4 +777,8 @@ export default {
   'prefs.usage.topBot': "Dùng nhiều nhất",
   'prefs.usage.botShare': "{share} lượng bot đã dùng · {requests} yêu cầu",
   'prefs.api.tailscaleAddress': "Qua Tailscale",
+  'prefs.api.useHere': "Dùng từ máy này",
+  'prefs.api.useHere.body': "Bot của máy chủ này trong các ứng dụng MCP trên máy này (Claude Code, Claude Desktop, Cursor…), qua Tailscale. Dán cấu hình vào phần cài đặt MCP của chúng.",
+  'prefs.api.useHere.needsTailscale': "Bật truy cập qua Tailscale bên dưới để dùng bot của máy chủ này từ máy này.",
+  'prefs.api.useHere.copy': "Sao chép cấu hình",
 } satisfies Translation<typeof en>;

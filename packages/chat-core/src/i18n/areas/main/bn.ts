@@ -737,6 +737,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'আপনার অ্যাপ সংযুক্ত করতে এই ট্যাবটি বন্ধ করে AppuBot-এ ফিরে যেতে পারেন।',
   'main.gateway.signedIn.retry': 'সাইন ইন শেষ হয়নি। AppuBot-এর অ্যাপ থেকে আবার চেষ্টা করুন।',
   'main.gateway.signedIn.theConnector': 'কানেক্টর',
+  'main.gateway.signedIn.relayed': "AppuBot-এ ফিরে এসেছে: আপনার সার্ভারে সাইন-ইন শেষ করছে",
   'main.gateway.pairTooMany': 'এই ঠিকানা থেকে অনেকবার পেয়ার করার চেষ্টা হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।',
   'main.gateway.fileTooLarge': 'ফাইল অনেক বড়',
   'main.gateway.unreadable': 'এটি পড়া যায়নি।',

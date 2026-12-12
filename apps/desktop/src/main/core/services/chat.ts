@@ -242,8 +242,17 @@ const BRIDGE_GRACE_MS = 60_000;
  * tools). AppuBot asks OpenCode not to (`openCodeConfig`); this holds for any agent, and an older OpenCode.
  */
 const IDLE_RESTART_MS = 45 * 60_000;
+/** a bridge that went away may come back on its own this soon (its link to AppuBot dropped a moment) */
+const BRIDGE_REJOIN_MS = 15_000;
+/** how often idle agents are looked at for a bridge that went away (`watchBridges`) */
+const BRIDGE_WATCH_MS = 60_000;
 /** what an agent answers a call to a tool of AppuBot's it no longer has */
-const MISSING_BRIDGE = /no (?:such )?tool (?:named |called )?["'`]?(?:mcp__)?appubot[_.:/]|appubot[_.:/][a-z_]+["'`]? (?:is )?(?:not|no longer) (?:currently )?available/i;
+/**
+ * What an agent says when a call finds none of AppuBot's tools, in each one's words: OpenCode (`No tool named
+ * "appubot_x" is currently available`), Claude Code (`No such tool available: mcp__appubot__x`), Codex (`unsupported
+ * call: appubot.x`), and a server that isn't connected (`MCP server "appubot" is not connected`).
+ */
+export const MISSING_BRIDGE = /no (?:such )?tool (?:available:? |named |called |found:? )?["'`]?(?:mcp__)?appubot[_.:/]|appubot[_.:/][a-z_]+["'`]? (?:is )?(?:not|no longer) (?:currently )?(?:available|found|connected)|(?:unsupported call|unknown tool|tool not found)[:\s"'`]*(?:mcp__)?appubot|server ["'`]?appubot["'`]? (?:is )?(?:not (?:connected|found|running)|disconnected|closed)/i;
 /** ...once it has answered at least this many of the user's messages since it was last asked. */
 const IDLE_SAVE_MIN_TURNS = 2;
 /** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
@@ -319,7 +328,11 @@ export class ChatService {
   /** the free models this computer learnt are retired (`learnRetired`) */
   private retiredFile: string;
 
+  private bridgeWatch: ReturnType<typeof setInterval> | null = null;
+
   constructor(private ctx: CoreCtx) {
+    this.bridgeWatch = setInterval(() => this.watchBridges(), BRIDGE_WATCH_MS);
+    this.bridgeWatch.unref?.();
     this.sentIds = new SentIds(join(systemDirOf(ctx.paths), 'sent-ids.json'), ctx.log);
     this.backups = new Backups(ctx);
     this.retiredFile = join(systemDirOf(ctx.paths), 'retired-models.json');
@@ -1363,9 +1376,12 @@ export class ChatService {
       // for them a call that finds no AppuBot tool tells it instead: `noteMissingBridge`)
       const bridgeLost = alive && thread.providerId.startsWith('claude-code') && !!this.ctx.gateway.bridgeLinked && Date.now() - (run.openedAt ?? Date.now()) > BRIDGE_GRACE_MS && !this.ctx.gateway.bridgeLinked(thread.id);
       if (bridgeLost) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge is gone; restarting its agent`);
+      // any agent: its bridge connected, then went away (the agent closed it, it crashed, the agent put its folder away)
+      const gone = alive && !bridgeLost && this.bridgeGone(run);
+      if (gone) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge went away; restarting its agent`);
       const idleLong = alive && !thread.providerId.startsWith('claude-code') && Date.now() - (run.usedAt ?? run.openedAt ?? Date.now()) > IDLE_RESTART_MS;
       if (idleLong) this.ctx.log.info(`thread ${thread.id}: ${bot.name}'s agent was idle a long while; restarting it so it has its tools`);
-      if (alive && !bridgeLost && !idleLong && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) { run.usedAt = Date.now(); return sid; }
+      if (alive && !bridgeLost && !gone && !idleLong && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) { run.usedAt = Date.now(); return sid; }
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1635,6 +1651,29 @@ export class ChatService {
     return this.ctx.s.threads.update(threadId, patch);
   }
 
+  /** its session's tools bridge connected, then went away a while ago and hasn't come back */
+  private bridgeGone(run: ThreadRun): boolean {
+    const ms = run.agentToken ? this.ctx.gateway.bridgeGone?.(run.agentToken) : null;
+    return ms != null && ms > BRIDGE_REJOIN_MS;
+  }
+
+  /**
+   * An idle agent whose tools bridge went away starts again now (resuming its conversation), not at the person's next
+   * message: the next turn, a wake or a routine, finds AppuBot's tools there (2026-12-12: "we must do everything not
+   * to lose them again"). A busy one restarts before its next turn (`ensureSession`).
+   */
+  watchBridges(): void {
+    if (this.closing) return;
+    for (const run of this.runs.values()) {
+      if (!run.sessionId || run.inflight || run.opening || !this.bridgeGone(run)) continue;
+      const info = this.ctx.runtime.getSession(run.sessionId);
+      if (!info || info.state === 'closed' || info.state === 'error') continue;
+      const thread = this.ctx.s.threads.get(run.threadId);
+      const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+      if (thread && bot) void this.ensureSession(run, thread, bot).catch((e) => this.ctx.log.info(`restarting ${bot.name}'s agent failed`, errMsg(e)));
+    }
+  }
+
   /**
    * Start these agents' chats again, resuming the conversation, since what they start with changed (OpenCode's custom
    * model endpoints): an idle one at once, so its model list is the new one, a busy one before its next turn.
@@ -1653,7 +1692,7 @@ export class ChatService {
 
   private dropSession(run: ThreadRun): void {
     if (run.sessionId) this.sessionToThread.delete(run.sessionId);
-    if (run.agentToken) this.ctx.auth.revokeAgentToken(run.agentToken);
+    if (run.agentToken) { this.ctx.auth.revokeAgentToken(run.agentToken); this.ctx.gateway.forgetBridge?.(run.agentToken); }
     run.sessionId = undefined;
     run.agentToken = undefined;
   }
@@ -2642,6 +2681,7 @@ export class ChatService {
   async shutdown(): Promise<void> {
     // AppuBot is quitting: nothing queued starts now (an update restart picks it up afterwards)
     this.closing = true;
+    if (this.bridgeWatch) clearInterval(this.bridgeWatch);
     for (const id of [...this.pending.keys()]) this.resolvePermission(id, null, 'shutdown');
     for (const r of this.runs.values()) this.dropSession(r);
   }

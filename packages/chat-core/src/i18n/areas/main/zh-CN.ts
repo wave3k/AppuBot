@@ -730,6 +730,7 @@ export default {
   'main.gateway.signedIn.closeConnect': '你可以关闭此标签页，返回 AppuBot 连接你的应用。',
   'main.gateway.signedIn.retry': '登录未完成。请在 AppuBot 的“应用”中重试。',
   'main.gateway.signedIn.theConnector': '连接器',
+  'main.gateway.signedIn.relayed': "已回到 AppuBot：正在你的服务器上完成登录",
   'main.gateway.pairTooMany': '来自此地址的配对尝试过多。请几分钟后重试。',
   'main.gateway.fileTooLarge': '文件太大',
   'main.gateway.unreadable': '无法读取。',

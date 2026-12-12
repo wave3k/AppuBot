@@ -456,7 +456,7 @@ export interface CoreCtx {
   runtime: AgentRuntime;
   s: Services;
   /** filled once the gateway listens */
-  gateway: { port: number; disconnectDevice(id: string): void; reconnectDevice(id: string, reason?: string): void; onlineDevices(): Set<string>; inFront(deviceId: string): boolean; atDesk(member: string | undefined): boolean; /** a bot's tools bridge (its MCP server) is connected for this thread */ bridgeLinked?(threadId: string): boolean };
+  gateway: { port: number; disconnectDevice(id: string): void; reconnectDevice(id: string, reason?: string): void; onlineDevices(): Set<string>; inFront(deviceId: string): boolean; atDesk(member: string | undefined): boolean; /** a bot's tools bridge (its MCP server) is connected for this thread */ bridgeLinked?(threadId: string): boolean; /** how long ago a session's bridge went away after connecting (null: linked, or never connected) */ bridgeGone?(token: string): number | null; forgetBridge?(token: string): void };
   startedAt: number;
 }
 

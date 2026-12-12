@@ -78,20 +78,49 @@ export class OutsideApiService {
     else rmSync(this.accessPath, { force: true });
   }
 
+  /** this computer's MCP clients' config for an MCP server run here that reads `access` (a file of {url, key}) */
+  private mcpConfigFor(name: string, access: string): string {
+    const launcher = defaultBridgeLauncher();
+    return JSON.stringify({
+      mcpServers: {
+        [name]: {
+          command: launcher.command,
+          args: [join(dirname(this.ctx.paths.bridgePath), MCP_SERVER_FILE)],
+          env: { ...launcher.env, APPUBOT_MCP_ACCESS: access },
+        },
+      },
+    }, null, 2);
+  }
+
+  /** The MCP mode from another computer of the person's, over Tailscale (`api.mcpAccess`). */
+  mcpAccess(): { url: string; key: string } {
+    this.assertHere();
+    const f = this.file.get();
+    const ip = tailscaleAddress();
+    if (!f.mcp) throw new RpcError('invalid_params', 'Turn the MCP server on first.');
+    if (!f.tailscale || !ip) throw new RpcError('invalid_params', 'Turn on access over Tailscale first.');
+    return { url: `http://${ip}:${this.ctx.gateway.port}`, key: f.mcp.key };
+  }
+
+  /**
+   * A server of the person's MCP mode, used from this computer (`api.useRemote`): its access in a file of its own here
+   * (0600, like this computer's), and the config for this computer's MCP clients.
+   */
+  useRemote(p: { name: string; url: string; key: string }): { mcpConfig: string } {
+    this.assertHere();
+    const u = new URL(p.url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new RpcError('invalid_params', 'An http address.');
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'server';
+    const access = join(this.ctx.paths.dataDir, `mcp-access-${slug}.json`);
+    writeFileAtomic(access, JSON.stringify({ url: u.origin, key: p.key }), 0o600);
+    return { mcpConfig: this.mcpConfigFor(`appubot-${slug}`, access) };
+  }
+
   status(): ApiStatus {
     this.assertHere();
     const f = this.file.get();
     const bots = new Set(this.ctx.s.bots.list().map((b) => b.id));
-    const launcher = defaultBridgeLauncher();
-    const mcpConfig = JSON.stringify({
-      mcpServers: {
-        appubot: {
-          command: launcher.command,
-          args: [join(dirname(this.ctx.paths.bridgePath), MCP_SERVER_FILE)],
-          env: { ...launcher.env, APPUBOT_MCP_ACCESS: this.accessPath },
-        },
-      },
-    }, null, 2);
+    const mcpConfig = this.mcpConfigFor('appubot', this.accessPath);
     return {
       keys: f.keys.filter((k) => bots.has(k.botId)).map((k) => ({ botId: k.botId, hint: k.hint, createdAt: k.createdAt, ...(k.lastUsedAt ? { lastUsedAt: k.lastUsedAt } : {}) })),
       mcp: !!f.mcp,

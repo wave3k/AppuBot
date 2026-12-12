@@ -882,4 +882,8 @@ export default {
   'prefs.usage.topBot': "الأكثر استهلاكًا",
   'prefs.usage.botShare': "{share} مما استهلكته البوتات · {requests} طلبات",
   'prefs.api.tailscaleAddress': "عبر Tailscale",
+  'prefs.api.useHere': "استخدمه من هذا الكمبيوتر",
+  'prefs.api.useHere.body': "بوتات هذا الخادم في عملاء MCP على هذا الكمبيوتر (Claude Code وClaude Desktop وCursor…) عبر Tailscale. الصق الإعداد في إعدادات MCP لديها.",
+  'prefs.api.useHere.needsTailscale': "فعّل الوصول عبر Tailscale أدناه لاستخدام بوتات هذا الخادم من هذا الكمبيوتر.",
+  'prefs.api.useHere.copy': "نسخ الإعداد",
 } satisfies Translation<typeof en>;

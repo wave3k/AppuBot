@@ -777,4 +777,8 @@ export default {
   'prefs.usage.topBot': "ใช้มากที่สุด",
   'prefs.usage.botShare': "{share} ของที่บอทใช้ · {requests} คำขอ",
   'prefs.api.tailscaleAddress': "ผ่าน Tailscale",
+  'prefs.api.useHere': "ใช้จากคอมพิวเตอร์เครื่องนี้",
+  'prefs.api.useHere.body': "บอทของเซิร์ฟเวอร์นี้ในไคลเอนต์ MCP ของเครื่องนี้ (Claude Code, Claude Desktop, Cursor…) ผ่าน Tailscale วางการตั้งค่าในหน้าตั้งค่า MCP ของแอปนั้น",
+  'prefs.api.useHere.needsTailscale': "เปิดการเข้าถึงผ่าน Tailscale ด้านล่าง เพื่อใช้บอทของเซิร์ฟเวอร์นี้จากเครื่องนี้",
+  'prefs.api.useHere.copy': "คัดลอกการตั้งค่า",
 } satisfies Translation<typeof en>;

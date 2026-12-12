@@ -369,19 +369,32 @@ export class ConnectorsService {
 
   /* ----------------------------------------------------------- the sign-in */
 
-  private redirectUri(): string { return `http://127.0.0.1:${this.ctx.gateway.port}/connectors/signed-in`; }
+  /**
+   * Where the browser comes back: this computer's gateway, or the person's own computer's (`returnTo`, only an AppuBot
+   * on that computer itself, `http://127.0.0.1` or `localhost`), which hands the answer on (`connectors.finish`).
+   */
+  private redirectUri(returnTo?: string): string {
+    if (!returnTo) return `http://127.0.0.1:${this.ctx.gateway.port}/connectors/signed-in`;
+    const u = new URL(returnTo);
+    if (u.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) throw new RpcError('invalid_params', 'returnTo must be an AppuBot on this person\'s own computer (http://127.0.0.1:<port>).');
+    return `${u.origin}/connectors/signed-in`;
+  }
 
-  /** Opens the server's own sign-in page in this computer's browser; it comes back to `/connectors/signed-in`. */
-  async signIn(id: string): Promise<{ redirectUrl: string }> {
+  /**
+   * Opens the server's own sign-in page in this computer's browser; it comes back to `/connectors/signed-in`. With
+   * `returnTo` (a server of the person's, a VPS with no browser: 2026-12-12) it opens nowhere here: the window that
+   * asked opens it on the person's own computer, whose AppuBot hands the answer back.
+   */
+  async signIn(id: string, returnTo?: string): Promise<{ redirectUrl: string }> {
     const c = this.stored(id);
     if (c.transport === 'stdio' || !c.url) throw new RpcError('invalid_params', t('main.connectors.localNoSignIn'));
     // an AppuBot Cloud computer has no browser of the person's for the sign-in to come back to
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.connectors.signInOnComputer'));
+    if (this.ctx.deps.cloud && !returnTo) throw new RpcError('unsupported', t('main.connectors.signInOnComputer'));
     let at: RemoteSignIn | null;
     try { at = await this.api.signIn(c.url); }
     catch (e) { throw new RpcError('unavailable', t('main.connectors.signInNotStarted', { error: plainReason(e, c) })); }
     if (!at) throw new RpcError('invalid_params', t('main.connectors.noSignIn', { name: c.name }));
-    const redirectUri = this.redirectUri();
+    const redirectUri = this.redirectUri(returnTo);
     let client = c.oauth?.client.redirectUri === redirectUri && c.oauth.at.tokenUrl === at.tokenUrl ? c.oauth.client : undefined;
     if (!client) {
       let made: RemoteClient;
@@ -397,7 +410,7 @@ export class ConnectorsService {
     timer.unref?.();
     this.signIns.set(state, { id, verifier, at, client, timer });
     const url = this.api.authorizeUrl({ at, client: this.openClient(client), redirectUri, challenge, state });
-    await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('connectors: could not open the sign-in page', errMsg(e)));
+    if (!returnTo) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('connectors: could not open the sign-in page', errMsg(e)));
     return { redirectUrl: url };
   }
 

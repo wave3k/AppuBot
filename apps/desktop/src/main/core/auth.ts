@@ -13,7 +13,7 @@ import type { Store, StoredDevice } from './store';
 import { randomToken, sha256 } from './util';
 
 export type Role = 'owner' | 'full' | 'limited' | 'agent';
-export interface AgentContext { threadId: string; botId: string }
+export interface AgentContext { threadId: string; botId: string; /** the session's token (set when issued): its tools bridge is followed by it */ token?: string }
 
 export type AuthResult =
   | { kind: 'owner'; role: 'owner'; deviceId: string }
@@ -62,7 +62,7 @@ export class Auth {
 
   issueAgentToken(ctx: AgentContext): string {
     const t = randomToken(24);
-    this.agentTokens.set(t, ctx);
+    this.agentTokens.set(t, { ...ctx, token: t });
     return t;
   }
 

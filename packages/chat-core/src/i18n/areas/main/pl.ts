@@ -751,6 +751,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Możesz zamknąć tę kartę i wrócić do AppuBot, by połączyć swoje aplikacje.',
   'main.gateway.signedIn.retry': 'Logowanie nie zostało dokończone. Spróbuj ponownie w Aplikacjach w AppuBot.',
   'main.gateway.signedIn.theConnector': 'Łącznik',
+  'main.gateway.signedIn.relayed': "Powrót do AppuBot: kończy logowanie na Twoim serwerze",
   'main.gateway.pairTooMany': 'Zbyt wiele prób parowania z tego adresu. Spróbuj ponownie za kilka minut.',
   'main.gateway.fileTooLarge': 'Plik jest za duży',
   'main.gateway.unreadable': 'Nie udało się tego odczytać.',

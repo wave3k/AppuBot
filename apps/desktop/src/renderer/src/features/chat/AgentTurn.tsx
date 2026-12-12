@@ -11,7 +11,7 @@ import { rpc } from '../../lib/gateway';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Bot, Message, Part } from '@appubot/protocol';
 import { BotAvatar, Icon, cn } from '../../components/ui';
-import { Initiative, NotWorthwhile, StopFollowing, Worthwhile } from '../../components/ui/ownIcons';
+import { Initiative, NotWorthwhile, StopFollowing, Worthwhile } from '../../components/ui/icons';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';

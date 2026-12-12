@@ -730,6 +730,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'คุณปิดแท็บนี้แล้วกลับไปที่ AppuBot เพื่อเชื่อมต่อแอปได้',
   'main.gateway.signedIn.retry': 'การลงชื่อเข้าใช้ไม่เสร็จสมบูรณ์ ลองอีกครั้งจาก แอป ใน AppuBot',
   'main.gateway.signedIn.theConnector': 'ตัวเชื่อมต่อ',
+  'main.gateway.signedIn.relayed': "กลับสู่ AppuBot แล้ว: กำลังลงชื่อเข้าใช้บนเซิร์ฟเวอร์ของคุณให้เสร็จ",
   'main.gateway.pairTooMany': 'มีการพยายามจับคู่จากที่อยู่นี้มากเกินไป ลองอีกครั้งในอีกไม่กี่นาที',
   'main.gateway.fileTooLarge': 'ไฟล์ใหญ่เกินไป',
   'main.gateway.unreadable': 'อ่านข้อมูลนั้นไม่ได้',

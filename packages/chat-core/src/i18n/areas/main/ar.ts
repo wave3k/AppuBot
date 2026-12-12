@@ -765,6 +765,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'يمكنك إغلاق علامة التبويب هذه والعودة إلى AppuBot لربط تطبيقاتك.',
   'main.gateway.signedIn.retry': 'لم يكتمل تسجيل الدخول. حاول مجددًا من قسم التطبيقات في AppuBot.',
   'main.gateway.signedIn.theConnector': 'الموصل',
+  'main.gateway.signedIn.relayed': "العودة إلى AppuBot: يُكمل تسجيل الدخول على خادمك",
   'main.gateway.pairTooMany': 'محاولات إقران كثيرة جدًا من هذا العنوان. حاول مجددًا بعد بضع دقائق.',
   'main.gateway.fileTooLarge': 'الملف كبير جدًا',
   'main.gateway.unreadable': 'تعذّرت قراءة ذلك.',

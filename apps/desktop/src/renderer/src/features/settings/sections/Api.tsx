@@ -5,7 +5,7 @@ import type { ApiStatus, Bot } from '@appubot/protocol';
 import { BotAvatar, Button, Dialog, Switch, cn, type ButtonProps, type ButtonVariant } from '../../../components/ui';
 import { Check, Copy, ExternalLink, KeyRound } from '../../../components/ui/icons';
 import { call, confirm } from '../../../lib/actions';
-import { rpc } from '../../../lib/gateway';
+import { activeComputer, localGateway, rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
@@ -24,6 +24,36 @@ function CopyButton({ text, label, size = 'sm', variant = 'outline' }: { text: s
   return (
     <Button size={size} variant={variant} icon={copied ? Check : Copy} onClick={() => { void navigator.clipboard.writeText(text); setCopied(true); }}>
       {copied ? t('chat.markdown.copied') : label}
+    </Button>
+  );
+}
+
+/**
+ * A server of the person's (a VPS) seen from their own computer: its MCP mode for this computer's MCP clients (Claude
+ * Code, Claude Desktop, Cursor…), over Tailscale. The server gives its access (`api.mcpAccess`), this computer keeps it
+ * in a file of its own (`api.useRemote`) and the config naming it is copied (2026-12-12).
+ */
+function UseHereButton({ name }: { name: string }) {
+  const t = useT();
+  const [state, setState] = useState<'idle' | 'busy' | 'copied'>('idle');
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const id = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(id);
+  }, [state]);
+  const go = async () => {
+    setState('busy');
+    const access = await call('api.mcpAccess', {}, { errorTitle: t('prefs.api.failed') });
+    if (!access) { setState('idle'); return; }
+    try {
+      const { mcpConfig } = await localGateway().call('api.useRemote', { name, ...access });
+      await navigator.clipboard.writeText(mcpConfig);
+      setState('copied');
+    } catch { setState('idle'); }
+  };
+  return (
+    <Button size="sm" variant="outline" icon={state === 'copied' ? Check : Copy} loading={state === 'busy'} onClick={() => void go()}>
+      {state === 'copied' ? t('chat.markdown.copied') : t('prefs.api.useHere.copy')}
     </Button>
   );
 }
@@ -50,6 +80,7 @@ function BotKeyRow({ bot, hint, onCreate, onRevoke }: { bot: Bot; hint?: string;
 export function ApiSection() {
   const t = useT();
   const bots = useStore((s) => s.bots);
+  const hostName = useStore((s) => s.system?.hostName);
   const [status, setStatus] = useState<ApiStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,6 +119,8 @@ export function ApiSection() {
   if (!status && failed) return <SettingsEmptyState>{t('prefs.api.loadFailed')}</SettingsEmptyState>;
   if (!status) return <SectionLoading />;
   const hints = new Map(status.keys.map((k) => [k.botId, k.hint]));
+  const remote = activeComputer() === 'cloud';
+  const serverName = hostName || 'server';
   return (
     <div className="space-y-6">
       <SettingsGroup
@@ -102,9 +135,15 @@ export function ApiSection() {
         <SettingRow title={t('prefs.api.mcpServer')}>
           <Switch checked={status.mcp} disabled={busy} onChange={(v) => void set({ mcp: v })} label={t('prefs.api.mcpServer')} />
         </SettingRow>
-        {status.mcp && status.mcpConfig ? (
+        {status.mcp && status.mcpConfig && !remote ? (
           <SettingRow title={t('prefs.api.config')}>
             <CopyButton text={status.mcpConfig} label={t('chat.markdown.copy')} />
+          </SettingRow>
+        ) : null}
+        {/* on a server of the person's: its bots in this computer's MCP clients, over Tailscale */}
+        {status.mcp && remote ? (
+          <SettingRow title={t('prefs.api.useHere')} description={status.tailscaleUrl ? t('prefs.api.useHere.body') : t('prefs.api.useHere.needsTailscale')}>
+            {status.tailscaleUrl ? <UseHereButton name={serverName} /> : null}
           </SettingRow>
         ) : null}
       </SettingsGroup>

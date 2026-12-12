@@ -730,6 +730,7 @@ export default {
   'main.gateway.signedIn.closeConnect': '이 탭을 닫고 AppuBot으로 돌아가 앱을 연결하세요.',
   'main.gateway.signedIn.retry': '로그인이 끝나지 않았습니다. AppuBot의 앱에서 다시 시도하세요.',
   'main.gateway.signedIn.theConnector': '커넥터',
+  'main.gateway.signedIn.relayed': "AppuBot으로 돌아왔어요: 서버에서 로그인을 마무리하는 중이에요",
   'main.gateway.pairTooMany': '이 주소에서 페어링 시도가 너무 많습니다. 몇 분 후 다시 시도하세요.',
   'main.gateway.fileTooLarge': '파일이 너무 큽니다',
   'main.gateway.unreadable': '읽을 수 없습니다.',

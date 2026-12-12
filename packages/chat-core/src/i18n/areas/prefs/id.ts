@@ -777,4 +777,8 @@ export default {
   'prefs.usage.topBot': "Paling banyak memakai",
   'prefs.usage.botShare': "{share} dari pemakaian bot · {requests} permintaan",
   'prefs.api.tailscaleAddress': "Lewat Tailscale",
+  'prefs.api.useHere': "Gunakan dari komputer ini",
+  'prefs.api.useHere.body': "Bot server ini di klien MCP komputer ini (Claude Code, Claude Desktop, Cursor…), lewat Tailscale. Tempel konfigurasinya di pengaturan MCP mereka.",
+  'prefs.api.useHere.needsTailscale': "Aktifkan akses lewat Tailscale di bawah untuk memakai bot server ini dari komputer ini.",
+  'prefs.api.useHere.copy': "Salin konfigurasi",
 } satisfies Translation<typeof en>;

@@ -12,6 +12,7 @@ import { silentLogger } from './util';
 import { VOICE_TURN_HINT } from './services/chat';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
+const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 let core: Core;
 let runtime: FakeRuntime;
 let base: string;
@@ -315,6 +316,32 @@ describe('gateway', () => {
     await owner.call('chat.answer', { questionId: q.questionId, answer: 'B' });
     expect(await answerP).toEqual({ answer: 'B' });
     agent.close();
+  });
+
+  it('follows each agent session’s tools bridge, and starts an idle agent again once its bridge went away', async () => {
+    const opts = runtime.created.filter((c) => c.env?.APPUBOT_THREAD_ID === threadId).at(-1)!;
+    const token = (opts.mcpServers![0]! as McpServerStdio).env.APPUBOT_TOKEN!;
+    // never connected: nothing to say yet (an agent may start its MCP servers later)
+    expect(core.gateway.bridgeGone(token)).toBeNull();
+    const bridge = client(token, 'agent-bridge-2');
+    await connected(bridge);
+    expect(core.gateway.bridgeGone(token)).toBeNull();
+    bridge.close();
+    await until(() => core.gateway.bridgeGone(token) !== null);
+    expect(core.gateway.bridgeGone(token, Date.now() + 1000)).toBeGreaterThanOrEqual(1000);
+    // the watch: gone a while (as if 20 s ago), the idle agent starts again now, resuming its conversation
+    const real = core.gateway.bridgeGone.bind(core.gateway);
+    core.gateway.bridgeGone = (t: string) => (t === token ? 20_000 : real(t));
+    const before = runtime.created.length;
+    try {
+      core.services.chat.watchBridges();
+      await until(() => runtime.created.length > before);
+    } finally { core.gateway.bridgeGone = real; }
+    const again = runtime.created.at(-1)!;
+    expect(again.env?.APPUBOT_THREAD_ID).toBe(threadId);
+    expect(again.resumeSessionId).toBeTruthy();
+    // the old session's bridge is no longer followed
+    expect(core.gateway.bridgeGone(token)).toBeNull();
   });
 
   it('delivers files to devices and serves them with the token', async () => {

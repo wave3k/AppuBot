@@ -798,4 +798,8 @@ export default {
   'prefs.usage.topBot': "সবচেয়ে বেশি ব্যবহার করেছে",
   'prefs.usage.botShare': "বটগুলোর ব্যবহারের {share} · {requests}টি অনুরোধ",
   'prefs.api.tailscaleAddress': "Tailscale দিয়ে",
+  'prefs.api.useHere': "এই কম্পিউটার থেকে ব্যবহার করুন",
+  'prefs.api.useHere.body': "এই সার্ভারের বটগুলো এই কম্পিউটারের MCP ক্লায়েন্টে (Claude Code, Claude Desktop, Cursor…), Tailscale দিয়ে। কনফিগটি তাদের MCP সেটিংসে পেস্ট করুন।",
+  'prefs.api.useHere.needsTailscale': "এই কম্পিউটার থেকে এই সার্ভারের বট ব্যবহার করতে নিচে Tailscale অ্যাক্সেস চালু করুন।",
+  'prefs.api.useHere.copy': "কনফিগ কপি করুন",
 } satisfies Translation<typeof en>;

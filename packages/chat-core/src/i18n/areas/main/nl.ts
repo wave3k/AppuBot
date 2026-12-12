@@ -737,6 +737,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Je kunt dit tabblad sluiten en teruggaan naar AppuBot om je apps te koppelen.',
   'main.gateway.signedIn.retry': 'De aanmelding is niet afgerond. Probeer het opnieuw via Apps in AppuBot.',
   'main.gateway.signedIn.theConnector': 'De connector',
+  'main.gateway.signedIn.relayed': "Terug in AppuBot: de aanmelding wordt op je server afgerond",
   'main.gateway.pairTooMany': 'Te veel koppelpogingen vanaf dit adres. Probeer het over een paar minuten opnieuw.',
   'main.gateway.fileTooLarge': 'Bestand te groot',
   'main.gateway.unreadable': 'Dat kon niet worden gelezen.',

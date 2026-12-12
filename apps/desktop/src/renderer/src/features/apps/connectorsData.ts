@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import type { Connector, ConnectorBots, ConnectorSave } from '@appubot/protocol';
 import { call, toastCallError } from '../../lib/actions';
 import { t } from '../../lib/i18n';
-import { GatewayError, activeComputer, gateway, onActiveComputer, rpc, type ComputerId } from '../../lib/gateway';
+import { GatewayError, activeComputer, cloudGateway, gateway, localGateway, localGatewayUrl, onActiveComputer, rpc, type ComputerId } from '../../lib/gateway';
+import { native } from '../../lib/native';
 
 /*
  * Custom connectors (Settings › Apps): read when the page first shows them, kept current by `connectors.updated` while
@@ -83,7 +84,37 @@ export const setConnectorTool = async (id: string, tool: string, on: boolean): P
   put(await call('connectors.setTool', { id, tool, on }, { errorTitle: t('apps.connector.error.tool') }));
 export const setConnectorBots = async (id: string, bots: ConnectorBots): Promise<Connector | undefined> =>
   put(await call('connectors.setBots', { id, bots }, { errorTitle: t('apps.connector.error.bots') }));
-export const signInConnector = (id: string) => call('connectors.signIn', { id }, { errorTitle: t('apps.connector.error.signIn'), timeoutMs: 30_000 });
+/**
+ * A connector's sign-in. On a server of the person's (a VPS, an AppuBot Cloud computer: no browser there) the page opens
+ * here, on this computer, and comes back to this computer's AppuBot, which says so (`connectors.returned`): the answer is
+ * handed on to the server (`connectors.finish`) to finish there (2026-12-12).
+ */
+export async function signInConnector(id: string): Promise<{ redirectUrl: string } | undefined> {
+  const home = activeComputer() === 'cloud' ? localGatewayUrl('/') : null;
+  const returnTo = home ? new URL(home).origin : undefined;
+  const r = await call('connectors.signIn', { id, ...(returnTo ? { returnTo } : {}) }, { errorTitle: t('apps.connector.error.signIn'), timeoutMs: 30_000 });
+  if (r && returnTo) {
+    relayReturn();
+    void Promise.resolve(native().openExternal(r.redirectUrl)).catch(() => undefined);
+  }
+  return r;
+}
+
+/** the browser's return from a server's sign-in, handed on to that server once (for as long as a sign-in may take) */
+let relayOff: (() => void) | null = null;
+function relayReturn(): void {
+  relayOff?.();
+  const offAny = localGateway().onAny((event, payload) => {
+    if (event !== 'connectors.returned') return;
+    const server = cloudGateway();
+    stop();
+    if (!server) return;
+    void server.call('connectors.finish', payload as { state: string; code?: string; error?: string }).catch((e) => toastCallError(e, t('apps.connector.error.signIn'), 'cloud'));
+  });
+  const timer = setTimeout(() => stop(), 15 * 60_000);
+  const stop = () => { offAny(); clearTimeout(timer); relayOff = null; };
+  relayOff = stop;
+}
 export const signOutConnector = async (id: string): Promise<Connector | undefined> => put(await call('connectors.signOut', { id }, { errorTitle: t('apps.connector.error.signOut') }));
 export async function removeConnector(id: string, name: string): Promise<boolean> {
   const r = await call('connectors.remove', { id }, { errorTitle: t('apps.connector.error.remove', { name }) });

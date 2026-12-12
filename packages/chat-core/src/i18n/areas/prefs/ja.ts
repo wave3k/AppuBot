@@ -777,4 +777,8 @@ export default {
   'prefs.usage.topBot': "最も多く使用",
   'prefs.usage.botShare': "ボット使用量の {share} · {requests} 件のリクエスト",
   'prefs.api.tailscaleAddress': "Tailscale 経由",
+  'prefs.api.useHere': "このコンピュータから使う",
+  'prefs.api.useHere.body': "このサーバーの bot を、このコンピュータの MCP クライアント（Claude Code、Claude Desktop、Cursor など）で Tailscale 経由で使えます。設定を各アプリの MCP 設定に貼り付けてください。",
+  'prefs.api.useHere.needsTailscale': "このコンピュータからこのサーバーの bot を使うには、下で Tailscale 経由のアクセスをオンにしてください。",
+  'prefs.api.useHere.copy': "設定をコピー",
 } satisfies Translation<typeof en>;

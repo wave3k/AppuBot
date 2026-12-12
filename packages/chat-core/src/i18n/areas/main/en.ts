@@ -739,6 +739,7 @@ export const en = {
   'main.gateway.signedIn.closeConnect': 'You can close this tab and go back to AppuBot to connect your apps.',
   'main.gateway.signedIn.retry': 'The sign-in did not finish. Try again from Apps in AppuBot.',
   'main.gateway.signedIn.theConnector': 'The connector',
+  'main.gateway.signedIn.relayed': "Back in AppuBot: it is finishing the sign-in on your server",
   'main.gateway.pairTooMany': 'Too many pairing attempts from this address. Try again in a few minutes.',
   'main.gateway.fileTooLarge': 'File too large',
   'main.gateway.unreadable': 'That couldn’t be read.',

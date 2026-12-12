@@ -777,4 +777,8 @@ export default {
   'prefs.usage.topBot': "用量最多",
   'prefs.usage.botShare': "占机器人用量的 {share} · {requests} 次请求",
   'prefs.api.tailscaleAddress': "通过 Tailscale",
+  'prefs.api.useHere': "在这台电脑上使用",
+  'prefs.api.useHere.body': "通过 Tailscale，在这台电脑的 MCP 客户端（Claude Code、Claude Desktop、Cursor…）中使用这台服务器的机器人。把配置粘贴到它们的 MCP 设置里。",
+  'prefs.api.useHere.needsTailscale': "在下方开启 Tailscale 访问，即可在这台电脑上使用这台服务器的机器人。",
+  'prefs.api.useHere.copy': "复制配置",
 } satisfies Translation<typeof en>;

@@ -6,11 +6,12 @@ import type { LucideIcon } from '../ui/icons';
  * A page in the chat's place (Today, Search): the chat header's strip, with the page's icon and name in the capsule
  * where a chat shows its bot (the same face, not a button).
  */
-export function PageHeader({ icon, title }: { icon: LucideIcon; title: string }) {
+export function PageHeader({ icon, title, floating }: { icon: LucideIcon; title: string; /** over the page, taking no room of its own: the page runs up to the top and scrolls under it */ floating?: boolean }) {
   return (
-    <header className={HEADER_STRIP} style={{ paddingRight: 'calc(12px + var(--wco-right))' }}>
+    <header className={floating ? cn(HEADER_STRIP.replace(/\bdrag\b/, ''), 'pointer-events-none absolute inset-x-0 top-0 z-20') : HEADER_STRIP} style={{ paddingRight: 'calc(12px + var(--wco-right))' }}>
       <span aria-hidden />
-      <div className={CRUMB_CAPSULE}>
+      {/* a narrow window: the page's own first line would run under it, and the activity bar already says where you are */}
+      <div className={cn(CRUMB_CAPSULE, floating && 'pointer-events-auto max-[1100px]:hidden')}>
         <h1 className="ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-center gap-2 rounded-control-lg bg-surface-2 ps-[11px] pe-[13.5px]">
           <Icon icon={icon} size={17} className="shrink-0 text-fg-2" />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{title}</span>

@@ -958,6 +958,8 @@ export function createHandlers(g: MockGateway): Handlers {
       mockApi = { ...mockApi, keys: mockApi.keys.filter((k) => k.botId !== p.botId) };
       return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };
     },
+    'api.mcpAccess': () => ({ url: 'http://100.64.0.2:7890', key: 'appubot-mcp-dev' }),
+    'api.useRemote': () => ({ mcpConfig: '{"mcpServers":{}}' }),
     'api.set': (p) => {
       mockApi = { ...mockApi, ...(p.mcp !== undefined ? { mcp: p.mcp } : {}), ...(p.tailscale !== undefined ? { tailscale: p.tailscale } : {}) };
       return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };

@@ -288,7 +288,9 @@ describe('custom connectors', () => {
     expect(url.searchParams.get('redirect_uri')).toBe(`http://127.0.0.1:${core.gateway.port}/connectors/signed-in`);
     // a return nobody started changes nothing
     const stray = await fetch(`http://127.0.0.1:${core.gateway.port}/connectors/signed-in?code=good-code&state=not-ours`);
-    expect(await stray.text()).toContain('isn’t connected');
+    // (not one of this computer's: handed to the window, for a server of the person's that started it)
+    expect(await stray.text()).toContain('finishing the sign-in on your server');
+    expect(core.services.connectors.get(c.id)).toMatchObject({ status: 'signIn', signedIn: false });
     const back = await fetch(`http://127.0.0.1:${core.gateway.port}/connectors/signed-in?code=good-code&state=${url.searchParams.get('state')}`);
     expect(await back.text()).toContain('Signed is connected');
     const now = core.services.connectors.get(c.id);
@@ -299,6 +301,21 @@ describe('custom connectors', () => {
     expect((await core.services.connectors.call(core.services.bots.list()[0]!.id, 'signed__lookup', { word: 'token' })).content).toEqual([{ type: 'text', text: 'token: a word' }]);
     const out = await owner.call('connectors.signOut', { id: c.id });
     expect(out).toMatchObject({ status: 'signIn', signedIn: false });
+  }, 60_000);
+
+  it('on a server with no browser, signs in on the person’s own computer, which hands the answer back', async () => {
+    const c = await owner.call('connectors.save', { name: 'Faraway', transport: 'http', url: `${remote.base}/signed` });
+    const before = opened.length;
+    await expect(owner.call('connectors.signIn', { id: c.id, returnTo: 'https://evil.example.com' })).rejects.toThrow(/own computer/);
+    const { redirectUrl } = await owner.call('connectors.signIn', { id: c.id, returnTo: 'http://127.0.0.1:47123' });
+    // nothing opens here: the window that asked opens it on its own computer
+    expect(opened.length).toBe(before);
+    const url = new URL(redirectUrl);
+    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:47123/connectors/signed-in');
+    expect(await owner.call('connectors.finish', { state: 'not-ours', code: 'good-code' })).toEqual({ ok: false });
+    expect(await owner.call('connectors.finish', { state: url.searchParams.get('state')!, code: 'good-code' })).toEqual({ ok: true, name: 'Faraway' });
+    expect(core.services.connectors.get(c.id)).toMatchObject({ status: 'connected', signedIn: true });
+    await owner.call('connectors.remove', { id: c.id });
   }, 60_000);
 
   it('says plainly when a server can’t be reached or started', async () => {

@@ -177,7 +177,9 @@ export function createCore(deps: CoreDeps): Core {
 
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
-  ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member) };
+  ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member),
+    // a bot's tools bridge: whether it is linked, and whether it went away (services/chat.ts restarts the agent then)
+    bridgeLinked: (threadId) => gateway.bridgeLinked(threadId), bridgeGone: (token) => gateway.bridgeGone(token), forgetBridge: (token) => gateway.forgetBridge(token) };
 
   let started = false;
   let offWake: (() => void) | null = null;

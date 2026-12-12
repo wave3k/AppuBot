@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, PROACTIVE_LEVELS, ecoActive, type OpenLoop, type ProactiveLevel, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
-import { EcoLeaf, Initiative, Radar } from '../../components/ui/ownIcons';
+import { EcoLeaf, Initiative, Radar } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';

@@ -737,6 +737,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Você pode fechar esta aba e voltar ao AppuBot para conectar seus apps.',
   'main.gateway.signedIn.retry': 'O login não terminou. Tente de novo em Apps no AppuBot.',
   'main.gateway.signedIn.theConnector': 'O conector',
+  'main.gateway.signedIn.relayed': "De volta ao AppuBot: ele está concluindo o login no seu servidor",
   'main.gateway.pairTooMany': 'Tentativas de pareamento demais deste endereço. Tente de novo em alguns minutos.',
   'main.gateway.fileTooLarge': 'Arquivo grande demais',
   'main.gateway.unreadable': 'Não foi possível ler isso.',

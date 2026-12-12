@@ -737,6 +737,7 @@ export default {
   'main.gateway.signedIn.closeConnect': 'Uygulamalarınızı bağlamak için bu sekmeyi kapatıp AppuBot’a dönebilirsiniz.',
   'main.gateway.signedIn.retry': 'Oturum açma tamamlanmadı. AppuBot’ta Uygulamalar’dan yeniden deneyin.',
   'main.gateway.signedIn.theConnector': 'Bağlayıcı',
+  'main.gateway.signedIn.relayed': "AppuBot'a dönüldü: girişi sunucunda tamamlıyor",
   'main.gateway.pairTooMany': 'Bu adresten çok fazla eşleştirme denemesi yapıldı. Birkaç dakika sonra yeniden deneyin.',
   'main.gateway.fileTooLarge': 'Dosya çok büyük',
   'main.gateway.unreadable': 'Bu okunamadı.',

@@ -32,7 +32,7 @@ function seed(): Connector[] {
 }
 
 const AGENT_TOOLS = ['agent.connectors.tools', 'agent.connectors.call'] as const;
-type Names = 'connectors.list' | 'connectors.save' | 'connectors.remove' | 'connectors.check' | 'connectors.setTool' | 'connectors.setBots' | 'connectors.signIn' | 'connectors.signOut' | typeof AGENT_TOOLS[number];
+type Names = 'connectors.list' | 'connectors.save' | 'connectors.remove' | 'connectors.check' | 'connectors.setTool' | 'connectors.setBots' | 'connectors.signIn' | 'connectors.finish' | 'connectors.signOut' | typeof AGENT_TOOLS[number];
 
 export function createConnectorHandlers(g: MockGateway): Pick<Handlers, Names> {
   let list = seed();
@@ -66,6 +66,7 @@ export function createConnectorHandlers(g: MockGateway): Pick<Handlers, Names> {
     'connectors.check': async (p) => { const c = find(p.id); put({ ...c, status: 'connecting' }); await wait(600); return put(c.status === 'error' ? c : { ...c, status: c.status === 'signIn' ? 'signIn' : 'connected' }); },
     'connectors.setTool': (p) => { const c = find(p.id); return put({ ...c, tools: c.tools.map((t) => (t.name === p.tool ? { ...t, on: p.on } : t)) }); },
     'connectors.setBots': (p) => put({ ...find(p.id), bots: p.bots }),
+    'connectors.finish': async () => ({ ok: true }),
     'connectors.signIn': async (p) => {
       const c = find(p.id);
       setTimeout(() => put({ ...c, status: 'connected', signedIn: true, account: 'sarthak@example.com', server: { name: 'tracker', version: '4.2.0' }, tools: [tool('search_issues', 'Find issues by text, label or person'), tool('create_issue', 'Open a new issue'), tool('update_issue', 'Change an issue’s state, owner or labels')] }), 900);

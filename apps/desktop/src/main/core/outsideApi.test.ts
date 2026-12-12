@@ -251,8 +251,21 @@ describe('where keys count', () => {
     expect(pre.headers.get('access-control-allow-origin')).toBeNull();
   });
 
+  it('gives a server\'s MCP mode to the person\'s own computer, over Tailscale only, kept there in a file of its own', () => {
+    core.services.api.set({ mcp: false, tailscale: false });
+    expect(() => core.services.api.mcpAccess()).toThrow(/MCP server on/);
+    core.services.api.set({ mcp: true });
+    expect(() => core.services.api.mcpAccess()).toThrow(/Tailscale/);
+    const { mcpConfig } = core.services.api.useRemote({ name: 'My VPS', url: 'http://100.64.0.9:7890/api/v1', key: 'appubot-mcp-0123456789' });
+    const server = JSON.parse(mcpConfig).mcpServers['appubot-my-vps'];
+    const access = server.env.APPUBOT_MCP_ACCESS as string;
+    expect(access).toMatch(/mcp-access-my-vps\.json$/);
+    expect(JSON.parse(readFileSync(access, 'utf8'))).toEqual({ url: 'http://100.64.0.9:7890', key: 'appubot-mcp-0123456789' });
+    expect(statSync(access).mode & 0o777).toBe(0o600);
+  });
+
   it('is made and ended from the computer\'s own window only', () => {
-    for (const method of ['api.status', 'api.createKey', 'api.revokeKey', 'api.set'] as const) {
+    for (const method of ['api.status', 'api.createKey', 'api.revokeKey', 'api.set', 'api.mcpAccess', 'api.useRemote'] as const) {
       expect(() => checkRole(method, { botId: ada.id }, { role: 'full', deviceId: 'phone' })).toThrow();
       expect(() => checkRole(method, { botId: ada.id }, { role: 'limited', deviceId: 'phone' })).toThrow();
       expect(() => checkRole(method, { botId: ada.id }, { role: 'agent', deviceId: 'a', agent: { threadId: 't', botId: ada.id } })).toThrow();

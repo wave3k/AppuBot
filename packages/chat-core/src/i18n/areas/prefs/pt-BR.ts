@@ -798,4 +798,8 @@ export default {
   'prefs.usage.topBot': "Quem mais consumiu",
   'prefs.usage.botShare': "{share} do que os bots consumiram · {requests} solicitações",
   'prefs.api.tailscaleAddress': "Pelo Tailscale",
+  'prefs.api.useHere': "Usar neste computador",
+  'prefs.api.useHere.body': "Os bots deste servidor nos clientes MCP deste computador (Claude Code, Claude Desktop, Cursor…), via Tailscale. Cole a configuração nas configurações MCP deles.",
+  'prefs.api.useHere.needsTailscale': "Ative abaixo o acesso pelo Tailscale para usar os bots deste servidor neste computador.",
+  'prefs.api.useHere.copy': "Copiar a configuração",
 } satisfies Translation<typeof en>;

@@ -269,11 +269,22 @@ const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><html lang
 <body style="font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><div style="text-align:center;padding:0 24px">
 <h2 style="font-weight:500">${esc(ok ? (app ? t('main.gateway.signedIn.connected', { app }) : t('main.gateway.signedIn.ready')) : app ? t('main.gateway.signedIn.notConnected', { app }) : t('main.gateway.signedIn.notSignedIn'))}</h2><p style="opacity:.65">${esc(ok ? (app ? t('main.gateway.signedIn.close') : t('main.gateway.signedIn.closeConnect')) : t('main.gateway.signedIn.retry'))}</p></div>`;
 
+/** the browser back on this computer from a sign-in a server of the person's started: the window finishes it there */
+const RELAYED_PAGE = () => `<!doctype html><html lang="${getLocale()}" dir="${isRtl(getLocale()) ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>AppuBot</title><meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><div style="text-align:center;padding:0 24px">
+<h2 style="font-weight:500">${esc(t('main.gateway.signedIn.relayed'))}</h2><p style="opacity:.65">${esc(t('main.gateway.signedIn.close'))}</p></div>`;
+
 export class Gateway {
   readonly app: Hono<Env>;
   private server: Server | null = null;
   private wss: WebSocketServer;
   private conns = new Set<Conn>();
+  /**
+   * each agent session's tools bridge, by its token: when it last went away with none left (0 while one is linked).
+   * A bridge that connected and then went away means the agent lost AppuBot's tools (2026-12-12, any agent).
+   */
+  private bridges = new Map<string, number>();
   /** numbers each connection (live view knows its watchers by it) */
   private connSeq = 0;
   private handlers: Handlers;
@@ -442,8 +453,16 @@ export class Gateway {
     });
     // the browser back from a custom connector's own sign-in
     app.get('/connectors/signed-in', async (c) => {
-      const name = this.ctx.s.connectors.signingIn(c.req.query('state'));
-      const ok = await this.ctx.s.connectors.finish({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+      const state = c.req.query('state');
+      const name = this.ctx.s.connectors.signingIn(state);
+      const ok = await this.ctx.s.connectors.finish({ code: c.req.query('code'), state, error: c.req.query('error') });
+      // not one of this computer's: a sign-in a server of the person's started (a VPS has no browser), which the window
+      // hands on to it (`connectors.finish` there)
+      if (ok === undefined && state) {
+        const code = c.req.query('code'), error = c.req.query('error');
+        this.ctx.bus.emit('connectors.returned', { state, ...(code ? { code } : {}), ...(error ? { error } : {}) });
+        return c.html(error ? SIGNED_IN_PAGE(false, t('main.gateway.signedIn.theConnector')) : RELAYED_PAGE());
+      }
       return c.html(SIGNED_IN_PAGE(!!ok, name ?? t('main.gateway.signedIn.theConnector')));
     });
 
@@ -847,6 +866,8 @@ export class Gateway {
       // its live view closed: control (if it had it) goes back to the bots
       this.ctx.s.computer.releaseControl(controlKey(watcher.id));
       if (this.conns.delete(conn) && conn.isPairedDevice) this.ctx.s.devices.setOnline(conn.deviceId, false);
+      const token = conn.agent?.token;
+      if (token && this.bridges.has(token) && ![...this.conns].some((c) => c.agent?.token === token && c.ws.readyState === WebSocket.OPEN)) this.bridges.set(token, Date.now());
     });
     ws.on('error', (e) => this.ctx.log.debug('ws error', errMsg(e)));
   }
@@ -881,7 +902,10 @@ export class Gateway {
     setMaxPayload(conn.ws, MAX_PAYLOAD);
     conn.role = connectionRole(a, this.cloud || !!this.ctx.deps.selfHosted);
     conn.deviceId = a.deviceId;
-    if (a.kind === 'agent') conn.agent = a.agent;
+    if (a.kind === 'agent') {
+      conn.agent = a.agent;
+      if (a.agent.token) this.bridges.set(a.agent.token, 0);
+    }
     conn.isPairedDevice = a.kind === 'device';
     if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
@@ -1154,6 +1178,18 @@ export class Gateway {
    * Whether a paired phone has its app in front on a live connection now: it said so (`devices.presence`) within
    * PRESENCE_TTL_MS, so a phone suspended without a word counts as away soon after. Pushes skip such a phone.
    */
+  /**
+   * How long ago an agent session's tools bridge went away after it had connected (none linked since), in ms; null
+   * while one is linked, or when none ever connected (an agent that starts its MCP servers later).
+   */
+  bridgeGone(token: string, now = Date.now()): number | null {
+    const at = this.bridges.get(token);
+    return at ? now - at : null;
+  }
+
+  /** the session ended: its bridge is no longer followed */
+  forgetBridge(token: string): void { this.bridges.delete(token); }
+
   /** Whether a bot's tools bridge is connected for the thread (it connects as soon as its agent starts it). */
   bridgeLinked(threadId: string): boolean {
     for (const c of this.conns) if (c.authed && c.agent?.threadId === threadId && c.ws.readyState === WebSocket.OPEN) return true;

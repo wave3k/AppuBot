@@ -840,4 +840,8 @@ export default {
   'prefs.usage.topBot': "Витратив найбільше",
   'prefs.usage.botShare': "{share} витрат ботів · {requests} запитів",
   'prefs.api.tailscaleAddress': "Через Tailscale",
+  'prefs.api.useHere': "Використовувати з цього комп’ютера",
+  'prefs.api.useHere.body': "Боти цього сервера в MCP-клієнтах цього комп’ютера (Claude Code, Claude Desktop, Cursor…) через Tailscale. Вставте конфігурацію в їхні налаштування MCP.",
+  'prefs.api.useHere.needsTailscale': "Увімкніть нижче доступ через Tailscale, щоб користуватися ботами цього сервера з цього комп’ютера.",
+  'prefs.api.useHere.copy': "Скопіювати конфігурацію",
 } satisfies Translation<typeof en>;
