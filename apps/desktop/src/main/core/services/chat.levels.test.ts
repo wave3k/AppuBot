@@ -19,4 +19,11 @@ describe('levelAllows', () => {
     expect(levelAllows('edits', 'delete', undefined, true)).toBe(false);
     expect(levelAllows('full', 'delete', 'apps_execute', true)).toBe(true);
   });
+  it('auto runs simple commands and asks before the big ones (2026-12-13)', () => {
+    expect(levelAllows('auto', 'execute', undefined, true, 'ls -la && git status')).toBe(true);
+    expect(levelAllows('auto', 'execute', undefined, true, 'npm install left-pad')).toBe(false);
+    expect(levelAllows('auto', 'execute', undefined, true, 'sudo ls')).toBe(false);
+    expect(levelAllows('ask', 'execute', undefined, true, 'ls')).toBe(false);
+    expect(levelAllows('full', 'execute', undefined, true, 'rm -rf build')).toBe(true);
+  });
 });

@@ -411,5 +411,6 @@ export default {
   'chat.slash.new': 'Новий чат',
   'chat.slash.useSkill': 'Використай навичку {name}:',
   'chat.mention.app': 'Застосунок',
+  'chat.mention.file': "Файл",
   'chat.tabs.open': 'Відкрити бота або новий чат',
 } satisfies Translation<typeof en>;

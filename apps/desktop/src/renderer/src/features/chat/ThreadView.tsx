@@ -5,6 +5,7 @@ import { threadTitle } from '@appubot/chat-core';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
+import type { StoredFile } from '../../lib/outbox';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
@@ -156,10 +157,10 @@ export function ThreadView() {
     if (needsWarm && bot && !bot.id.startsWith('local:') && !thread?.id.startsWith('local:')) rpc('threads.warm', { botId: bot.id, threadId: thread?.id }).catch(() => undefined);
   }, [needsWarm, bot?.id, bot?.providerId, thread?.id]);
 
-  const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo'] }) => {
+  const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo']; stored?: StoredFile[] }) => {
     if (!bot) { ui.openModal({ kind: 'new-bot' }); return false; }
     // files for a bot on a remote computer go over first, in the background (lib/outbox.ts)
-    return sendMessage(bot.id, thread?.id ?? null, text, images, { ...(files?.length ? { blobs: files } : {}), ...(refs?.replyTo ? { replyTo: refs.replyTo } : {}) });
+    return sendMessage(bot.id, thread?.id ?? null, text, images, { ...(files?.length ? { blobs: files } : {}), ...(refs?.stored?.length ? { stored: refs.stored } : {}), ...(refs?.replyTo ? { replyTo: refs.replyTo } : {}) });
   }, [bot, thread?.id]);
 
   // A thread never sits empty: one nobody has written in (made before bots opened their threads, or for a bot another

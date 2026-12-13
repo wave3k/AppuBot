@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': '任何更改前都先询问',
   'shared.mode.editsDesc': '直接编辑文件，其他操作先询问',
   'shared.mode.autoDesc': '仅在不确定时询问',
-  'shared.mode.approvalDesc': '运行命令前先询问',
+  'shared.mode.approvalDesc': "运行简单命令，重要命令先询问",
   'shared.mode.bypassDesc': '从不询问',
   'shared.effort.none': '无',
   'shared.effort.off': '关闭',

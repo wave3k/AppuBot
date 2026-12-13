@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'কিছু বদলানোর আগে জিজ্ঞাসা করে',
   'shared.mode.editsDesc': 'ফাইল সম্পাদনা করে, বাকিগুলোর আগে জিজ্ঞাসা করে',
   'shared.mode.autoDesc': 'শুধু অনিশ্চিত হলে জিজ্ঞাসা করে',
-  'shared.mode.approvalDesc': 'কমান্ড চালানোর আগে জিজ্ঞাসা করে',
+  'shared.mode.approvalDesc': "সহজ কমান্ড চালায়, বড়গুলোর আগে জিজ্ঞেস করে",
   'shared.mode.bypassDesc': 'কখনো জিজ্ঞাসা করে না',
   'shared.effort.none': 'কিছু না',
   'shared.effort.off': 'বন্ধ',

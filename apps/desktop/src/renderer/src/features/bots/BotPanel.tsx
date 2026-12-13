@@ -18,16 +18,17 @@ import { rpc } from '../../lib/gateway';
 import { useAutoSave, useNow } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
-import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
+import { ThreadModelPicker } from '../chat/ComposerBar';
 import { ContextRing } from '../chat/ContextRing';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useComputerAccessMissing } from '../computer/PermissionRows';
 import { CHROME_TRIGGER, ModelPicker, type ModelPick } from '../providers/ModelPicker';
-import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
+import { genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { thisMachineName, useT } from '../../lib/i18n';
 import { BackupModels } from './BackupModels';
+import { PermissionsCard } from './PermissionsCard';
 import { useCloudVoices } from '../voice/cloudVoices';
 import { VoiceWithMark } from '../voice/voiceServiceLogos';
 
@@ -393,17 +394,6 @@ export function BotPanel() {
             ? <ThreadModelPicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onModel={(modelId) => save({ modelId })} />
             : <BotModel bot={bot} />}
         </Row>
-        {chat ? (
-          chat.modes.length > 1 ? (
-            <Row label={t('bots.panel.permissions')}>
-              <ModePicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onMode={(modeId) => save({ modeId })} />
-            </Row>
-          ) : null
-        ) : (
-          <Row label={t('bots.panel.permissions')}>
-            <PermissionPicker variant="chrome" side="bottom" align="end" className={ROW_PICKER} providerId={bot.providerId} value={bot.modeId ?? ''} onChange={(modeId) => save({ modeId })} />
-          </Row>
-        )}
         {COMPUTER_USE ? (
           <Row label={t('bots.panel.computerUse')}>
             <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label={t('bots.panel.computerUse')} />
@@ -467,6 +457,8 @@ export function BotPanel() {
           </Row>
         ) : null}
       </SettingsCard>
+      {/* what it does without asking, and sudo */}
+      <PermissionsCard bot={bot} chat={chat} onSave={save} />
       <EcoCard bot={bot} onSave={save} />
       <ProactiveCard bot={bot} onSave={save} />
     </div>

@@ -369,3 +369,53 @@ describe('our own Dashboard’s cards, from before', () => {
     expect(fromOurOldCard({ id: 'n', kind: 'note', data: { text: 'x' } })).toEqual({ id: 'n', kind: 'note', data: { text: 'x' } });
   });
 });
+
+describe('pages (2026-12-13)', () => {
+  it('puts a board from before pages on its first page', () => {
+    svc().stop();
+    writeFileSync(join(root, 'data', 'dashboard.json'), JSON.stringify({ cards: [{ id: 'a', title: 'Old', kind: 'note', data: { text: 'x' }, x: 0, y: 0, w: 3, h: 3, updatedAt: 1 }], allowed: {}, allowedNetwork: {} }));
+    core = make();
+    const d = svc().get();
+    expect(d.pages).toEqual([{ id: 'main', name: '' }]);
+    expect(d.cards[0]!.pageId).toBe('main');
+  });
+
+  it('lays out each page on its own, and moves a card to another page where it has room', () => {
+    svc().agentSet(agent, { id: 'a', title: 'A', kind: 'note', data: { text: 'a' }, w: 6, h: 3 });
+    const { added } = svc().addPage({ name: 'Work' });
+    svc().agentSet(agent, { id: 'b', title: 'B', kind: 'note', data: { text: 'b' }, w: 6, h: 3, page: 'work' });
+    const cards = svc().get().cards;
+    // same spot, other pages: nothing pushed
+    expect(cards.map((c) => [c.id, c.pageId, c.x, c.y])).toEqual([['a', 'main', 0, 0], ['b', added, 0, 0]]);
+    svc().layout({ cards: [{ id: 'b', x: 0, y: 0, w: 12, h: 3 }], moved: 'b' });
+    expect(svc().get().cards.find((c) => c.id === 'a')!.y).toBe(0);
+    svc().moveCard('a', added);
+    const moved = svc().get().cards.find((c) => c.id === 'a')!;
+    expect(moved.pageId).toBe(added);
+    expect(moved.y).toBe(3);
+  });
+
+  it('gives a bot a page of its own on "mine", named after it, and keeps using it', () => {
+    const bot = core.services.bots.create({ name: 'Ledger', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const a = { threadId: 't', botId: bot.id };
+    const r = svc().agentSet(a, { id: 'x', title: 'X', kind: 'note', data: { text: 'x' }, page: 'mine' });
+    svc().agentSet(a, { id: 'y', title: 'Y', kind: 'note', data: { text: 'y' }, page: 'mine' });
+    const pages = svc().get().pages!;
+    expect(pages).toHaveLength(2);
+    expect(pages[1]).toMatchObject({ name: 'Ledger', botId: bot.id });
+    expect(r.text).toContain('page "Ledger"');
+    expect(svc().get().cards.filter((c) => c.pageId === pages[1]!.id).map((c) => c.id)).toEqual(['x', 'y']);
+    expect(svc().agentList().text).toContain("Ledger's own page");
+  });
+
+  it('removes a page with its cards, keeps the last one, and renames and orders them', () => {
+    const { added } = svc().addPage({ name: 'Tmp' });
+    svc().agentSet(agent, { id: 'a', title: 'A', kind: 'note', data: { text: 'a' }, page: added });
+    svc().renamePage(added, 'Later');
+    expect(svc().orderPages([added, 'main']).pages!.map((p) => p.name)).toEqual(['Later', '']);
+    const d = svc().removePage(added);
+    expect(d.pages!.map((p) => p.id)).toEqual(['main']);
+    expect(d.cards).toHaveLength(0);
+    expect(() => svc().removePage('main')).toThrow();
+  });
+});

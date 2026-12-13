@@ -2,7 +2,7 @@
  * @appubot/agent-runtime - ACP client that runs coding agents as child processes.
  */
 import { homedir, tmpdir } from 'node:os';
-import { isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { delimiter, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk';
 import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorMessage } from './errors';
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
@@ -95,6 +95,13 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       clearScratch(quirks, ctx);
     }
     const env: NodeJS.ProcessEnv = withLogin(mergeEnv([base, runtimeEnv, quirks && ctx ? quirks.env(ctx) : undefined, spec.env, hooks.secretEnv?.(spec.id, login?.loginScope), extraEnv]), spec, login);
+    // a folder to put first on the agent's PATH (AppuBot's own `sudo` for a bot that has it): its commands find it first
+    const first = env.APPUBOT_PATH_FIRST;
+    if (first) {
+      delete env.APPUBOT_PATH_FIRST;
+      const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+      env[key] = env[key] ? `${first}${delimiter}${env[key]}` : first;
+    }
     if (spec.command === NODE_COMMAND) {
       // Claude Code's and Codex's adapters drive the user's own CLI: without it the agent isn't installed
       if ((await adapterCli(spec, env)) === undefined) {

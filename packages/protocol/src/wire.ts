@@ -61,6 +61,13 @@ export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
  */
 export const BATCH_FEATURE = 'batch';
 export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE];
+/**
+ * `image-links` (a client's, 2026-12-13): a picture of a message's own comes to it as a link to a file of it
+ * (`{type: 'image', url}`), not its base64, in a chat's history (`threads.get`, `threads.messages`, `threads.history`):
+ * a chat opens without its pictures' bytes, which come once shown. Said by clients that show `url` pictures (the
+ * desktop app viewing another computer); not in GATEWAY_FEATURES, so a client says it on purpose.
+ */
+export const IMAGE_LINKS_FEATURE = 'image-links';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -651,6 +658,12 @@ export const Methods = {
    * own, and the config that gives this computer's MCP clients that server's bots.
    */
   'api.useRemote': { params: z.object({ name: z.string().min(1).max(60), url: z.string().url(), key: z.string().min(8) }), result: z.object({ mcpConfig: z.string() }) },
+
+  /* sudo for the bots that have it (`Bot.sudo`): the computer's password, which AppuBot alone hands to sudo */
+  /** whether this computer can give bots sudo (not on Windows) and has its password saved */
+  'sudo.status': { params: Empty, result: z.object({ supported: z.boolean(), saved: z.boolean(), user: z.string() }) },
+  /** saves the password sudo asks this computer's user for (null forgets it); checked with sudo first. The computer's own window only */
+  'sudo.setPassword': { params: z.object({ password: z.string().min(1).max(512).nullable() }), result: z.object({ saved: z.boolean() }) },
 
   /* git and GitHub, carried from one of the person's computers to another (carry.ts): the computer's own window only */
   /** what this computer's git has to carry: its name and email, and whether a GitHub sign-in was found */

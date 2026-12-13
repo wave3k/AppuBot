@@ -19,8 +19,8 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, clampBox, dashboardNetworkKey, dashboardSourceKey, freeSpot, newId, settleBoxes,
-  type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
+  DASHBOARD_ORIGINS_MAX, DASHBOARD_PAGES_MAX, DashboardPageSchema, clampBox, dashboardNetworkKey, dashboardSourceKey, freeSpot, newId, settleBoxes,
+  type Dashboard, type DashboardCard, type DashboardPage, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -28,7 +28,26 @@ import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 
 type StoredCard = Omit<DashboardCard, 'source' | 'network' | 'page'> & { source?: DashboardSource; network?: string[] };
-interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string> }
+interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string>; pages: DashboardPage[] }
+
+/** the first page of a board from before pages: every card it had */
+const FIRST_PAGE: DashboardPage = { id: 'main', name: '' };
+
+/** the page a card is on: its own, or the first one (cards from before pages, a page that went) */
+const pageOfCard = (c: Pick<StoredCard, 'pageId'>, pages: readonly DashboardPage[]): string =>
+  (c.pageId && pages.some((p) => p.id === c.pageId) ? c.pageId : pages[0]!.id);
+
+/** Overlaps settled page by page (`moved` keeps its place on its own page): a page's cards never push another's. */
+function settlePages(cards: StoredCard[], pages: readonly DashboardPage[], moved?: string): StoredCard[] {
+  const byPage = new Map<string, StoredCard[]>();
+  for (const c of cards) {
+    const k = pageOfCard(c, pages);
+    byPage.set(k, [...(byPage.get(k) ?? []), c]);
+  }
+  const placed = new Map<string, StoredCard>();
+  for (const list of byPage.values()) for (const c of settleBoxes(list, moved)) placed.set(c.id, c);
+  return cards.map((c) => placed.get(c.id) ?? c);
+}
 
 const FILE = 'dashboard.json';
 /** how often the schedule looks for a card due */
@@ -240,7 +259,21 @@ function normalize(raw: unknown): DashboardFile {
     if (isObject(v)) for (const [id, key] of Object.entries(v)) if (typeof key === 'string' && cards.some((c) => c.id === id)) out[id] = key;
     return out;
   };
-  return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed: keep(file.allowed), allowedNetwork: keep(file.allowedNetwork) };
+  const pages: DashboardPage[] = [];
+  for (const raw of Array.isArray(file.pages) ? file.pages : []) {
+    const r = DashboardPageSchema.safeParse(raw);
+    if (r.success && !pages.some((p) => p.id === r.data.id) && pages.length < DASHBOARD_PAGES_MAX) pages.push(r.data);
+  }
+  if (!pages.length) pages.push(FIRST_PAGE);
+  // a card on a page that went is on the first page; each page keeps its own cap
+  const count = new Map<string, number>();
+  const kept = cards.filter((c) => {
+    const k = pageOfCard(c, pages);
+    count.set(k, (count.get(k) ?? 0) + 1);
+    return count.get(k)! <= DASHBOARD_CARDS_MAX;
+  // every card says its page from here on (from before pages: the first), so reordering pages never moves one
+  }).map((c) => ({ ...c, pageId: pageOfCard(c, pages) }));
+  return { cards: kept, allowed: keep(file.allowed), allowedNetwork: keep(file.allowedNetwork), pages };
 }
 
 const minutes = (s: number): string => {
@@ -263,7 +296,7 @@ export class DashboardService {
   now = (): number => Date.now();
 
   constructor(private ctx: CoreCtx) {
-    this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {}, allowedNetwork: {} }), 150, ctx.log, normalize);
+    this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {}, allowedNetwork: {}, pages: [FIRST_PAGE] }), 150, ctx.log, normalize);
   }
 
   start(): void {
@@ -341,6 +374,7 @@ export class DashboardService {
 
   get(): Dashboard {
     return {
+      pages: this.file.get().pages.map((p) => ({ ...p })),
       cards: this.cards().map((c) => ({
         ...c,
         ...(c.source ? { source: { ...c.source, allowed: this.isAllowed(c) } } : {}),
@@ -361,7 +395,7 @@ export class DashboardService {
   layout(p: { cards: { id: string; x: number; y: number; w: number; h: number }[]; moved?: string }): Dashboard {
     const given = new Map(p.cards.map((c) => [c.id, c]));
     return this.save((f) => {
-      const placed = settleBoxes(f.cards.map((c) => { const g = given.get(c.id); return g ? { ...c, x: g.x, y: g.y, w: g.w, h: g.h } : c; }), p.moved);
+      const placed = settlePages(f.cards.map((c) => { const g = given.get(c.id); return g ? { ...c, x: g.x, y: g.y, w: g.w, h: g.h } : c; }), f.pages, p.moved);
       return { ...f, cards: placed };
     });
   }
@@ -374,8 +408,91 @@ export class DashboardService {
       const allowedNetwork = { ...f.allowedNetwork };
       delete allowed[id];
       delete allowedNetwork[id];
-      return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed, allowedNetwork };
+      return { ...f, cards: settlePages(f.cards.filter((c) => c.id !== id), f.pages), allowed, allowedNetwork };
     });
+  }
+
+  /* ---------- pages ---------- */
+
+  private pages(): DashboardPage[] { return this.file.get().pages; }
+
+  /** a new page at the end; a bot's is named after it unless named */
+  addPage(p: { name: string; botId?: string }): Dashboard & { added: string } {
+    if (this.pages().length >= DASHBOARD_PAGES_MAX) throw new RpcError('limit', `The Dashboard has ${DASHBOARD_PAGES_MAX} pages at most.`);
+    const bot = p.botId ? this.ctx.s.bots.get(p.botId) : undefined;
+    if (p.botId && !bot) throw new RpcError('not_found', `No bot "${p.botId}"`);
+    const page: DashboardPage = { id: newId('page'), name: (p.name.trim() || bot?.name || '').slice(0, 40), ...(bot ? { botId: bot.id } : {}) };
+    return { ...this.save((f) => ({ ...f, pages: [...f.pages, page] })), added: page.id };
+  }
+
+  renamePage(id: string, name: string): Dashboard {
+    this.page(id);
+    return this.save((f) => ({ ...f, pages: f.pages.map((p) => (p.id === id ? { ...p, name: name.trim().slice(0, 40) } : p)) }));
+  }
+
+  /** a page goes with its cards; the last one stays */
+  removePage(id: string): Dashboard {
+    this.page(id);
+    if (this.pages().length <= 1) throw new RpcError('invalid_params', 'The Dashboard keeps one page at least.');
+    const gone = new Set(this.cards().filter((c) => pageOfCard(c, this.pages()) === id).map((c) => c.id));
+    for (const c of gone) this.due.delete(c);
+    return this.save((f) => {
+      const allowed = Object.fromEntries(Object.entries(f.allowed).filter(([k]) => !gone.has(k)));
+      const allowedNetwork = Object.fromEntries(Object.entries(f.allowedNetwork).filter(([k]) => !gone.has(k)));
+      const pages = f.pages.filter((p) => p.id !== id);
+      return { cards: f.cards.filter((c) => !gone.has(c.id)), allowed, allowedNetwork, pages };
+    });
+  }
+
+  orderPages(ids: string[]): Dashboard {
+    return this.save((f) => {
+      const by = new Map(f.pages.map((p) => [p.id, p]));
+      const pages = [...new Set(ids)].map((id) => by.get(id)).filter((p): p is DashboardPage => !!p);
+      return { ...f, pages: [...pages, ...f.pages.filter((p) => !pages.includes(p))] };
+    });
+  }
+
+  /** a card to another page, where it has room */
+  moveCard(id: string, pageId: string): Dashboard {
+    const c = this.card(id);
+    this.page(pageId);
+    if (pageOfCard(c, this.pages()) === pageId) return this.get();
+    this.roomOn(pageId);
+    return this.save((f) => {
+      const others = f.cards.filter((x) => x.id !== id && pageOfCard(x, f.pages) === pageId);
+      const spot = freeSpot(others, c.w, c.h);
+      return { ...f, cards: settlePages(f.cards.map((x) => (x.id === id ? { ...x, ...spot, pageId } : x)), f.pages) };
+    });
+  }
+
+  private page(id: string): DashboardPage {
+    const p = this.pages().find((x) => x.id === id);
+    if (!p) throw new RpcError('not_found', `No page "${id}" on the Dashboard`);
+    return p;
+  }
+
+  private roomOn(pageId: string): void {
+    if (this.cards().filter((c) => pageOfCard(c, this.pages()) === pageId).length >= DASHBOARD_CARDS_MAX) {
+      throw new RpcError('limit', `That Dashboard page is full (${DASHBOARD_CARDS_MAX} cards). Remove one first, or use another page.`);
+    }
+  }
+
+  /** the page a bot means (`DashboardSetParams.page`): an id, a name, or "mine"; a new name makes that page */
+  private pageFor(a: AgentContext, want: string): string {
+    const pages = this.pages();
+    const w = want.trim();
+    const mine = /^(mine|my page|own|my own|me)$/i.test(w);
+    const found = mine
+      ? pages.find((p) => p.botId === a.botId)
+      : pages.find((p) => p.id === w) ?? pages.find((p) => p.name.toLowerCase() === w.toLowerCase()) ?? (/^(dashboard|main|first|home)$/i.test(w) ? pages[0] : undefined);
+    if (found) return found.id;
+    return this.addPage(mine ? { name: '', botId: a.botId } : { name: w }).added;
+  }
+
+  private pageName(id: string): string {
+    const i = this.pages().findIndex((p) => p.id === id);
+    const p = this.pages()[i];
+    return p?.name || (i === 0 ? 'Dashboard' : id);
   }
 
   /** the person's Allow for the source they were shown (`target`): refused when the card's source is another by now */
@@ -489,13 +606,16 @@ export class DashboardService {
   /** `dashboard_list_cards`: each card in a line */
   agentList(): MethodResult<'agent.dashboard.list'> {
     const cards = this.cards();
-    if (!cards.length) return { text: 'The Dashboard has no cards.' };
+    const pages = this.pages();
+    const pageLine = (pg: DashboardPage, i: number) => `- page ${pg.id} · "${this.pageName(pg.id)}"${i === 0 ? ' (first)' : ''}${pg.botId ? ` · ${this.ctx.s.bots.get(pg.botId)?.name ?? 'a bot'}'s own page` : ''} · ${cards.filter((c) => pageOfCard(c, pages) === pg.id).length} card(s)`;
+    const head = `${pages.length} page(s):\n${pages.map(pageLine).join('\n')}\n\n`;
+    if (!cards.length) return { text: `${head}The Dashboard has no cards.` };
     const line = (c: StoredCard) => {
       const where = `${c.w}×${c.h} at column ${c.x + 1}, row ${c.y + 1}`;
       const refresh = c.source ? `; refresh: ${c.source.kind} ${c.source.target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
-      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where}${refresh}\n  data: ${JSON.stringify(c.data).slice(0, 600)}`;
+      return `- ${c.id} · ${c.kind} · "${c.title}" · page "${this.pageName(pageOfCard(c, pages))}" · ${where}${refresh}\n  data: ${JSON.stringify(c.data).slice(0, 600)}`;
     };
-    return { text: `${cards.length} card(s):\n${cards.map(line).join('\n')}` };
+    return { text: `${head}${cards.length} card(s):\n${cards.map(line).join('\n')}` };
   }
 
   /** `dashboard_set_card`: a new card, or a change to one; its source, new or changed, waits for the person's Allow */
@@ -503,7 +623,10 @@ export class DashboardService {
     const id = p.id?.trim() || newId('card');
     if (!CARD_ID.test(id)) throw new RpcError('invalid_params', 'A card id is letters, digits, - and _ (60 at most).');
     const old = this.cards().find((c) => c.id === id);
-    if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
+    // its page: the one asked for, else where it is, else the first
+    const pageId = p.page?.trim() ? this.pageFor(a, p.page) : old ? pageOfCard(old, this.pages()) : this.pages()[0]!.id;
+    const moving = !old || pageOfCard(old, this.pages()) !== pageId;
+    if (moving) this.roomOn(pageId);
     const data = p.kind === 'image' ? this.imageData(p.data, old) : p.kind === 'media' ? this.mediaData(p.data, old) : this.parseData(p.kind, p.data);
     const source = this.sourceOf(p, old);
     const network = this.networkOf(p, old, data);
@@ -514,10 +637,10 @@ export class DashboardService {
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
     const board = this.save((f) => {
-      const others = f.cards.filter((c) => c.id !== id);
-      const box = old ? clampBox({ id, x: old.x, y: old.y, ...size }) : clampBox({ id, x: 0, y: 0, ...size });
-      if (!old) Object.assign(box, freeSpot(others, box.w, box.h));
-      const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now };
+      const others = f.cards.filter((c) => c.id !== id && pageOfCard(c, f.pages) === pageId);
+      const box = old && !moving ? clampBox({ id, x: old.x, y: old.y, ...size }) : clampBox({ id, x: 0, y: 0, ...size });
+      if (moving) Object.assign(box, freeSpot(others, box.w, box.h));
+      const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now, pageId };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
       const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
       const cards = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
@@ -525,11 +648,11 @@ export class DashboardService {
       if (!source || changedSource) delete allowed[id];
       const allowedNetwork = { ...f.allowedNetwork };
       if (!network || changedNetwork) delete allowedNetwork[id];
-      return { cards: old && (old.w !== box.w || old.h !== box.h) ? settleBoxes(cards, id) : cards, allowed, allowedNetwork };
+      return { ...f, cards: old && (old.w !== box.w || old.h !== box.h) ? settlePages(cards, f.pages, id) : cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
-    let text = `Card "${card.title}" (id ${id}) is on the Dashboard.`;
+    let text = `Card "${card.title}" (id ${id}) is on the Dashboard, page "${this.pageName(pageId)}".`;
     if (card.source) {
       const what = `${card.source.kind === 'url' ? 'reading' : 'running'} ${card.source.target} every ${minutes(card.source.everyS)}`;
       text += card.source.allowed

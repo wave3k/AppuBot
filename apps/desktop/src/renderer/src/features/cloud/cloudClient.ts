@@ -20,7 +20,7 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, fromBase64Url, isSelfHostedTarget, selfHostedIdOf, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { IMAGE_LINKS_FEATURE, PRESENCE_EVERY_MS, fromBase64Url, isSelfHostedTarget, selfHostedIdOf, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { loadSelfHosted, selfHostedName } from './selfHosted';
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, localSocketUrl, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
@@ -192,6 +192,8 @@ function makeClient(info: CloudConnection): GatewayLike {
     connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
     callTimeoutMs: 60_000,
     openSocket: (u) => session().openSocket(pathOfUrl(u)),
+    // a message's pictures come as links, fetched through the channel when shown (MediaParts reads `url`)
+    features: [IMAGE_LINKS_FEATURE],
     log: (...args: unknown[]) => console.warn('[cloud]', ...args),
   });
   fetches.set(client, fetchImpl);

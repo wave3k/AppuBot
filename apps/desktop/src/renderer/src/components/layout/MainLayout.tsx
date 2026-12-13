@@ -3,7 +3,7 @@ import { startServerUnread } from '../../lib/serverUnread';
 import { playBotAct } from '../../lib/botActs';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
-import { cn, isDialogOpen } from '../ui';
+import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
 import { getState, ui, useStore, WIDE_PAGES } from '../../lib/store';
 import { motion } from 'motion/react';
@@ -131,9 +131,12 @@ function PageIn({ id, children }: { id: string; children: ReactNode }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.8 }}
     >
-      {/* the page's name floats over its top: the page keeps the whole height (2026-12-12: "it takes a whole fixed space") */}
-      {face ? <PageHeader floating icon={face.icon} title={t(face.label)} /> : null}
-      <div className={cn('flex min-h-0 min-w-0 flex-1', face && 'pt-4')}>{children}</div>
+      {/* the page's name and its own line in a bar over it; the page scrolls below, nothing under the bar */}
+      {face ? (
+        <PageHeader icon={face.icon} title={t(face.label)}>
+          <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
+        </PageHeader>
+      ) : <div className="flex min-h-0 min-w-0 flex-1">{children}</div>}
     </motion.div>
   );
 }

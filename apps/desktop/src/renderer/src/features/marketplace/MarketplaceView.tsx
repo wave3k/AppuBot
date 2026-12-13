@@ -9,6 +9,7 @@ import { AppsAdd } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { AppsBody, AppsConnectedLink } from '../apps/AppsView';
+import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 type Tab = 'apps';
 const TABS: { id: Tab; label: string; icon: typeof AppsAdd }[] = [{ id: 'apps', label: 'marketplace.tab.apps', icon: AppsAdd }];
@@ -22,14 +23,12 @@ export function MarketplaceView() {
         {/* two soft lights drifting behind the title */}
         <span aria-hidden className="ab-drift pointer-events-none absolute -top-24 end-[8%] size-[300px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--ab-primary)_28%,transparent),transparent_70%)]" />
         <span aria-hidden className="ab-drift-2 pointer-events-none absolute -top-32 end-[30%] size-[240px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,#c084fc_22%,transparent),transparent_70%)]" />
-        <div className="relative flex items-center gap-4">
-          <div className="ab-fade-up min-w-0 flex-1">
-            <p className="max-w-[560px] text-copy text-muted">{t('marketplace.subtitle')}</p>
-          </div>
-          <div className="no-drag"><AppsConnectedLink /></div>
-        </div>
+        <PageBar>
+          <p className={cn(PAGE_SUBTITLE, 'flex-1')}>{t('marketplace.subtitle')}</p>
+          <AppsConnectedLink />
+        </PageBar>
         {/* the Marketplace's own pages */}
-        <nav aria-label={t('marketplace.pages')} className="no-drag relative mt-4 flex gap-1 border-b border-[var(--ab-hairline)]">
+        <nav aria-label={t('marketplace.pages')} className="no-drag relative flex gap-1 border-b border-[var(--ab-hairline)]">
           {TABS.map((x) => {
             const on = tab === x.id;
             return (

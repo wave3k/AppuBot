@@ -3,6 +3,7 @@
  * `/join/<room>` (AppuBot Connect) or straight to the gateway's SECURE_PATH (the same Wi-Fi). The hello, the Mac's
  * reply, then sealed messages: gateway sockets and HTTP requests, bodies a window at a time.
  */
+import { inflateRawSync } from 'node:zlib';
 import { WebSocket, type RawData } from 'ws';
 import {
   CHANNEL_ACK_EVERY,
@@ -109,13 +110,17 @@ export class TestPhone {
     }
   }
 
-  /** The next whole gateway frame on that socket. */
+  /** frames that came compressed (Msg.WS_ZTEXT), on any socket */
+  zframes = 0;
+
+  /** The next whole gateway frame on that socket (inflated when it came compressed). */
   async nextText(id: number, ms = 3000): Promise<string> {
     const parts: Uint8Array[] = [];
     for (;;) {
-      const m = await this.next((x) => x.id === id && (x.kind === Msg.WS_MORE || x.kind === Msg.WS_TEXT), ms);
+      const m = await this.next((x) => x.id === id && (x.kind === Msg.WS_MORE || x.kind === Msg.WS_TEXT || x.kind === Msg.WS_ZTEXT), ms);
       parts.push(m.payload);
       if (m.kind === Msg.WS_TEXT) return Buffer.concat(parts).toString('utf8');
+      if (m.kind === Msg.WS_ZTEXT) { this.zframes++; return inflateRawSync(Buffer.concat(parts)).toString('utf8'); }
     }
   }
 
@@ -130,8 +135,8 @@ export class TestPhone {
   }
 
   /** Open the gateway WebSocket as `id` and say hello with `token`: the hello frame's text. */
-  async openGateway(id: number, token: string, deviceId: string): Promise<string> {
-    this.send(Msg.WS_OPEN, id, jsonBytes({ path: '/ws' }));
+  async openGateway(id: number, token: string, deviceId: string, z = false): Promise<string> {
+    this.send(Msg.WS_OPEN, id, jsonBytes({ path: '/ws', ...(z ? { z: true } : {}) }));
     await this.next((m) => m.kind === Msg.WS_OPEN && m.id === id);
     this.sendText(id, JSON.stringify({ type: 'connect', token, device: { id: deviceId, name: 'iPhone', platform: 'ios', appVersion: '1' } }));
     return this.nextText(id);

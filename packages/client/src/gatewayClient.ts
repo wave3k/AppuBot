@@ -31,6 +31,8 @@ export interface GatewayClientOptions {
   callTimeoutMs?: number;
   /** a socket that hasn't said hello by then is dropped and retried (a dead address can hang a TCP connect for a minute) */
   connectTimeoutMs?: number;
+  /** what this client reads beyond GATEWAY_FEATURES (`IMAGE_LINKS_FEATURE`) */
+  features?: readonly string[];
   log?: (...args: unknown[]) => void;
 }
 
@@ -259,7 +261,7 @@ export class GatewayClient {
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'connect', protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, token: this.opts.token, device: this.opts.device,
-        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: GATEWAY_FEATURES,
+        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: [...GATEWAY_FEATURES, ...(this.opts.features ?? [])],
       }));
     };
     // a socket replaced by a new one may still deliver while it closes: its late events would be applied twice
@@ -292,8 +294,10 @@ export class GatewayClient {
     if (this.closedByUser) return;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.attempt++;
-    // ±25%: clients that lost their computer together (a relay restart) don't all come back in the same instant
-    const delay = Math.min(15_000, 500 * 2 ** Math.min(this.attempt, 5)) * (0.75 + Math.random() * 0.5);
+    // the first try after a drop goes almost at once (2026-12-13: it waited a second, most of a reconnect to a server far
+    // away); then the backoff. ±25% (the first: 100–250 ms): clients that lost their computer together (a relay
+    // restart) don't all come back in the same instant
+    const delay = this.attempt === 1 ? 100 + Math.random() * 150 : Math.min(15_000, 500 * 2 ** Math.min(this.attempt, 5)) * (0.75 + Math.random() * 0.5);
     this.setState('reconnecting', reason);
     this.reconnectTimer = setTimeout(() => this.open(), delay);
   }

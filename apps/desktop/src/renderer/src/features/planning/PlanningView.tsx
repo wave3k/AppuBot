@@ -17,6 +17,7 @@ import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../compone
 import { call, openThread } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
+import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 type Mode = 'month' | 'week';
 /** more runs than this in a day are one chip for the day */
@@ -142,15 +143,12 @@ export function PlanningView() {
 
   return (
     <div className="flex min-w-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-        <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 px-8 pt-2 pb-4">
-          <div className="ab-fade-up min-w-0 flex-1">
-            <p className="text-copy text-muted">{t('planning.subtitle')}</p>
-          </div>
-          <div className="no-drag flex items-center gap-2">
-            <Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('planning.new')}</Button>
-          </div>
-        </header>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* the subtitle and the new routine's button in the page's bar */}
+        <PageBar>
+          <p className={cn(PAGE_SUBTITLE, 'flex-1')}>{t('planning.subtitle')}</p>
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('planning.new')}</Button>
+        </PageBar>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 px-8 pb-3">
           <div className="flex items-center gap-1">
@@ -203,12 +201,14 @@ export function PlanningView() {
           </div>
         ) : null}
 
-        <div className="px-8 pb-16">
+        {/* only the calendar scrolls; the month and the filters stay over it */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-16 [scrollbar-gutter:stable]">
           {!routines.length ? (
             <EmptyState icon={CalendarClock} title={t('planning.empty')} body={t('planning.emptyHint')} className="py-20" action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('planning.new')}</Button>} />
           ) : (
-            <div className="overflow-hidden rounded-[18px] ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_2%,transparent)]">
-              <div className="grid grid-cols-7 border-b border-[var(--ab-hairline)]">
+            <div className="overflow-clip rounded-[18px] ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_2%,transparent)]">
+              {/* the days' names stay at the top while the weeks scroll */}
+              <div className="sticky top-0 z-[2] grid grid-cols-7 border-b border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_2%,var(--ab-content))]">
                 {weekdays.map((w, i) => <div key={i} className="px-3 py-2 text-note font-semibold tracking-wide text-muted uppercase">{w}</div>)}
               </div>
               <AnimatePresence mode="popLayout" initial={false} custom={dir}>

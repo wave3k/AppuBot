@@ -14,6 +14,7 @@ import { useT } from '../../lib/i18n';
 import { getLocale } from '@appubot/chat-core';
 import { UsageSection } from '../settings/sections/Usage';
 import '../settings/settings.css';
+import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 const EVERY_MS = 2000;
 const KEEP = 60;
@@ -118,10 +119,8 @@ export function UsageView() {
   const t = useT();
   return (
     <div className={cn('settings-sheet flex min-w-0 flex-1 flex-col overflow-y-auto bg-[var(--ab-content)] [scrollbar-gutter:stable]')}>
-      <header className="shrink-0 px-8 pt-2 pb-4">
-        <p className="ab-fade-up text-copy text-muted">{t('usagePage.subtitle')}</p>
-      </header>
-      <div className="settings-page mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 pb-12">
+      <PageBar><p className={PAGE_SUBTITLE}>{t('usagePage.subtitle')}</p></PageBar>
+      <div className="settings-page mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 pt-2 pb-12">
         <section className="flex flex-col gap-3">
           <h2 className="settings-section-title px-1">{t('usagePage.computer')}</h2>
           <ComputerNow />

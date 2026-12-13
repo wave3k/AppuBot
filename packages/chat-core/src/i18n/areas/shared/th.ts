@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': 'ถามก่อนเปลี่ยนแปลงทุกอย่าง',
   'shared.mode.editsDesc': 'แก้ไขไฟล์ได้เลย ส่วนอื่นถามก่อน',
   'shared.mode.autoDesc': 'ถามเฉพาะเมื่อไม่แน่ใจ',
-  'shared.mode.approvalDesc': 'ถามก่อนรันคำสั่ง',
+  'shared.mode.approvalDesc': "รันคำสั่งง่าย ๆ เอง ถามก่อนคำสั่งใหญ่",
   'shared.mode.bypassDesc': 'ไม่ถามเลย',
   'shared.effort.none': 'ไม่มี',
   'shared.effort.off': 'ปิด',

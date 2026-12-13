@@ -402,5 +402,6 @@ export const en = {
   'chat.slash.new': 'A new chat',
   'chat.slash.useSkill': 'Use the {name} skill:',
   'chat.mention.app': 'App',
+  'chat.mention.file': "File",
   'chat.tabs.open': 'Open a bot or a new chat',
 } as const;

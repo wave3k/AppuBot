@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': '新しいチャット',
   'chat.slash.useSkill': '{name} スキルを使って:',
   'chat.mention.app': 'アプリ',
+  'chat.mention.file': "ファイル",
   'chat.tabs.open': 'ボットか新しいチャットを開く',
 } satisfies Translation<typeof en>;

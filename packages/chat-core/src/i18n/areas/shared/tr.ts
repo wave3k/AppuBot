@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'Bir şeyi değiştirmeden önce sorar',
   'shared.mode.editsDesc': 'Dosyaları düzenler, gerisi için sorar',
   'shared.mode.autoDesc': 'Yalnızca emin değilse sorar',
-  'shared.mode.approvalDesc': 'Komut çalıştırmadan önce sorar',
+  'shared.mode.approvalDesc': "Basit komutları çalıştırır, büyükler için sorar",
   'shared.mode.bypassDesc': 'Asla sormaz',
   'shared.effort.none': 'Yok',
   'shared.effort.off': 'Kapalı',

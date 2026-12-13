@@ -259,4 +259,9 @@ export default {
   'sidebar.dropToPin': 'Letakkan di sini untuk menyematkan',
   'general.lightSubagents': 'Subagen ringan',
   'general.lightSubagents.desc': 'Subagen Claude Code berjalan di model kecil dan cepatnya (Haiku): menjawab lebih cepat dan memakai jauh lebih sedikit token. Mati: memakai model bot.',
+  'sidebar.sort': "Urutkan bot",
+  'sidebar.sort.manual': "Urutan manual",
+  'sidebar.sort.name': "Nama (A–Z)",
+  'sidebar.sort.recent': "Aktivitas terbaru",
+  'sidebar.sort.unread': "Belum dibaca dulu",
 } satisfies Translation<typeof en>;

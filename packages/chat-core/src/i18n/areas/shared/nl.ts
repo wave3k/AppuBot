@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'Vraagt voordat het iets verandert',
   'shared.mode.editsDesc': 'Bewerkt bestanden, vraagt voor de rest',
   'shared.mode.autoDesc': 'Vraagt alleen bij twijfel',
-  'shared.mode.approvalDesc': 'Vraagt voordat het opdrachten uitvoert',
+  'shared.mode.approvalDesc': "Voert eenvoudige opdrachten uit, vraagt vóór de grote",
   'shared.mode.bypassDesc': 'Vraagt nooit',
   'shared.effort.none': 'Geen',
   'shared.effort.off': 'Uit',

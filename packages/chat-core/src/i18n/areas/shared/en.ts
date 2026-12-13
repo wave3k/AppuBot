@@ -1347,7 +1347,7 @@ export const en = {
   'shared.mode.askDesc': 'Asks before it changes anything',
   'shared.mode.editsDesc': 'Edits files, asks before the rest',
   'shared.mode.autoDesc': 'Asks only when unsure',
-  'shared.mode.approvalDesc': 'Asks before running commands',
+  'shared.mode.approvalDesc': "Runs simple commands, asks before the big ones",
   'shared.mode.bypassDesc': 'Never asks',
   // a reasoning-effort level, named the same on every agent ("Opus · Medium")
   'shared.effort.none': 'None',

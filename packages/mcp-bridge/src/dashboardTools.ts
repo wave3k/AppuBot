@@ -28,7 +28,7 @@ const DATA_HELP = [
 
 export const DASHBOARD_TOOLS = {
   dashboard_list_cards: {
-    description: 'The cards on the user\'s Dashboard (a page of the AppuBot app any bot can add cards to): each card\'s id, kind, title, size and place, data, and its refresh with whether the user allowed it. Look before changing a card someone else made.',
+    description: 'The user\'s Dashboard (a part of the AppuBot app any bot can add cards to): its pages (the user\'s own, and bots\' own spaces), then each card\'s id, kind, title, page, size and place, data, and its refresh with whether the user allowed it. Look before changing a card someone else made.',
     input: z.object({}),
   },
   dashboard_set_card: {
@@ -38,6 +38,7 @@ export const DASHBOARD_TOOLS = {
       title: z.string().max(80).describe('A short title, e.g. "Open issues"'),
       kind: DashboardCardKind,
       data: z.record(z.string(), z.unknown()).describe('The card\'s data, shaped by its kind (see above)'),
+      page: z.string().max(60).optional().describe('The Dashboard page it goes on: a page\'s id or name from dashboard_list_cards, "mine" for your own page (made with your name if you have none), or a new name to make that page. Left out: a new card on the first page; a card you change stays where it is'),
       width: z.number().int().min(2).max(DASHBOARD_COLUMNS).optional().describe(`Columns of ${DASHBOARD_COLUMNS} (number 3, chart 6, kanban 8 if left out)`),
       height: z.number().int().min(2).max(DASHBOARD_ROWS_MAX).optional().describe('Rows (number 2, chart 4 if left out)'),
       refresh: z.object({
@@ -78,6 +79,7 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     const r = await call('agent.dashboard.set', {
       ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, data: a.data,
       ...(a.width !== undefined ? { w: a.width } : {}), ...(a.height !== undefined ? { h: a.height } : {}),
+      ...(a.page !== undefined ? { page: a.page } : {}),
       ...(refresh !== undefined ? { refresh } : {}),
       ...(a.network !== undefined ? { network: a.network } : {}),
     }) as { text: string };

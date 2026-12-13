@@ -259,4 +259,9 @@ export default {
   'sidebar.dropToPin': '여기에 놓아 고정',
   'general.lightSubagents': '가벼운 하위 에이전트',
   'general.lightSubagents.desc': 'Claude Code의 하위 에이전트가 작고 빠른 모델(Haiku)로 실행됩니다. 더 빨리 답하고 토큰을 훨씬 적게 씁니다. 끄면 봇의 모델을 사용합니다.',
+  'sidebar.sort': "봇 정렬",
+  'sidebar.sort.manual': "수동 순서",
+  'sidebar.sort.name': "이름 (A–Z)",
+  'sidebar.sort.recent': "최근 활동",
+  'sidebar.sort.unread': "읽지 않은 항목 먼저",
 } satisfies Translation<typeof en>;

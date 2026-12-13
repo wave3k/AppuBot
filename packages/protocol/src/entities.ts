@@ -254,6 +254,12 @@ export const BotSchema = z.object({
   /** unused for now (permissions follow the agent's own mode); kept so saved bots and older phones still parse */
   autoApprove: z.enum(['never', 'safe', 'always']).default('safe'),
   /**
+   * Whether it may run commands as root with sudo (`SudoAccess`): off (the default) it can't at all; `ask` waits for
+   * the person's yes before each sudo command, whatever its approval level; `trust` follows its level like any
+   * command. The password is the computer's (`sudo.setPassword`), handed to sudo by AppuBot only, never to the bot.
+   */
+  sudo: z.enum(['off', 'ask', 'trust']).optional(),
+  /**
    * Apps (Composio toolkit slugs) turned off for this bot. Apps are connected once for the whole Mac and every
    * connected app is on for every bot unless listed here, so a new connection starts on for all of them.
    */
@@ -308,6 +314,8 @@ export const BotSchema = z.object({
   updatedAt: Timestamp,
 });
 export type Bot = z.infer<typeof BotSchema>;
+/** a bot's sudo access (`Bot.sudo`; unset is off) */
+export type SudoAccess = NonNullable<Bot['sudo']>;
 
 /* ---------- threads & messages ---------- */
 export const ThreadStatus = z.enum(['idle', 'running', 'waiting', 'error']);
@@ -796,6 +804,8 @@ export const PermissionRequestSchema = z.object({
    * show the option as an ordinary allow.
    */
   purchase: z.boolean().optional(),
+  /** a command run as root (sudo): asked before each one for a bot whose sudo access is `ask`, whatever its level */
+  sudo: z.boolean().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 

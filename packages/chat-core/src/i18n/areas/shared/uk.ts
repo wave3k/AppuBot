@@ -1271,7 +1271,7 @@ export default {
   'shared.mode.askDesc': 'Питає, перш ніж щось змінити',
   'shared.mode.editsDesc': 'Редагує файли, про решту питає',
   'shared.mode.autoDesc': 'Питає лише за сумнівів',
-  'shared.mode.approvalDesc': 'Питає перед запуском команд',
+  'shared.mode.approvalDesc': "Прості команди запускає сам, про серйозні питає",
   'shared.mode.bypassDesc': 'Ніколи не питає',
   'shared.effort.none': 'Немає',
   'shared.effort.off': 'Вимкнено',

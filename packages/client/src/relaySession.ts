@@ -540,7 +540,8 @@ export class RelaySession {
     sock._id = id;
     this.sockets.set(id, sock);
     try {
-      this.sendSealed(Msg.WS_OPEN, id, jsonBytes({ path: sock.path }));
+      // `z`: this side reads compressed frames (Msg.WS_ZTEXT), where it can inflate them
+      this.sendSealed(Msg.WS_OPEN, id, jsonBytes({ path: sock.path, ...(channelInflate ? { z: true } : {}) }));
     } catch (e) {
       this.sockets.delete(id);
       sock._fail(e instanceof GatewayError ? e : new GatewayError('closed', String(e)));
@@ -622,9 +623,10 @@ export class RelaySession {
         break;
       }
       case Msg.WS_MORE:
-      case Msg.WS_TEXT: {
+      case Msg.WS_TEXT:
+      case Msg.WS_ZTEXT: {
         const sock = this.sockets.get(msg.id);
-        if (sock && !sock._piece(msg.payload, msg.kind === Msg.WS_TEXT)) this.fail(new GatewayError('closed', 'A message through AppuBot Connect was too large'));
+        if (sock && !sock._piece(msg.payload, msg.kind !== Msg.WS_MORE, msg.kind === Msg.WS_ZTEXT)) this.fail(new GatewayError('closed', 'A message through AppuBot Connect was too large'));
         break;
       }
       case Msg.WS_CLOSE: {
@@ -787,6 +789,40 @@ function lowerKeys(h: Record<string, string>): Record<string, string> {
 }
 
 /**
+ * How compressed frames (Msg.WS_ZTEXT) are inflated: raw DEFLATE to bytes, at most CHANNEL_MESSAGE_MAX of them, or null
+ * when they don't inflate. By default the platform's DecompressionStream (browsers, Electron, Node); a platform without
+ * it (React Native) has none, and its sockets don't ask for compressed frames. `setChannelInflate` puts another in.
+ */
+export type ChannelInflate = (data: Uint8Array) => Promise<Uint8Array | null> | Uint8Array | null;
+let channelInflate: ChannelInflate | null = typeof (globalThis as { DecompressionStream?: unknown }).DecompressionStream === 'function' ? streamInflate : null;
+export function setChannelInflate(fn: ChannelInflate | null): void { channelInflate = fn; }
+
+async function streamInflate(data: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const Ds = (globalThis as unknown as { DecompressionStream: new (f: string) => TransformStream<Uint8Array, Uint8Array> }).DecompressionStream;
+    const reader = new Blob([data as BlobPart]).stream().pipeThrough(new Ds('deflate-raw')).getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > CHANNEL_MESSAGE_MAX) { void reader.cancel(); return null; }
+      parts.push(value);
+    }
+    return concat(parts);
+  } catch {
+    return null;
+  }
+}
+
+async function inflateText(data: Uint8Array): Promise<string | null> {
+  if (!channelInflate) return null;
+  const out = await channelInflate(data);
+  return out ? bytesText(out) : null;
+}
+
+/**
  * A gateway WebSocket through a RelaySession: the part of the browser WebSocket API GatewayClient uses (the `on*`
  * handlers, `send`, `close`, `readyState`). Events arrive on later ticks, as a browser's do.
  */
@@ -835,19 +871,37 @@ export class RelaySocket implements WebSocketLike {
     this.onopen?.({ type: 'open' });
   }
 
-  /** @internal a frame from the gateway, or a piece of one (`last` false); false when it grows past CHANNEL_MESSAGE_MAX */
-  _piece(bytes: Uint8Array, last: boolean): boolean {
-    if (last && !this.parts) { this._text(bytesText(bytes)); return true; }
-    this.partBytes += bytes.length;
-    if (this.partBytes > CHANNEL_MESSAGE_MAX) return false;
-    (this.parts ??= []).push(bytes);
-    if (!last) return true;
-    const whole = concat(this.parts);
-    this.parts = null;
-    this.partBytes = 0;
-    this._text(bytesText(whole));
+  /**
+   * @internal a frame from the gateway, or a piece of one (`last` false); `z`: the whole frame is compressed
+   * (Msg.WS_ZTEXT). False when it grows past CHANNEL_MESSAGE_MAX. Frames reach `onmessage` in the order they came,
+   * the compressed ones once inflated (asynchronously where the inflater is).
+   */
+  _piece(bytes: Uint8Array, last: boolean, z = false): boolean {
+    let whole: Uint8Array;
+    if (last && !this.parts) whole = bytes;
+    else {
+      this.partBytes += bytes.length;
+      if (this.partBytes > CHANNEL_MESSAGE_MAX) return false;
+      (this.parts ??= []).push(bytes);
+      if (!last) return true;
+      whole = concat(this.parts);
+      this.parts = null;
+      this.partBytes = 0;
+    }
+    if (!z && !this.inflating) { this._text(bytesText(whole)); return true; }
+    // behind a frame being inflated, every frame waits its turn
+    this.queued++;
+    const run = async () => {
+      const text = z ? await inflateText(whole) : bytesText(whole);
+      if (text === null) { this._fail(new GatewayError('closed', 'A message through AppuBot Connect could not be read')); return; }
+      this._text(text);
+    };
+    this.inflating = (this.inflating ?? Promise.resolve()).then(run, run).finally(() => { if (--this.queued === 0) this.inflating = null; });
     return true;
   }
+  /** frames waiting behind one being inflated, in order */
+  private inflating: Promise<void> | null = null;
+  private queued = 0;
 
   /** @internal a frame from the gateway */
   _text(data: string): void {

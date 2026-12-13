@@ -147,7 +147,7 @@ const FULL = { id: 'bypassPermissions', name: 'Full access', description: 'Never
  * other tools too (computer use, but not running app tools, which acts in the user's accounts), so it still asks
  * before commands; Full access everything. Stored as Claude Code's ids, like Settings' default.
  */
-export const APPROVAL_MODES: readonly SessionMode[] = [ASK, EDITS, { ...AUTO, description: 'Asks before running commands' }, FULL];
+export const APPROVAL_MODES: readonly SessionMode[] = [ASK, EDITS, { ...AUTO, description: 'Runs simple commands, asks before the big ones' }, FULL];
 const PROVIDER_MODES: Record<string, SessionMode[]> = {
   'claude-code': [ASK, EDITS, AUTO, FULL],
   // codex-acp's own modes: read-only (asks to edit files or go online), workspace-write (edits its folder, asks

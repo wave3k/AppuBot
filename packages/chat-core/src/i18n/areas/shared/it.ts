@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'Chiede prima di cambiare qualsiasi cosa',
   'shared.mode.editsDesc': 'Modifica i file, chiede per il resto',
   'shared.mode.autoDesc': 'Chiede solo se ha dubbi',
-  'shared.mode.approvalDesc': 'Chiede prima di eseguire comandi',
+  'shared.mode.approvalDesc': "Esegue i comandi semplici, chiede prima di quelli grossi",
   'shared.mode.bypassDesc': 'Non chiede mai',
   'shared.effort.none': 'Nessuno',
   'shared.effort.off': 'Disattivato',

@@ -147,15 +147,49 @@ async function dbSig(path: string): Promise<string> {
   return main === '-' ? '' : `${main}|${await part(`${path}-wal`)}`;
 }
 
+/** a usage summary this recent is answered as it is (`UsageService.summary`) */
+const USAGE_FRESH_MS = 20_000;
+/** one this old at most is answered while the next is made */
+const USAGE_STALE_MS = 10 * 60_000;
+
 export class UsageService {
   private files = new Map<string, FileEntry>();
   /** which files each source had at its last scan */
   private sourceFiles = new Map<string, string[]>();
   private scanning: Promise<Source[]> | null = null;
 
+  /** each range and scope's last summary, and when it was made (`summary`) */
+  private made = new Map<string, { at: number; sum: Promise<UsageSummary> }>();
+
   constructor(private ctx: CoreCtx) {}
 
-  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now()): Promise<UsageSummary> {
+  /**
+   * The usage summary. One made in the last USAGE_FRESH_MS is answered as it is; an older one (up to USAGE_STALE_MS)
+   * is answered at once while a new one is made for the next ask (2026-12-13: a scan of a busy OpenCode's database
+   * took up to 10 s, every time the page opened, over a link far away). `now` given (tests): always made afresh.
+   */
+  async summary(range: UsageRange, scope: UsageScope = 'all', now?: number): Promise<UsageSummary> {
+    if (now !== undefined) return this.makeSummary(range, scope, now);
+    const key = `${range}:${scope}`;
+    const at = Date.now();
+    const last = this.made.get(key);
+    const fresh = () => {
+      const sum = this.makeSummary(range, scope, Date.now());
+      const entry = { at: Date.now(), sum };
+      this.made.set(key, entry);
+      sum.catch(() => { if (this.made.get(key) === entry) this.made.delete(key); });
+      return sum;
+    };
+    if (!last || at - last.at > USAGE_STALE_MS) return fresh();
+    if (at - last.at > USAGE_FRESH_MS) {
+      const old = last.sum;
+      void fresh().catch(() => undefined);
+      return old;
+    }
+    return last.sum;
+  }
+
+  private async makeSummary(range: UsageRange, scope: UsageScope, now: number): Promise<UsageSummary> {
     const sources = await this.scan(now);
     const files = this.files;
     const records = (dir: string): Iterable<UsageRecord> => {

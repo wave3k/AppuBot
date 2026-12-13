@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': '무엇이든 바꾸기 전에 물어봅니다',
   'shared.mode.editsDesc': '파일은 바로 편집하고 나머지는 물어봅니다',
   'shared.mode.autoDesc': '확실하지 않을 때만 물어봅니다',
-  'shared.mode.approvalDesc': '명령을 실행하기 전에 물어봅니다',
+  'shared.mode.approvalDesc': "간단한 명령은 실행하고 큰 명령은 물어봄",
   'shared.mode.bypassDesc': '묻지 않습니다',
   'shared.effort.none': '없음',
   'shared.effort.off': '끔',

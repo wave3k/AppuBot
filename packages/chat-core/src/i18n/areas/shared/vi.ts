@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': 'Hỏi trước khi thay đổi bất cứ gì',
   'shared.mode.editsDesc': 'Sửa tệp, hỏi trước phần còn lại',
   'shared.mode.autoDesc': 'Chỉ hỏi khi không chắc',
-  'shared.mode.approvalDesc': 'Hỏi trước khi chạy lệnh',
+  'shared.mode.approvalDesc': "Chạy lệnh đơn giản, hỏi trước lệnh lớn",
   'shared.mode.bypassDesc': 'Không bao giờ hỏi',
   'shared.effort.none': 'Không',
   'shared.effort.off': 'Tắt',

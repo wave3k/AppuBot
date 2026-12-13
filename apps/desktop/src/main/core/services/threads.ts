@@ -8,6 +8,7 @@ import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
+import { OFFLOAD_MIN_CHARS } from '../store';
 import { notFound } from '../util';
 
 /** The title a thread gets until its first message names it (older versions called it "New chat"). */
@@ -31,7 +32,33 @@ export interface CreateThreadOptions {
 }
 
 export class ThreadsService {
+  /** a message's picture already kept as a file for a client that reads links (`served`), by message and place */
+  private servedLinks = new Map<string, string>();
+
   constructor(private ctx: CoreCtx) {}
+
+  /**
+   * Messages as a client that reads picture links gets them (`IMAGE_LINKS_FEATURE`, 2026-12-13): a picture of a
+   * message's own of OFFLOAD_MIN_CHARS or more goes as a link to a file of it (made once, named by its bytes' hash, out
+   * of the Library), so a chat opens without the pictures' bytes; they come when shown. The thread keeps its pictures.
+   */
+  served(messages: Message[]): Message[] {
+    return messages.map((m) => {
+      if (!m.parts.some((p) => p.type === 'image' && !!p.data && p.data.length >= OFFLOAD_MIN_CHARS)) return m;
+      return {
+        ...m,
+        parts: m.parts.map((p, i): Part => {
+          if (p.type !== 'image' || !p.data || p.data.length < OFFLOAD_MIN_CHARS) return p;
+          const key = `${m.id}:${i}:${p.data.length}`;
+          const url = this.servedLinks.get(key) ?? this.ctx.s.files.storeToolImage(p.data, p.mimeType, m.threadId);
+          if (!url) return p;
+          if (this.servedLinks.size > 5000) this.servedLinks.clear();
+          this.servedLinks.set(key, url);
+          return { type: 'image', mimeType: p.mimeType, url };
+        }),
+      };
+    });
+  }
 
   private get store() { return this.ctx.store.threads; }
 

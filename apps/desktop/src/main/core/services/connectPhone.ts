@@ -4,8 +4,9 @@
  * on a socket. `ConnectService` (connect.ts, which tells the whole story) owns the relay socket and the streams.
  */
 import { randomBytes } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
 import { WebSocket, type RawData } from 'ws';
-import { CHANNEL_ACK_EVERY, CHANNEL_CHUNK, CHANNEL_MESSAGE_MAX, CHANNEL_VERSION, CHANNEL_WINDOW, CONNECT_PEER_HEADER, Msg, SECURE_PEER_HEADER, acceptHello, ackPayload, addressKey, jsonBytes, parseAck, parseJsonBytes, versionReply, type ChannelMessage, type HttpRequestHead, type MsgKind, type SecureChannel, type WsOpenHead } from '@appubot/protocol';
+import { CHANNEL_ACK_EVERY, CHANNEL_CHUNK, CHANNEL_MESSAGE_MAX, CHANNEL_VERSION, CHANNEL_Z_MIN, CHANNEL_WINDOW, CONNECT_PEER_HEADER, Msg, SECURE_PEER_HEADER, acceptHello, ackPayload, addressKey, jsonBytes, parseAck, parseJsonBytes, versionReply, type ChannelMessage, type HttpRequestHead, type MsgKind, type SecureChannel, type WsOpenHead } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 import type { ConnectService } from './connect';
@@ -56,11 +57,14 @@ interface StreamSink {
   end(tell: boolean): void;
 }
 
+/** zlib's level for a phone's frames: most of level 9's gain at a fraction of its time */
+const Z_LEVEL = 4;
 /**
  * A gateway WebSocket for a phone, and the pieces of a long frame from the phone so far. `greeted`: the gateway's first
  * frame (the sign-in's answer) has gone to the phone, so it may be paused (`paused`) while the phone's side catches up.
+ * `z`: the phone reads compressed frames on it (its WS_OPEN said so).
  */
-interface PhoneSocket { ws: WebSocket; parts: Uint8Array[] | null; size: number; greeted: boolean; paused: boolean }
+interface PhoneSocket { ws: WebSocket; parts: Uint8Array[] | null; size: number; greeted: boolean; paused: boolean; z: boolean }
 
 /** One answer-body piece waiting its turn: `run` seals and sends it; what it throws goes to its own sender (`fail`). */
 interface BulkJob { run: () => void; done: (sent: boolean) => void; fail: (e: unknown) => void }
@@ -368,7 +372,7 @@ export class PhoneStream {
       return;
     }
     const ws = new WebSocket(`ws://${this.base}${head.path}`, { headers: { [this.peerHeader]: this.ip, [STREAM_TAG_HEADER]: this.tag } });
-    const s: PhoneSocket = { ws, parts: null, size: 0, greeted: false, paused: false };
+    const s: PhoneSocket = { ws, parts: null, size: 0, greeted: false, paused: false, z: head.z === true };
     this.sockets.set(id, s);
     // read from the start, backlog or not: the answer to its sign-in must reach the phone (paused only after it)
     ws.on('open', () => this.guard(() => this.send(Msg.WS_OPEN, id)));
@@ -415,9 +419,13 @@ export class PhoneStream {
   private gatewayText(id: number, s: PhoneSocket, bytes: Uint8Array): void {
     if (this.sockets.get(id) !== s) return;
     if (bytes.length > CHANNEL_MESSAGE_MAX) { try { s.ws.close(1009, 'message too big'); } catch { /* ignore */ } return; }
+    // a long frame to a phone that reads them goes compressed (2026-12-13: a chat's history, the hello's snapshot), in
+    // order with the rest: compressed here and now, a few ms for a MB of JSON
+    const packed = s.z && bytes.length >= CHANNEL_Z_MIN ? deflateRawSync(bytes, { level: Z_LEVEL }) : null;
+    const out = packed && packed.length < bytes.length * 0.9 ? packed : bytes;
     let at = 0;
-    for (; bytes.length - at > CHANNEL_CHUNK; at += CHANNEL_CHUNK) this.send(Msg.WS_MORE, id, bytes.subarray(at, at + CHANNEL_CHUNK));
-    this.send(Msg.WS_TEXT, id, at ? bytes.subarray(at) : bytes);
+    for (; out.length - at > CHANNEL_CHUNK; at += CHANNEL_CHUNK) this.send(Msg.WS_MORE, id, out.subarray(at, at + CHANNEL_CHUNK));
+    this.send(out === bytes ? Msg.WS_TEXT : Msg.WS_ZTEXT, id, at ? out.subarray(at) : out);
     s.greeted = true;
     this.watchBacklog();
   }

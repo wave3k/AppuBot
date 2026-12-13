@@ -260,4 +260,9 @@ export default {
   'sidebar.dropToPin': 'Solte aqui para fixar',
   'general.lightSubagents': 'Subagentes leves',
   'general.lightSubagents.desc': 'Os subagentes do Claude Code rodam no modelo pequeno e rápido dele (Haiku): respondem antes e gastam muito menos tokens. Desligado: usam o modelo do bot.',
+  'sidebar.sort': "Ordenar bots",
+  'sidebar.sort.manual': "Ordem manual",
+  'sidebar.sort.name': "Nome (A–Z)",
+  'sidebar.sort.recent': "Atividade recente",
+  'sidebar.sort.unread': "Não lidos primeiro",
 } satisfies Translation<typeof en>;

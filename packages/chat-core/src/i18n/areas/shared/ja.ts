@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': '変更する前に毎回確認します',
   'shared.mode.editsDesc': 'ファイルは編集し、それ以外は確認します',
   'shared.mode.autoDesc': '迷ったときだけ確認します',
-  'shared.mode.approvalDesc': 'コマンドの実行前に確認します',
+  'shared.mode.approvalDesc': "簡単なコマンドは実行し、大きなものは確認",
   'shared.mode.bypassDesc': '確認しません',
   'shared.effort.none': 'なし',
   'shared.effort.off': 'オフ',

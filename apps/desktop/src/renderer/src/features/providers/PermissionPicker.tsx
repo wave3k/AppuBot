@@ -13,7 +13,7 @@ import { CHROME_TRIGGER, FIELD_TRIGGER } from './ModelPicker';
 import { useChoices } from './useChoices';
 import { t, useT } from '../../lib/i18n';
 
-const LEVEL_ICON: Record<ApprovalLevel, IconComponent> = { ask: ShieldQuestion, edits: Pencil, auto: Sparkles, full: Zap };
+export const LEVEL_ICON: Record<ApprovalLevel, IconComponent> = { ask: ShieldQuestion, edits: Pencil, auto: Sparkles, full: Zap };
 /** before the agent has said which modes it has */
 const LEVEL_FALLBACK = { ask: 'shared.mode.ask', edits: 'shared.mode.edits', auto: 'shared.mode.auto', full: 'shared.mode.bypass' } as const;
 

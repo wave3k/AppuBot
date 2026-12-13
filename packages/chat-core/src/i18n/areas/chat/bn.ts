@@ -401,5 +401,6 @@ export default {
   'chat.slash.new': 'নতুন চ্যাট',
   'chat.slash.useSkill': '{name} স্কিলটি ব্যবহার করো:',
   'chat.mention.app': 'অ্যাপ',
+  'chat.mention.file': "ফাইল",
   'chat.tabs.open': 'একটি বট বা নতুন চ্যাট খুলুন',
 } satisfies Translation<typeof en>;

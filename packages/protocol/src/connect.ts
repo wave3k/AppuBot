@@ -215,7 +215,16 @@ export const Msg = {
   HTTP_ACK: 13,
   /** phone → Mac: stop that request (aborted, timed out, too big); nothing more comes for it */
   HTTP_CANCEL: 14,
+  /**
+   * Mac → phone: like WS_TEXT, the frame's last piece, but the whole frame (its WS_MORE pieces, then this one) is the
+   * text compressed with raw DEFLATE (RFC 1951). Only on a socket whose WS_OPEN said `z` (the phone reads it), and only
+   * for a frame of CHANNEL_Z_MIN bytes or more (2026-12-13: a chat's history is JSON, 3 to 10 times smaller so; the
+   * channel's own bytes don't shrink once sealed).
+   */
+  WS_ZTEXT: 15,
 } as const;
+/** a gateway frame at least this long goes compressed to a phone that reads it (`Msg.WS_ZTEXT`) */
+export const CHANNEL_Z_MIN = 1024;
 export type MsgKind = (typeof Msg)[keyof typeof Msg];
 
 export interface ChannelMessage { kind: MsgKind; id: number; payload: Uint8Array }
@@ -523,7 +532,8 @@ export function chunks(body: Uint8Array): Uint8Array[] {
 /** HTTP heads as they cross the channel. */
 export interface HttpRequestHead { method: string; path: string; headers: Record<string, string> }
 export interface HttpResponseHead { status: number; headers: Record<string, string> }
-export interface WsOpenHead { path: string }
+/** `z`: this side reads `Msg.WS_ZTEXT` on the socket (absent from phones that predate it) */
+export interface WsOpenHead { path: string; z?: boolean }
 export interface WsCloseInfo { code: number; reason: string }
 
 /* ---------- relay ↔ Mac framing ----------

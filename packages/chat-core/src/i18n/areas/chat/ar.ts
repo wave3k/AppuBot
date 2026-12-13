@@ -421,5 +421,6 @@ export default {
   'chat.slash.new': 'محادثة جديدة',
   'chat.slash.useSkill': 'استخدم مهارة {name}:',
   'chat.mention.app': 'تطبيق',
+  'chat.mention.file': "ملف",
   'chat.tabs.open': 'افتح بوتًا أو محادثة جديدة',
 } satisfies Translation<typeof en>;

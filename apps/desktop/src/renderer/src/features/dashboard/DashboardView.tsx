@@ -4,7 +4,7 @@
 // data with Allow and Don't allow; only this computer's own window can allow it.
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { DashboardCardSchema, isSelfHostedTarget, type Dashboard, type DashboardCard, type GridBox } from '@appubot/protocol';
-import { ExternalLink, Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
+import { ArrowRight, ExternalLink, Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Badge, Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
@@ -18,6 +18,8 @@ import { reloadCard } from './cardFrame';
 import { useSize } from './charts';
 import { GAP_PX, ROW_PX, STACK_BELOW_PX, boardHeight, boxRect, columnWidth, movedBox, previewLayout, resizedBox, sameLayout } from './dashboardLayout';
 import './dashboard.css';
+import { PageBar } from '../../components/layout/PageHeader';
+import { PageTabs, PagesContext, cardPage, pagesOf, useCurrentPage, usePages } from './DashboardPages';
 
 const KEY = 'dashboard';
 /** a press that moves less than this is not a drag */
@@ -39,16 +41,22 @@ export function DashboardView({ standalone = false }: { standalone?: boolean }) 
     const l = useCloudLink.getState();
     void native().openDashboard?.(l.computer === 'cloud' ? { computer: 'cloud', ...(l.team ? { team: l.team } : {}) } : { computer: 'local' });
   };
+  const pages = pagesOf(data);
+  const [page, pick] = useCurrentPage(pages);
+  const shown = useMemo(() => cards.filter((c) => cardPage(c, pages) === page.id), [cards, pages, page.id]);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
+      {/* the pages as tabs in the page's bar, and the window button at its end */}
+      <PageBar>
+        <PageTabs pages={pages} current={page} onPick={pick} />
+        <span className="flex-1" />
+        {canWindow ? <Button size="sm" variant="ghost" icon={ExternalLink} onClick={openWindow}>{t('dashboard.openWindow')}</Button> : null}
+      </PageBar>
       <div className="dash-board min-h-0 flex-1 overflow-y-auto pb-16">
-        <div className="mx-auto w-full max-w-[1180px] px-6 pt-1">
-          {canWindow ? (
-            <div className="mb-2 flex justify-end">
-              <Button size="sm" variant="ghost" icon={ExternalLink} onClick={openWindow}>{t('dashboard.openWindow')}</Button>
-            </div>
-          ) : null}
-          {cards.length ? <Board cards={cards} /> : data || failed ? <EmptyState icon={LayoutDashboard} title={t('dashboard.empty')} className="py-28" /> : null}
+        <div className="mx-auto w-full max-w-[1180px] px-6 pt-2">
+          <PagesContext.Provider value={{ pages, current: page.id }}>
+            {shown.length ? <Board key={page.id} cards={shown} /> : data || failed ? <EmptyState icon={LayoutDashboard} title={t(cards.length ? 'dashboard.pages.empty' : 'dashboard.empty')} className="py-28" /> : null}
+          </PagesContext.Provider>
         </div>
       </div>
     </div>
@@ -127,6 +135,8 @@ function CardFrame({ card, style, stacked, lifted, onMove, onResize }: {
 }) {
   const t = useT();
   const asking = !!card.source && !card.source.allowed;
+  const { pages, current } = usePages();
+  const others = pages.filter((p) => p.id !== current);
   return (
     <section aria-label={card.title} className={cn('dash-card squircle group/card flex min-w-0 flex-col', stacked ? 'relative' : 'absolute', lifted && 'dash-lifted')} style={style}>
       <header onPointerDown={onMove} className={cn('flex h-10 shrink-0 items-center gap-1.5 ps-3.5 pe-1.5', !stacked && 'cursor-grab active:cursor-grabbing')}>
@@ -149,6 +159,8 @@ function CardFrame({ card, style, stacked, lifted, onMove, onResize }: {
         <Menu
           items={[
             ...(card.source?.allowed ? [{ label: t('dashboard.refresh'), icon: RefreshCw, onSelect: () => keep(rpc('dashboard.refresh', { id: card.id })) }] : []),
+            // to another page of the Dashboard
+            ...(others.length ? [{ label: t('dashboard.pages.moveTo'), icon: ArrowRight, onSelect: () => undefined, items: others.map((p) => ({ label: p.name || t('nav.page.dashboard'), onSelect: () => keep(rpc('dashboard.moveCard', { id: card.id, pageId: p.id })) })) }] : []),
             { label: t('dashboard.remove'), icon: Trash2, danger: true, onSelect: () => keep(rpc('dashboard.remove', { id: card.id })) },
           ]}
           trigger={(p) => (

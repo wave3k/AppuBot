@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': '새 채팅',
   'chat.slash.useSkill': '{name} 스킬을 사용해:',
   'chat.mention.app': '앱',
+  'chat.mention.file': "파일",
   'chat.tabs.open': '봇이나 새 채팅 열기',
 } satisfies Translation<typeof en>;

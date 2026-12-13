@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': 'Cuộc trò chuyện mới',
   'chat.slash.useSkill': 'Dùng kỹ năng {name}:',
   'chat.mention.app': 'Ứng dụng',
+  'chat.mention.file': "Tệp",
   'chat.tabs.open': 'Mở một bot hoặc cuộc trò chuyện mới',
 } satisfies Translation<typeof en>;

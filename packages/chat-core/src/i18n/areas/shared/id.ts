@@ -1058,7 +1058,7 @@ export default {
   'shared.mode.askDesc': 'Bertanya sebelum mengubah apa pun',
   'shared.mode.editsDesc': 'Mengedit file, bertanya untuk sisanya',
   'shared.mode.autoDesc': 'Bertanya hanya saat ragu',
-  'shared.mode.approvalDesc': 'Bertanya sebelum menjalankan perintah',
+  'shared.mode.approvalDesc': "Menjalankan perintah sederhana, bertanya sebelum yang besar",
   'shared.mode.bypassDesc': 'Tidak pernah bertanya',
   'shared.effort.none': 'Tidak ada',
   'shared.effort.off': 'Mati',

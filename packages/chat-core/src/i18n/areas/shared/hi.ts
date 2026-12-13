@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'कुछ भी बदलने से पहले पूछता है',
   'shared.mode.editsDesc': 'फ़ाइलें संपादित करता है, बाकी के लिए पूछता है',
   'shared.mode.autoDesc': 'सिर्फ़ संदेह होने पर पूछता है',
-  'shared.mode.approvalDesc': 'कमांड चलाने से पहले पूछता है',
+  'shared.mode.approvalDesc': "सरल कमांड चलाता है, बड़ी से पहले पूछता है",
   'shared.mode.bypassDesc': 'कभी नहीं पूछता',
   'shared.effort.none': 'कोई नहीं',
   'shared.effort.off': 'बंद',

@@ -259,4 +259,9 @@ export default {
   'sidebar.dropToPin': 'วางที่นี่เพื่อปักหมุด',
   'general.lightSubagents': 'เอเจนต์ย่อยแบบเบา',
   'general.lightSubagents.desc': 'เอเจนต์ย่อยของ Claude Code ทำงานบนโมเดลขนาดเล็กที่เร็ว (Haiku): ตอบเร็วขึ้นและใช้โทเค็นน้อยลงมาก ปิด: ใช้โมเดลของบอท',
+  'sidebar.sort': "เรียงบอท",
+  'sidebar.sort.manual': "เรียงเอง",
+  'sidebar.sort.name': "ชื่อ (A–Z)",
+  'sidebar.sort.recent': "กิจกรรมล่าสุด",
+  'sidebar.sort.unread': "ยังไม่อ่านก่อน",
 } satisfies Translation<typeof en>;

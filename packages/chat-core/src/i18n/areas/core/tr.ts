@@ -260,4 +260,9 @@ export default {
   'sidebar.dropToPin': 'Sabitlemek için buraya bırakın',
   'general.lightSubagents': 'Hafif alt ajanlar',
   'general.lightSubagents.desc': 'Claude Code\'un alt ajanları küçük ve hızlı modelinde (Haiku) çalışır: daha çabuk yanıt verir ve çok daha az token harcar. Kapalı: botun modelini kullanırlar.',
+  'sidebar.sort': "Botları sırala",
+  'sidebar.sort.manual': "Elle sıralama",
+  'sidebar.sort.name': "Ad (A–Z)",
+  'sidebar.sort.recent': "Son etkinlik",
+  'sidebar.sort.unread': "Önce okunmamışlar",
 } satisfies Translation<typeof en>;

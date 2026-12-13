@@ -401,5 +401,6 @@ export default {
   'chat.slash.new': 'नई चैट',
   'chat.slash.useSkill': '{name} स्किल इस्तेमाल करो:',
   'chat.mention.app': 'ऐप',
+  'chat.mention.file': "फ़ाइल",
   'chat.tabs.open': 'कोई बॉट या नई चैट खोलें',
 } satisfies Translation<typeof en>;

@@ -260,4 +260,9 @@ export default {
   'sidebar.dropToPin': 'Zet hier neer om vast te pinnen',
   'general.lightSubagents': 'Lichte subagenten',
   'general.lightSubagents.desc': 'De subagenten van Claude Code draaien op het kleine, snelle model (Haiku): ze antwoorden sneller en kosten veel minder tokens. Uit: ze gebruiken het model van de bot.',
+  'sidebar.sort': "Bots sorteren",
+  'sidebar.sort.manual': "Handmatige volgorde",
+  'sidebar.sort.name': "Naam (A–Z)",
+  'sidebar.sort.recent': "Recente activiteit",
+  'sidebar.sort.unread': "Ongelezen eerst",
 } satisfies Translation<typeof en>;

@@ -225,6 +225,67 @@ export function commandOfInput(input: unknown): string | undefined {
   return undefined;
 }
 
+/* ---------- sudo and simple commands ---------- */
+
+/** Programs that run a command as another user (root): what a bot's `sudo` access decides. */
+const ROOT_RUNNERS = /(?:^|[\s;&|(`'"]|\$\()(?:\/[\w./-]*\/)?(?:sudo|doas|pkexec|run0|su)(?=$|[\s;&|)`'"])/;
+
+/**
+ * Whether `command` runs something as root (sudo, doas, pkexec, run0, su), anywhere in it: in a pipe, after `&&`, in
+ * `bash -c "…"`. Read from the text, so a quoted mention counts too (it errs on asking).
+ */
+export function usesSudo(command: string | undefined): boolean {
+  return !!command && ROOT_RUNNERS.test(command);
+}
+
+/** Commands that only look: Auto runs them without asking (`isSimpleCommand`). */
+const LOOKING = new Set([
+  'ls', 'll', 'la', 'dir', 'pwd', 'cd', 'echo', 'printf', 'cat', 'bat', 'head', 'tail', 'less', 'more', 'wc', 'nl', 'grep', 'egrep', 'fgrep', 'rg', 'ag',
+  'fd', 'tree', 'file', 'stat', 'du', 'df', 'free', 'uptime', 'uname', 'hostname', 'whoami', 'id', 'groups', 'date', 'cal', 'which', 'whereis', 'type',
+  'realpath', 'readlink', 'basename', 'dirname', 'sort', 'uniq', 'cut', 'tr', 'column', 'diff', 'cmp', 'comm', 'jq', 'yq', 'md5sum',
+  'sha1sum', 'sha256sum', 'shasum', 'ps', 'pgrep', 'top', 'lsof', 'env', 'printenv', 'true', 'false', 'test', '[', 'sleep', 'seq', 'expr', 'bc',
+  'nproc', 'lscpu', 'lsblk', 'ss', 'netstat', 'ping', 'dig', 'nslookup', 'host', 'journalctl', 'tldr', 'man',
+]);
+/** `git` verbs that only look. */
+const GIT_LOOKING = new Set(['status', 'log', 'diff', 'show', 'branch', 'remote', 'rev-parse', 'ls-files', 'blame', 'describe', 'shortlog', 'tag', 'grep', 'reflog']);
+/** `git` verbs that make something when given a name (`git branch new`): looking only bare */
+const GIT_BARE = new Set(['branch', 'remote', 'tag']);
+/** a program's version or help: looking too (`node -v`, `python3 --version`) */
+const ASKS_VERSION = /^(?:-v|-V|--version|version|-h|--help|help)$/;
+
+/**
+ * Whether `command` only looks (lists, reads, searches, shows git's state, a version): what Auto runs without asking.
+ * Anything else (installing, writing, deleting, moving, sending, running a script, sudo, writing to a file with `>`)
+ * asks. A word this doesn't know asks.
+ */
+export function isSimpleCommand(command: string | undefined): boolean {
+  if (!command?.trim() || usesSudo(command)) return false;
+  // writing into a file (`> out`, `>> log`, `tee`); `2>&1` and `> /dev/null` write nothing
+  if (/(?:^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null)\S/.test(command.replace(/\d?>{1,2}\s*\/dev\/null|\d?>&\d/g, ''))) return false;
+  if (/\$\(|`/.test(command)) return false;
+  const all = commandsOf(command);
+  if (!all.length) return false;
+  return all.every((words) => {
+    const w = words.filter((x, i) => i > 0 || !/^[A-Za-z_][A-Za-z0-9_]*=/.test(x));
+    const name = (w[0] ?? '').split('/').pop()!.toLowerCase();
+    if (!name) return true;
+    if (name === 'git') {
+      const args = w.slice(1).filter((x) => !x.startsWith('-'));
+      const verb = args[0] ?? '';
+      return GIT_LOOKING.has(verb) && (!GIT_BARE.has(verb) || args.length === 1) && !w.some((x) => /^(-d|-D|--delete|-m|-M|-c|-C|--force)$/.test(x));
+    }
+    if (name === 'find') return !w.some((x) => /^-(delete|exec|execdir|ok|okdir|fprint|fprintf|fls)$/.test(x));
+    if (name === 'sed') return !w.some((x) => /^(-i|--in-place)/.test(x));
+    if (name === 'sort') return !w.some((x) => /^(-o|--output)/.test(x));
+    if (name === 'journalctl') return !w.some((x) => /^--(vacuum|rotate|flush|sync)/.test(x));
+    // `env` alone lists; `env X=1 cmd` runs cmd. `command -v x` looks; `command x` runs x
+    if (name === 'env') return w.length === 1;
+    if (name === 'command') return w[1] === '-v' || w[1] === '-V';
+    if (w.length === 2 && ASKS_VERSION.test(w[1]!)) return true;
+    return LOOKING.has(name);
+  });
+}
+
 /* ---------- the purchase gate ---------- */
 
 const PURCHASE = [

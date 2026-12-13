@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
+import { FLOOR_TEXT, approvalLevel, commandOfInput, isSimpleCommand, levelAtLeast, neverAllowed, usesSudo, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, ecoActive, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, cutText, FORWARD_TEXT_MAX, messageExcerpt, messageWords, namedTeammates, renderForwardNote, renderMentionNote, renderReplyNote, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -220,15 +220,22 @@ const EDIT_KINDS: ReadonlySet<string> = new Set(['edit', 'move']);
  * and Codex ask only what their own mode asks: there a level answers only once the person moves it mid-turn (a file
  * edit at Edits or above, anything at Full access).
  */
-export function levelAllows(level: ApprovalLevel, kind: string, bridgeTool: string | undefined, generic: boolean): boolean {
+export function levelAllows(level: ApprovalLevel, kind: string, bridgeTool: string | undefined, generic: boolean, command?: string): boolean {
   if (level === 'full') return true;
   if (!generic) return levelAtLeast(level, 'edits') && EDIT_KINDS.has(kind);
   if (APPROVED_KINDS.has(kind)) return true;
   if (levelAtLeast(level, 'edits') && EDIT_KINDS.has(kind)) return true;
   if (level !== 'auto') return false;
+  // Auto runs the simple commands (listing, reading, searching, git's state) and asks before the big ones (2026-12-13)
+  if (command !== undefined) return isSimpleCommand(command);
   // never a deletion: Auto lets AppuBot's own tools through, but destroying files always waits for the person
   return kind !== 'delete' && (!!bridgeTool && !actsInAccounts(bridgeTool));
 }
+/** agents that read an attached document (a PDF, a spreadsheet) through their own model's support for it (`buildBlocks`) */
+const READS_DOCUMENTS: ReadonlySet<string> = new Set(['claude-code', 'codex']);
+/** a file the agent may take as text */
+const isTextFile = (mimeType: string, name: string): boolean =>
+  /^text\/|^application\/(json|xml|javascript|x-yaml|yaml|toml|x-sh|sql|csv)/.test(mimeType) || /\.(txt|md|csv|tsv|json|ya?ml|toml|xml|html?|css|js|ts|py|sh|sql|log|ini|conf)$/i.test(name);
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
 /** A thread quiet this long has its idle agent asked what to remember (`CoreDeps.memoryIdleSaveMs` in tests)... */
@@ -591,7 +598,7 @@ export class ChatService {
     let taken = false;
     // a job is in hand (not the bot's own opening line, which just gives way to what the user wrote)
     const midJob = !!job.fresh && !run.job?.opener;
-    const blocks = this.buildBlocks(midJob ? { ...job, preface: job.preface ? `${MID_JOB_HINT}\n${job.preface}` : MID_JOB_HINT } : job);
+    const blocks = this.buildBlocks(midJob ? { ...job, preface: job.preface ? `${MID_JOB_HINT}\n${job.preface}` : MID_JOB_HINT } : job, this.ctx.s.threads.get(run.threadId)?.providerId);
     try { taken = await this.ctx.runtime.steer(run.sessionId!, blocks); } catch (e) { this.ctx.log.warn('steering failed', errMsg(e)); }
     const i = run.queue.indexOf(job);
     // not taken by an agent that can't take messages mid-turn (Cursor, Grok, Copilot): the message waits for the turn to
@@ -912,7 +919,7 @@ export class ChatService {
       // back on its own model once that can answer again, or straight to a backup while it can't
       await this.toAnsweringModel(run);
       // read once: it takes the reactions waiting to be heard, and a backup taking over is given the same message
-      const base = this.buildBlocks(job);
+      const base = this.buildBlocks(job, this.ctx.s.threads.get(run.threadId)?.providerId);
       let result: { stopReason: string } | undefined;
       let retried = false;
       for (;;) {
@@ -1188,7 +1195,14 @@ export class ChatService {
     return true;
   }
 
-  private buildBlocks(job: Job): PromptBlock[] {
+  /**
+   * `providerId`: the agent it goes to. Claude Code and Codex read an attached document (a PDF…) as their model takes
+   * it; another agent (OpenCode) puts its bytes in the model's request as they are, which a model that doesn't read
+   * that type refuses, and the chat's every turn after with it (2026-12-13: "Invalid input" from a PDF on OpenCode). So
+   * to the others only text files and pictures go as attachments; the rest is a path in the inbox the bot reads.
+   */
+  private buildBlocks(job: Job, providerId?: string): PromptBlock[] {
+    const ownReader = !providerId || READS_DOCUMENTS.has(providerBase(providerId));
     const blocks: PromptBlock[] = [];
     let text = job.text;
     if (job.attachments.length) {
@@ -1197,6 +1211,8 @@ export class ChatService {
       // the agent can't listen to a file by itself: the bridge hears it on this computer
       const sound = job.attachments.filter(isSound).map((a) => a.path ?? a.storedPath);
       if (sound.length) text += ` (audio: use transcribe_audio to hear ${sound.join(', ')})`;
+      const read = job.attachments.filter((a) => !ownReader && !isSound(a) && !isTextFile(a.mimeType, a.name) && !AGENT_IMAGE_TYPES.test(a.mimeType)).map((a) => a.path ?? a.storedPath);
+      if (read.length) text += ` (open ${read.join(', ')} yourself with your tools, e.g. pdftotext for a PDF)`;
     }
     if (!text.trim() && job.images.length) text = '(see the attached image)';
     if (text && job.spoken) text = `${VOICE_TURN_HINT}\n${text}`;
@@ -1208,7 +1224,7 @@ export class ChatService {
     for (const img of job.images) blocks.push({ type: 'image', mimeType: img.mimeType, data: img.data });
     for (const a of job.attachments) {
       const p = a.path ?? a.storedPath;
-      blocks.push({ type: 'resource_link', uri: pathToFileURL(p).href, name: a.name, mimeType: a.mimeType, size: a.size });
+      if (ownReader || isTextFile(a.mimeType, a.name) || AGENT_IMAGE_TYPES.test(a.mimeType)) blocks.push({ type: 'resource_link', uri: pathToFileURL(p).href, name: a.name, mimeType: a.mimeType, size: a.size });
       // an attached picture (a photo from Telegram…) is also shown to the agent, as a pasted one is
       if (AGENT_IMAGE_TYPES.test(a.mimeType) && a.size <= IMAGE_SOURCE_MAX) {
         const img = this.inlineImage(a);
@@ -1260,6 +1276,8 @@ export class ChatService {
     const nothingNew = run.job?.via === 'routine' && !!run.job.userMsg && !run.earlier?.length && isNothingNewRun(run.job.userMsg, [msg]);
     this.ctx.bus.emit('message.completed', { threadId: msg.threadId, messageId: msg.id, status, stopReason, error, ...(nothingNew ? { nothingNew: true } : {}), ...(msg.followUps ? { followUps: [...msg.followUps] } : {}) });
     for (const [id, p] of this.pending) if (p.req.threadId === run.threadId) this.resolvePermission(id, null, 'turn-ended');
+    // a yes to sudo lasts its turn at most
+    this.ctx.s.sudo?.endTurn(run.threadId);
 
     const threads = this.ctx.s.threads;
     const thread = threads.get(run.threadId);
@@ -1414,7 +1432,8 @@ export class ChatService {
       mcpServers: [mcp],
       // AppuBot's floor before each of Claude Code's shell commands, at every mode (`floorHook.ts` in the bridge)
       floorHook: floorHookCommand(this.ctx.deps.bridgeLauncher ?? defaultBridgeLauncher(), this.ctx.paths.bridgePath),
-      env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
+      // a bot with sudo: AppuBot's sudo first on its PATH, which gets the password from AppuBot (SudoService)
+      env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id, ...this.ctx.s.sudo?.envFor(bot, token) },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
@@ -2554,10 +2573,18 @@ export class ChatService {
       this.refuseFloor(thread, bot.name, floor, ask.toolCallId);
       return Promise.resolve(pickReject(ask.options) ?? null);
     }
+    // sudo (`Bot.sudo`): a bot without it is refused at once; at `ask` each command with sudo waits for the person,
+    // whatever the level, and their yes lets its sudo have the password (SudoService)
+    const command = commandOfInput(ask.rawInput);
+    const sudo = usesSudo(command) ? (bot.sudo ?? 'off') : undefined;
+    if (sudo === 'off') {
+      this.ctx.log.info(`thread ${thread.id}: refused sudo, which ${bot.name} doesn't have`);
+      return Promise.resolve(pickReject(ask.options) ?? null);
+    }
     // An agent with no permission levels of its own (Cursor, the ACP registry's) is on AppuBot's approvals: its level
     // answers (`levelAllows`), and what it doesn't let through waits for you
     // an unset or unrecognised mode asks (never silently Full): what waits here is answered only once a level lets it through
-    if (!hasPermissionModes(thread.providerId) && levelAllows(approvalLevel(thread.modeId) ?? 'ask', ask.kind, ask.bridgeTool, true)) {
+    if (sudo !== 'ask' && !hasPermissionModes(thread.providerId) && levelAllows(approvalLevel(thread.modeId) ?? 'ask', ask.kind, ask.bridgeTool, true, ask.kind === 'execute' ? command : undefined)) {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
@@ -2566,9 +2593,31 @@ export class ChatService {
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
     const req: PermissionRequest = {
       id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || t('main.chat.toolCall'), kind,
-      content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
+      // a sudo command at `ask` is asked each time: no "always" for it
+      content: ask.content ?? [], rawInput: ask.rawInput, options: sudo === 'ask' && ask.options.some((o) => o.kind === 'allow_once') ? ask.options.filter((o) => o.kind !== 'allow_always') : ask.options, createdAt: Date.now(), ...(sudo ? { sudo: true } : {}),
     };
-    return this.waitForAnswer(req, bot, ask.bridgeTool);
+    if (!sudo) return this.waitForAnswer(req, bot, ask.bridgeTool);
+    return this.waitForAnswer(req, bot, ask.bridgeTool).then((id) => {
+      const kind = ask.options.find((o) => o.optionId === id)?.kind;
+      if (kind === 'allow_once' || kind === 'allow_always') this.ctx.s.sudo.grant(thread.id);
+      return id;
+    });
+  }
+
+  /**
+   * A bot's sudo asks for the password (SudoService.askpass) without an approval of the command before it (its agent
+   * ran it on its own): the person's yes, on a card that shows the command sudo really runs. False when they say no,
+   * the turn ends, or the thread is gone.
+   */
+  async confirmSudo(threadId: string, command: string): Promise<boolean> {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+    if (!thread || !bot || !this.runs.get(threadId)?.inflight) return false;
+    const req: PermissionRequest = {
+      id: newId('perm'), threadId, botId: bot.id, title: command, kind: 'execute', content: [], rawInput: { command }, createdAt: Date.now(), sudo: true,
+      options: [{ optionId: 'allow', name: t('telegram.approval.allow'), kind: 'allow_once' }, { optionId: 'deny', name: t('telegram.approval.deny'), kind: 'reject_once' }],
+    };
+    return (await this.waitForAnswer(req, bot)) === 'allow';
   }
 
   /** An approval card on every client (and Telegram, for a turn it started), answered by the person; no timeout. */
@@ -2644,7 +2693,7 @@ export class ChatService {
     if (!thread || !level) return;
     const generic = !hasPermissionModes(thread.providerId);
     for (const [id, p] of [...this.pending]) {
-      if (p.req.threadId !== threadId || p.req.purchase || !levelAllows(level, p.req.kind, p.bridgeTool, generic)) continue;
+      if (p.req.threadId !== threadId || p.req.purchase || p.req.sudo || !levelAllows(level, p.req.kind, p.bridgeTool, generic, p.req.kind === 'execute' ? commandOfInput(p.req.rawInput) : undefined)) continue;
       const allow = pickAllowOnce(p.req.options);
       if (allow) this.resolvePermission(id, allow, 'level');
     }

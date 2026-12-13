@@ -34,7 +34,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, IMAGE_LINKS_FEATURE, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
@@ -83,6 +83,8 @@ interface Conn {
   desk?: boolean;
   /** its events and answers packed into fewer frames (a client that reads batches, on a route in BATCH_WINDOW_MS) */
   outbox?: Outbox;
+  /** it reads a message's pictures as links (`IMAGE_LINKS_FEATURE`) */
+  imageLinks?: boolean;
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -108,7 +110,9 @@ interface Outbox {
  * reply's deltas, 30 ms apart off the bus, become one frame per window). Every other route (this Mac, the same Wi-Fi,
  * Tailscale) gets each frame as it comes.
  */
-export const BATCH_WINDOW_MS: Partial<Record<NetRoute, number>> = { connect: 120 };
+// over Tailscale too (2026-12-13: a server of the person's far away, 150 ms each way): a bot's streaming text comes in
+// fewer, fuller frames; answers never wait (`deliver`)
+export const BATCH_WINDOW_MS: Partial<Record<NetRoute, number>> = { connect: 120, tailscale: 50 };
 /** a batch is sent once it holds this much (a frame within one channel chunk stays one relay message) */
 const BATCH_MAX_BYTES = 128 * 1024;
 /** how long a hello waits for computer use to finish starting at launch (ComputerService.whenReady) */
@@ -445,6 +449,16 @@ export class Gateway {
         return this.ctx.s.channels.webhook(c.req.param('id'), c);
       });
     }
+
+    // a bot's sudo asking for the password (services/sudo.ts's askpass): its session's token, from this computer only
+    app.post('/agent/sudo', bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too large' }, 413) }), async (c) => {
+      const who = this.ctx.auth.verify(tokenOf(c), c.get('route'));
+      if (who.kind !== 'agent') return c.json({ error: 'Unauthorized' }, 401);
+      c.set('authed', true);
+      const body = await c.req.json<{ command?: unknown }>().catch(() => ({ command: '' }));
+      const r = await this.ctx.s.sudo.askpass(who.agent, typeof body.command === 'string' ? body.command.slice(0, 4000) : '');
+      return 'password' in r ? c.json(r) : c.json(r, 403);
+    });
 
     // the browser back from Composio's sign-in (OAuth with PKCE; the state ties it to the sign-in AppuBot started)
     app.get('/apps/signed-in', async (c) => {
@@ -910,6 +924,7 @@ export class Gateway {
     if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
+    conn.imageLinks = !!f.features?.includes(IMAGE_LINKS_FEATURE);
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
     this.ctx.s.connect.vouch(conn.stream);
     // at launch computer use is still starting (it no longer holds up the window): a phone's or a bot's snapshot waits
@@ -975,6 +990,7 @@ export class Gateway {
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,
       ...(conn.member ? { member: conn.member } : {}),
+      ...(conn.imageLinks ? { imageLinks: true } : {}),
       ...(conn.isPairedDevice ? { presence: (foreground: boolean, desk?: boolean) => { conn.foreground = foreground; conn.desk = !!desk; conn.presenceAt = Date.now(); } } : {}),
     };
     try {

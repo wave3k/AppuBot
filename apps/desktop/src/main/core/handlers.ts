@@ -23,6 +23,8 @@ export interface CallCtx {
   presence?: (foreground: boolean, desk?: boolean) => void;
   /** a team's cloud computer: the team member this device belongs to (§6.11); absent elsewhere */
   member?: string;
+  /** the client reads a message's pictures as links (`IMAGE_LINKS_FEATURE`) */
+  imageLinks?: boolean;
 }
 
 /**
@@ -131,6 +133,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
       // keys that reach the bots from outside the app are made, shown and ended on the computer alone
       if (method.startsWith('api.')) deny();
+      // the computer's sudo password, and which bots may use it, are set from its own window only
+      if (method === 'sudo.setPassword' || (method === 'bots.update' && params && typeof params === 'object' && 'sudo' in ((params as { patch?: object }).patch ?? {}))) deny();
       if (method === 'vault.saveMany' && ((params as { items?: unknown[] } | undefined)?.items ?? []).some((i) => carriesSecret(i, 'secrets'))) deny();
       // whose logins a bot runs on is an admin's call (§6.11)
       if (cx.member && method === 'bots.update' && params && typeof params === 'object' && 'memberId' in ((params as { patch?: object }).patch ?? {})) deny();
@@ -247,14 +251,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // older phones call this whenever they open a bot: they get its current thread, never a new one
     'threads.create': (p) => s.threads.chatFor(s.bots.require(p.botId).id),
     'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile'),
-    'threads.get': (p) => s.threads.getWithMessages(p.id),
+    'threads.get': (p, cx) => { const r = s.threads.getWithMessages(p.id); return cx.imageLinks ? { ...r, messages: s.threads.served(r.messages) } : r; },
     'threads.commands': (p) => {
       const t = s.threads.get(p.id);
       if (!t) throw new RpcError('not_found', 'No such thread');
       return { commands: t.commands ?? [] };
     },
-    'threads.messages': (p) => s.threads.messages(p.id, { before: p.before, limit: p.limit }),
-    'threads.history': (p) => s.threads.threadHistory(p.id, p),
+    'threads.messages': (p, cx) => { const r = s.threads.messages(p.id, { before: p.before, limit: p.limit }); return cx.imageLinks ? s.threads.served(r) : r; },
+    'threads.history': (p, cx) => { const r = s.threads.threadHistory(p.id, p); return cx.imageLinks ? { ...r, messages: s.threads.served(r.messages) } : r; },
     'threads.read': (p) => s.threads.read(p.id),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
     'threads.delete': (p) => s.threads.delete(p.id),
@@ -358,6 +362,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'api.set': (p) => s.api.set(p),
     'api.mcpAccess': () => s.api.mcpAccess(),
     'api.useRemote': (p) => s.api.useRemote(p),
+    'sudo.status': () => s.sudo.status(),
+    'sudo.setPassword': (p) => s.sudo.setPassword(p.password),
     'macLink.status': () => s.macLink.status(),
     'macLink.setFolders': (p) => s.macLink.setFolders(p.folders),
     'macLink.create': (p) => s.macLink.create(p.name),
@@ -605,6 +611,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.get': () => s.dashboard.get(),
     'dashboard.layout': (p) => s.dashboard.layout(p),
     'dashboard.remove': (p) => s.dashboard.remove(p.id),
+    'dashboard.addPage': (p) => s.dashboard.addPage(p),
+    'dashboard.renamePage': (p) => s.dashboard.renamePage(p.id, p.name),
+    'dashboard.removePage': (p) => s.dashboard.removePage(p.id),
+    'dashboard.orderPages': (p) => s.dashboard.orderPages(p.ids),
+    'dashboard.moveCard': (p) => s.dashboard.moveCard(p.id, p.pageId),
     'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
     'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
     'dashboard.deny': (p) => s.dashboard.deny(p.id),

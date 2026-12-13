@@ -18,6 +18,7 @@ import { pushToast, setState, ui, upsertThreads, useStore } from '../../lib/stor
 import { tn, useT } from '../../lib/i18n';
 import { searchSettings, settingRows } from '../settings/settingsSearch';
 import { canSearchMessages, groupHits, openMessage, searchMessages } from './messageSearch';
+import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 /** hits asked for at once */
 const LIMIT = 200;
@@ -121,13 +122,10 @@ export function SearchView() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={searching || undefined}>
-        <header className="px-8 pt-2 pb-2">
-          <p className="ab-fade-up max-w-[560px] text-copy text-muted">{t('search.subtitle')}</p>
-        </header>
+      <PageBar><p className={PAGE_SUBTITLE}>{t('search.subtitle')}</p></PageBar>
 
-        {/* the field and the filters, kept in view while the results scroll */}
-        <div className="sticky top-0 z-10 flex flex-col gap-2.5 bg-[color-mix(in_srgb,var(--ab-content)_88%,transparent)] px-8 py-3 backdrop-blur-md">
+      {/* the field and the filters, over the results: only the results scroll */}
+      <div className="flex shrink-0 flex-col gap-2.5 px-8 pt-1 pb-3">
           <label className="ab-pill squircle no-drag flex h-11 w-full max-w-[720px] items-center gap-2.5 rounded-control-lg bg-surface-2 px-3.5 text-muted focus-within:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
             <Icon icon={Search} size={17} className="shrink-0" />
             <input
@@ -167,8 +165,9 @@ export function SearchView() {
               );
             })}
           </div>
-        </div>
+      </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={searching || undefined}>
         <div className="flex max-w-[860px] flex-col gap-7 px-8 pt-3 pb-24">
           {!text ? <EmptyState icon={Search} title={t('search.startTitle')} body={t('search.startBody')} className="py-16" /> : null}
 

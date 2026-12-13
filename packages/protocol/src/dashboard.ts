@@ -228,6 +228,8 @@ const CardBase = {
   network: z.object({ origins: z.array(DashboardOrigin).min(1).max(DASHBOARD_ORIGINS_MAX), allowed: z.boolean() }).optional(),
   /** where the window frames an interactive card, or a picture or a video from a link (the gateway's path, with its viewing key) */
   page: z.string().max(300).optional(),
+  /** the Dashboard page it is on (`DashboardPage`); absent: the first page (every card from before pages, 2026-12-13) */
+  pageId: Id.optional(),
 };
 export const DashboardCardSchema = z.discriminatedUnion('kind', [
   z.object({ ...CardBase, kind: z.literal('number'), data: DashboardNumberSchema }),
@@ -249,7 +251,16 @@ export const DashboardCardSchema = z.discriminatedUnion('kind', [
 ]);
 export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 
-export const DashboardSchema = z.object({ cards: z.array(DashboardCardSchema) });
+/**
+ * A page of the Dashboard (2026-12-13): the person's own, or a bot's space (`botId`). Cards belong to one page; the
+ * first page has every card from before pages. An empty name is the first page's default ("Dashboard").
+ */
+export const DashboardPageSchema = z.object({ id: Id, name: z.string().max(40), botId: Id.optional() });
+export type DashboardPage = z.infer<typeof DashboardPageSchema>;
+export const DASHBOARD_PAGES_MAX = 24;
+
+/** `pages` in order, the first one first; absent from a computer from before pages (one page then) */
+export const DashboardSchema = z.object({ cards: z.array(DashboardCardSchema), pages: z.array(DashboardPageSchema).optional() });
 export type Dashboard = z.infer<typeof DashboardSchema>;
 
 /* ---------- the grid ---------- */
@@ -317,6 +328,11 @@ export const DashboardSetParamsSchema = z.object({
   data: z.record(z.string(), z.unknown()),
   w: z.number().int().min(DASHBOARD_MIN_SIZE.w).max(DASHBOARD_COLUMNS).optional(),
   h: z.number().int().min(DASHBOARD_MIN_SIZE.h).max(DASHBOARD_ROWS_MAX).optional(),
+  /**
+   * the page it goes on: a page's id or name, or "mine" for the bot's own page (made with the bot's name when it has
+   * none); a name no page has makes that page. Left out: a new card on the first page, a card being changed where it is
+   */
+  page: z.string().max(60).optional(),
   /** null takes the source away; left out keeps the one the card has */
   refresh: z.object({
     url: z.string().max(2000).optional(),
@@ -334,6 +350,15 @@ export const DashboardMethods = {
   /** the person moved or resized `moved`: every card's place as the window has it */
   'dashboard.layout': { params: z.object({ cards: z.array(Layout).max(DASHBOARD_CARDS_MAX), moved: Id.optional() }), result: DashboardSchema },
   'dashboard.remove': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** a new page at the end: the person's, or a bot's space (`botId`, named after it when `name` is empty) */
+  'dashboard.addPage': { params: z.object({ name: z.string().max(40), botId: Id.optional() }), result: DashboardSchema.extend({ added: Id }) },
+  'dashboard.renamePage': { params: z.object({ id: Id, name: z.string().max(40) }), result: DashboardSchema },
+  /** a page goes with its cards; the last page stays */
+  'dashboard.removePage': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** the pages in this order (every page's id) */
+  'dashboard.orderPages': { params: z.object({ ids: z.array(Id).max(DASHBOARD_PAGES_MAX) }), result: DashboardSchema },
+  /** a card to another page (placed where that page has room) */
+  'dashboard.moveCard': { params: z.object({ id: Id, pageId: Id }), result: DashboardSchema },
   /** refresh a card from its allowed source now */
   'dashboard.refresh': { params: z.object({ id: Id }), result: DashboardSchema },
   /** the person's Allow for the source the card shows: `target` is the URL or command they saw, which must still be the card's */

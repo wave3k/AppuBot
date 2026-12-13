@@ -8,7 +8,7 @@ import { useT } from '../../lib/i18n';
 // slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, Message, Thread } from '@appubot/protocol';
+import type { Bot, LibraryItem, Message, Thread } from '@appubot/protocol';
 import { ArrowUp, CornerUpLeft, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call, startThread } from '../../lib/actions';
@@ -25,7 +25,9 @@ import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterSlash, type SlashItem } from './SlashMenu';
 import { loadConnections, useAppsUi, useConnectedApps } from '../apps/appsData';
-import { MentionMenu, caretPoint, mentionName, type MentionItem } from './MentionMenu';
+import { MentionMenu, caretPoint, fileChoices, mentionName, type MentionItem } from './MentionMenu';
+import { rpc } from '../../lib/gateway';
+import type { StoredFile } from '../../lib/outbox';
 
 /** the composer's "/" menu: the agent's commands, the bot's skills and AppuBot's shortcuts (on again 2026-12-05) */
 const SHOW_SLASH_MENU = true;
@@ -52,7 +54,7 @@ export interface ComposerProps {
   placeholder?: string;
   /** `files`: on a remote computer, the files attached (their bytes go over first: remoteAttachments.ts) */
   /** `refs`: the message of this chat the draft replies to (Reply on a message) */
-  onSend: (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo'] }) => Promise<boolean>;
+  onSend: (text: string, images: { mimeType: string; data: string }[], files?: File[], refs?: { replyTo?: Message['replyTo']; stored?: StoredFile[] }) => Promise<boolean>;
   autoFocus?: boolean;
   /** an approval panel is docked on top of the composer */
   docked?: boolean;
@@ -250,6 +252,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [paths, setPaths] = useState<string[]>([]);
   /** on a remote computer (your AppuBot computer, a team's): the files themselves, since a path here means nothing there */
   const [files, setFiles] = useState<File[]>([]);
+  /** files of the Library picked with @ (2026-12-13): already on the computer, sent by id */
+  const [stored, setStored] = useState<StoredFile[]>([]);
   const remote = !!useRemoteComputer();
   const [quotes, setQuotes] = useState<string[]>([]);
   /** the message the draft replies to (Reply on one of this chat's messages) */
@@ -272,7 +276,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
-  useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); setReply(undefined); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
+  useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setStored([]); setQuotes([]); setReply(undefined); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
   useEffect(() => {
     const onQuote = (e: Event) => {
@@ -330,6 +334,15 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const at = (candidates.length || !plain) && !slash ? mentionQuery(text, caret) : null;
   // the connected apps are read once an @ is typed, when no page read them yet
   useEffect(() => { if (at && !plain && !appsKnown) void loadConnections(); }, [!!at, plain, appsKnown]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the Library's files, read again at each new @ in a bot's chat: "@cours" attaches one (2026-12-13)
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
+  const filesHere = !plain && !mentionable && !!bot;
+  useEffect(() => {
+    if (!at || !filesHere) return;
+    let live = true;
+    rpc('files.library', { limit: 2000, all: true }).then((l) => { if (live) setLibrary(l); }, () => undefined);
+    return () => { live = false; };
+  }, [at?.start, filesHere]); // eslint-disable-line react-hooks/exhaustive-deps
   const mentions = useMemo((): MentionItem[] => {
     if (!at || at.start === dismissed) return NO_MENTIONS;
     const q = at.query.toLowerCase();
@@ -338,8 +351,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       ...(everyone && ('everyone'.startsWith(q) || 'all'.startsWith(q)) ? [{ kind: 'everyone' } as const] : []),
       // the connected apps, in a bot's chat: "@Gmail" points the bot at one
       ...(plain || mentionable ? [] : connectedApps.filter((a) => a.name.toLowerCase().startsWith(q) || a.slug.startsWith(q) || (q.length > 1 && a.name.toLowerCase().includes(q))).slice(0, 8).map((app): MentionItem => ({ kind: 'app', app }))),
+      // the Library's files that match, to attach
+      ...(filesHere ? fileChoices(library.filter((f) => !stored.some((s) => s.id === f.id)), at.query).map((file): MentionItem => ({ kind: 'file', file })) : []),
     ];
-  }, [at?.start, at?.query, dismissed, candidates, everyone, connectedApps, plain, mentionable]);
+  }, [at?.start, at?.query, dismissed, candidates, everyone, connectedApps, plain, mentionable, filesHere, library, stored]);
   const [mentionActive, setMentionActive] = useState(0);
   useEffect(() => setMentionActive(0), [mentions.length, at?.query]);
   /** where the menu floats: over the @ itself, from the composer's left and bottom */
@@ -366,16 +381,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   useLayoutEffect(() => {
     const el = ta.current;
     if (!el) return;
-    const multi = text.includes('\n') || images.length + paths.length + files.length + quotes.length > 0 || !!reply;
+    const multi = text.includes('\n') || images.length + paths.length + files.length + stored.length + quotes.length > 0 || !!reply;
     if (!tall) {
       oneLineWidth.current = el.clientWidth;
       if (multi || (text && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5)) setTall(true);
       return;
     }
     if (!multi && textWidth(text, el) <= oneLineWidth.current - 8) setTall(false);
-  }, [text, images.length, paths.length, files.length, quotes.length, tall, reply]);
+  }, [text, images.length, paths.length, files.length, stored.length, quotes.length, tall, reply]);
 
-  const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
+  const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || stored.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
@@ -390,11 +405,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
   const send = async () => {
     if (!canSend) return;
-    const draft = { text, images, paths, files, quotes, reply };
-    setText(''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); setReply(undefined); drafts.delete(draftKey); recall.current = null;
+    const draft = { text, images, paths, files, stored, quotes, reply };
+    setText(''); setImages([]); setPaths([]); setFiles([]); setStored([]); setQuotes([]); setReply(undefined); drafts.delete(draftKey); recall.current = null;
     ta.current?.focus();
     setSending(true);
-    const ok = await onSend(withFileLines(withQuotes(draft.quotes, draft.text), draft.paths), draft.images.map(({ mimeType, data }) => ({ mimeType, data })), draft.files, draft.reply ? { replyTo: draft.reply } : undefined)
+    const ok = await onSend(withFileLines(withQuotes(draft.quotes, draft.text), draft.paths), draft.images.map(({ mimeType, data }) => ({ mimeType, data })), draft.files, draft.reply || draft.stored.length ? { ...(draft.reply ? { replyTo: draft.reply } : {}), ...(draft.stored.length ? { stored: draft.stored } : {}) } : undefined)
       .catch(() => false);
     if (mounted.current) setSending(false);
     if (ok) return;
@@ -403,6 +418,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     setImages((cur) => (cur.length ? cur : draft.images));
     setPaths((cur) => (cur.length ? cur : draft.paths));
     setFiles((cur) => (cur.length ? cur : draft.files));
+    setStored((cur) => (cur.length ? cur : draft.stored));
     setQuotes((cur) => (cur.length ? cur : draft.quotes));
     setReply((cur) => cur ?? draft.reply);
   };
@@ -437,6 +453,15 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the @ being typed becomes "@Name ", the caret after it */
   const pickBot = (it: MentionItem) => {
     if (!at) return;
+    // a file: the "@cours" typed goes, the file is attached
+    if (it.kind === 'file') {
+      const head = text.slice(0, at.start);
+      setText(head + text.slice(caret).replace(/^[^\s@]*\s*/, ''));
+      setCaret(head.length);
+      setStored((cur) => (cur.some((f) => f.id === it.file.id) ? cur : [...cur, { id: it.file.id, name: it.file.name, mimeType: it.file.mimeType, size: it.file.size }]));
+      requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(head.length, head.length); } });
+      return;
+    }
     const head = `${text.slice(0, at.start)}@${mentionName(it)} `;
     setText(head + text.slice(caret).replace(/^[^\s@]*\s*/, ''));
     setCaret(head.length);
@@ -576,7 +601,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 ))}
               </div>
             ) : null}
-            {images.length || paths.length || files.length ? (
+            {images.length || paths.length || files.length || stored.length ? (
               <div className="mt-1 mb-2 flex flex-wrap gap-2">
                 {images.map((im) => (
                   <Tile key={im.id} label="image" onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
@@ -591,6 +616,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 {files.map((f, i) => (
                   <Tile key={`${i}:${f.name}`} label={f.name} onRemove={() => setFiles((c) => c.filter((x) => x !== f))}>
                     <BlobPreview file={f} />
+                  </Tile>
+                ))}
+                {stored.map((f) => (
+                  <Tile key={f.id} label={f.name} onRemove={() => setStored((c) => c.filter((x) => x.id !== f.id))}>
+                    <span className="grid size-full place-items-center text-muted"><Icon icon={File} size={18} /></span>
                   </Tile>
                 ))}
               </div>

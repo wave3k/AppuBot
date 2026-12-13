@@ -21,7 +21,7 @@
 import { CONNECT_RELAY_URL, SECURE_PATH, bytesText, hostRoute, hostUrl, textBytes, type FileAttachment } from '@appubot/protocol';
 import { GatewayError } from './errors';
 import { type BodySource, NULL_BODY, type RelayResponse, RelaySession, type RelaySessionOptions, concat, toBytes } from './relaySession';
-export { type WebSocketLike, type RelayTransport, type RelayTransportCtor, NO_HOST_MESSAGE, RELAY_BUSY_MESSAGE, setRelayAllowed, type RelaySessionOptions, type RelayRequest, type RelayResponse, type BodySource, CLOUD_READY_TIMEOUT_MS, RelaySession, RelaySocket } from './relaySession';
+export { type WebSocketLike, type RelayTransport, type RelayTransportCtor, NO_HOST_MESSAGE, RELAY_BUSY_MESSAGE, setRelayAllowed, type RelaySessionOptions, type RelayRequest, type RelayResponse, type BodySource, CLOUD_READY_TIMEOUT_MS, RelaySession, RelaySocket, setChannelInflate, type ChannelInflate } from './relaySession';
 
 /* ---------- one session per room ---------- */
 

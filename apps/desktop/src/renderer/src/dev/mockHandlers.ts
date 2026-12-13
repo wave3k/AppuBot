@@ -960,6 +960,8 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'api.mcpAccess': () => ({ url: 'http://100.64.0.2:7890', key: 'appubot-mcp-dev' }),
     'api.useRemote': () => ({ mcpConfig: '{"mcpServers":{}}' }),
+    'sudo.status': () => ({ supported: true, saved: false, user: 'sarthak' }),
+    'sudo.setPassword': (p) => ({ saved: p.password !== null }),
     'api.set': (p) => {
       mockApi = { ...mockApi, ...(p.mcp !== undefined ? { mcp: p.mcp } : {}), ...(p.tailscale !== undefined ? { tailscale: p.tailscale } : {}) };
       return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };

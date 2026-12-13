@@ -6,13 +6,13 @@
  * Allow) and a linked picture waiting for its Allow. An interactive card's page is drawn here as the gateway draws it
  * (`dashboardPageHtml`, framed by mockDocuments.ts).
  */
-import { DASHBOARD_SIZES, clampBox, dashboardSourceKey, freeSpot, settleBoxes, type Dashboard, type DashboardCard } from '@appubot/protocol';
+import { DASHBOARD_SIZES, clampBox, dashboardSourceKey, freeSpot, settleBoxes, type Dashboard, type DashboardCard, type DashboardPage } from '@appubot/protocol';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'dashboard.page' | 'dashboard.hostPage' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.addPage' | 'dashboard.renamePage' | 'dashboard.removePage' | 'dashboard.orderPages' | 'dashboard.moveCard' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'dashboard.page' | 'dashboard.hostPage' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
@@ -143,8 +143,16 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
   let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : sample();
   current = cards;
-  const board = (): Dashboard => ({ cards: cards.map(withPage) });
+  let pages: DashboardPage[] = [{ id: 'main', name: '' }, { id: 'page_ledger', name: 'Ledger', botId: 'bot_ledger' }];
+  cards = cards.map((c) => ({ ...c, pageId: 'main' }));
+  const board = (): Dashboard => ({ cards: cards.map(withPage), pages });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };
+  /** overlaps settled page by page, as core does */
+  const settle = (list: DashboardCard[], moved?: string): DashboardCard[] => {
+    const out = new Map<string, DashboardCard>();
+    for (const pg of pages) for (const c of settleBoxes(list.filter((x) => (x.pageId ?? 'main') === pg.id), moved)) out.set(c.id, c);
+    return list.map((c) => out.get(c.id) ?? c);
+  };
   const find = (id: string): DashboardCard => {
     const c = cards.find((x) => x.id === id);
     if (!c) throw new GatewayError('not_found', `No card "${id}" on the Dashboard`);
@@ -154,9 +162,26 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
     'dashboard.get': () => board(),
     'dashboard.layout': (p) => {
       const given = new Map(p.cards.map((c) => [c.id, c]));
-      return set(settleBoxes(cards.map((c) => { const b = given.get(c.id); return b ? { ...c, x: b.x, y: b.y, w: b.w, h: b.h } : c; }), p.moved));
+      return set(settle(cards.map((c) => { const b = given.get(c.id); return b ? { ...c, x: b.x, y: b.y, w: b.w, h: b.h } : c; }), p.moved));
     },
-    'dashboard.remove': (p) => { find(p.id); return set(settleBoxes(cards.filter((c) => c.id !== p.id))); },
+    'dashboard.remove': (p) => { find(p.id); return set(settle(cards.filter((c) => c.id !== p.id))); },
+    'dashboard.addPage': (p) => {
+      const id = `page_${Date.now().toString(36)}`;
+      pages = [...pages, { id, name: p.name || (p.botId ? 'Bot' : ''), ...(p.botId ? { botId: p.botId } : {}) }];
+      return { ...set(cards), added: id };
+    },
+    'dashboard.renamePage': (p) => { pages = pages.map((x) => (x.id === p.id ? { ...x, name: p.name } : x)); return set(cards); },
+    'dashboard.removePage': (p) => {
+      if (pages.length <= 1) throw new GatewayError('invalid_params', 'The Dashboard keeps one page at least.');
+      pages = pages.filter((x) => x.id !== p.id);
+      return set(cards.filter((c) => c.pageId !== p.id));
+    },
+    'dashboard.orderPages': (p) => { pages = [...p.ids.map((id) => pages.find((x) => x.id === id)!).filter(Boolean), ...pages.filter((x) => !p.ids.includes(x.id))]; return set(cards); },
+    'dashboard.moveCard': (p) => {
+      const c = find(p.id);
+      const spot = freeSpot(cards.filter((x) => x.pageId === p.pageId), c.w, c.h);
+      return set(cards.map((x) => (x.id === p.id ? { ...x, ...spot, pageId: p.pageId } : x)));
+    },
     'dashboard.refresh': async (p) => {
       await new Promise((r) => setTimeout(r, 400));
       return set(cards.map((c) => (c.id === p.id ? { ...c, refreshedAt: Date.now() } : c)));

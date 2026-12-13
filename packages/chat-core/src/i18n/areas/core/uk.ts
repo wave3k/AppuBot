@@ -262,4 +262,9 @@ export default {
   'sidebar.dropToPin': 'Перетягніть сюди, щоб закріпити',
   'general.lightSubagents': 'Легкі субагенти',
   'general.lightSubagents.desc': 'Субагенти Claude Code працюють на його малій швидкій моделі (Haiku): відповідають швидше й витрачають набагато менше токенів. Вимк.: використовують модель бота.',
+  'sidebar.sort': "Сортувати ботів",
+  'sidebar.sort.manual': "Вручну",
+  'sidebar.sort.name': "Ім’я (А–Я)",
+  'sidebar.sort.recent': "Нещодавня активність",
+  'sidebar.sort.unread': "Спершу непрочитані",
 } satisfies Translation<typeof en>;

@@ -259,4 +259,9 @@ export default {
   'sidebar.dropToPin': 'ここにドロップしてピン留め',
   'general.lightSubagents': '軽量サブエージェント',
   'general.lightSubagents.desc': 'Claude Code のサブエージェントを小型で高速なモデル（Haiku）で動かします。応答が速く、トークン消費も大幅に減ります。オフにするとボットのモデルを使います。',
+  'sidebar.sort': "ボットを並べ替え",
+  'sidebar.sort.manual': "手動の順序",
+  'sidebar.sort.name': "名前（A–Z）",
+  'sidebar.sort.recent': "最近のアクティビティ",
+  'sidebar.sort.unread': "未読を先に",
 } satisfies Translation<typeof en>;

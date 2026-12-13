@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': 'Obrolan baru',
   'chat.slash.useSkill': 'Gunakan keterampilan {name}:',
   'chat.mention.app': 'Aplikasi',
+  'chat.mention.file': "Berkas",
   'chat.tabs.open': 'Buka bot atau obrolan baru',
 } satisfies Translation<typeof en>;

@@ -156,6 +156,10 @@ describe('a cloud gateway', () => {
     const hello = JSON.parse(await phone.openGateway(1, token, deviceId)) as { ok: boolean; role: string };
     expect(hello).toMatchObject({ ok: true, role: 'full' });
     expect(core.services.devices.list()[0]).toMatchObject({ id: deviceId, route: 'cloud', online: true });
+    // a socket that reads compressed frames gets its long ones so (the hello's snapshot), the other one never
+    expect(phone.zframes).toBe(0);
+    expect(JSON.parse(await phone.openGateway(2, token, deviceId, true))).toMatchObject({ ok: true, role: 'full' });
+    expect(phone.zframes).toBe(1);
   });
 
   it('pairs the owner only when the control server asks for it, and the next pairing is a full one again', async () => {

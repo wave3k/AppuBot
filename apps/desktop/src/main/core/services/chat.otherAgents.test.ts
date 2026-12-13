@@ -68,6 +68,8 @@ describe("AppuBot's approvals", () => {
 
   it('answers a waiting approval once the level moves up mid-turn', async () => {
     runtime.askKind = 'execute';
+    // a big command: Auto asks before it
+    runtime.askCommand = 'npm install left-pad';
     const bot = botOn('auto');
     const thread = core.services.threads.chatFor(bot.id);
     core.services.chat.send({ botId: bot.id, text: 'hi', attachments: [], images: [] });
@@ -75,6 +77,7 @@ describe("AppuBot's approvals", () => {
     await core.services.chat.setMode(thread.id, 'bypassPermissions');
     await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
     expect(runtime.lastChoice).toBe('allow');
+    runtime.askCommand = 'ls';
   });
 
   it('refuses a command no level allows, even on Full access, asked or seen as it starts', async () => {
@@ -102,12 +105,41 @@ describe("AppuBot's approvals", () => {
     expect(await turn(botOn('bypassPermissions'))).toBe('done');
   });
 
-  it('asks before a command on Auto, and lets a read through', async () => {
+  it('asks before a big command on Auto, runs a simple one and lets a read through (2026-12-13)', async () => {
     runtime.askKind = 'execute';
+    runtime.askCommand = 'npm install left-pad';
     const bot = botOn('auto');
     expect(await turn(bot)).toBe('asked');
+    runtime.askCommand = 'ls -la && git status';
+    expect(await turn(bot)).toBe('done');
+    runtime.askCommand = 'ls';
     runtime.askKind = 'read';
     expect(await turn(bot)).toBe('done');
+  });
+
+  it('refuses sudo to a bot without it, and asks before each sudo command at "ask", even on Full access', async () => {
+    runtime.askKind = 'execute';
+    runtime.askCommand = 'sudo apt-get install -y htop';
+    try {
+      const without = botOn('bypassPermissions');
+      const thread = core.services.threads.chatFor(without.id);
+      runtime.lastChoice = undefined;
+      core.services.chat.send({ botId: without.id, text: 'hi', attachments: [], images: [] });
+      await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+      expect(runtime.lastChoice).not.toBe('allow');
+      const withSudo = botOn('bypassPermissions');
+      core.services.bots.update(withSudo.id, { sudo: 'ask' });
+      const t2 = core.services.threads.chatFor(withSudo.id);
+      core.services.chat.send({ botId: withSudo.id, text: 'hi', attachments: [], images: [] });
+      await vi.waitFor(() => expect(core.services.chat.listPermissions().some((p) => p.threadId === t2.id)).toBe(true));
+      const ask = core.services.chat.listPermissions().find((p) => p.threadId === t2.id)!;
+      expect(ask.sudo).toBe(true);
+      expect(ask.options.some((o) => o.kind === 'allow_always')).toBe(false);
+      core.services.chat.respondPermission(ask.id, 'allow');
+      await vi.waitFor(() => expect(core.services.threads.require(t2.id).status).toBe('idle'));
+    } finally {
+      runtime.askCommand = 'ls';
+    }
   });
 
   it("asks an agent's question as a question, even on Full access, and answers with the option picked", async () => {

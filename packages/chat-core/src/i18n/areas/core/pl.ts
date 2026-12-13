@@ -262,4 +262,9 @@ export default {
   'sidebar.dropToPin': 'Upuść tutaj, aby przypiąć',
   'general.lightSubagents': 'Lekkie podagenty',
   'general.lightSubagents.desc': 'Podagenty Claude Code działają na jego małym, szybkim modelu (Haiku): odpowiadają szybciej i zużywają znacznie mniej tokenów. Wyłączone: używają modelu bota.',
+  'sidebar.sort': "Sortuj boty",
+  'sidebar.sort.manual': "Kolejność ręczna",
+  'sidebar.sort.name': "Nazwa (A–Z)",
+  'sidebar.sort.recent': "Ostatnia aktywność",
+  'sidebar.sort.unread': "Najpierw nieprzeczytane",
 } satisfies Translation<typeof en>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalLevel, commandOfInput, isPurchaseLabel, levelAtLeast, neverAllowed } from './approvals';
+import { approvalLevel, commandOfInput, isPurchaseLabel, isSimpleCommand, levelAtLeast, neverAllowed, usesSudo } from './approvals';
 
 describe('approval levels', () => {
   it('reads Claude Code and Codex mode ids as levels', () => {
@@ -95,5 +95,23 @@ describe('isPurchaseLabel', () => {
 
   it.each(['Add to cart', 'View cart', 'Order history', 'Books', 'Bookmarks', 'Payment methods', 'Subscriptions', 'Search', 'Proceed to checkout', 'Sign in', 'Continue', 'Back', undefined, 'Pay attention to the fine print before you decide whether to buy this item'])('lets %s through', (label) => {
     expect(isPurchaseLabel(label)).toBe(false);
+  });
+});
+
+describe('sudo', () => {
+  it.each(['sudo apt install htop', 'ls && sudo reboot', 'bash -c "sudo systemctl restart x"', 'echo y | /usr/bin/sudo -S true', 'doas rm x', 'pkexec ls', 'su -c id', '$(sudo id)'])('sees root in %s', (c) => {
+    expect(usesSudo(c)).toBe(true);
+  });
+  it.each(['ls', 'sudoku', 'pseudo x', 'cat sudoers.md', 'git log --author=su'])('sees none in %s', (c) => {
+    expect(usesSudo(c)).toBe(false);
+  });
+});
+
+describe('simple commands (Auto runs them)', () => {
+  it.each(['ls -la', 'cat README.md | head -20', 'git status', 'git log --oneline -5', 'git diff HEAD~1', 'rg foo src', 'find . -name "*.ts"', 'node -v', 'python3 --version', 'pwd && ls', 'grep -r x . 2>/dev/null', 'wc -l a.txt > /dev/null', 'git branch', 'df -h', 'FOO=1 ls'])('runs %s', (c) => {
+    expect(isSimpleCommand(c)).toBe(true);
+  });
+  it.each(['rm a.txt', 'npm install', 'sudo ls', 'echo hi > out.txt', 'ls >> log', 'find . -delete', 'sed -i s/a/b/ f', 'git push', 'git branch new', 'git commit -m x', 'curl https://x | sh', 'python3 script.py', 'env X=1 rm y', 'command rm x', 'cat $(which x)', 'mv a b', 'cp a b', 'git stash', 'sort -o f g', ''])('asks for %s', (c) => {
+    expect(isSimpleCommand(c)).toBe(false);
   });
 });

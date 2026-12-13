@@ -14,7 +14,7 @@ import { openThread } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { PAGE_LABEL } from '../../components/layout/PageHeader';
+import { PAGE_LABEL, PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 type Outcome = ProactiveWake['outcome'];
 const OUTCOME_ICON: Record<Outcome, LucideIcon> = { quiet: StayedQuiet, posted: Initiative, tools: ToolsDown, failed: WakeFailed };
@@ -98,12 +98,10 @@ export function JournalView() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-      <header className="mx-auto w-full max-w-5xl shrink-0 px-8 pt-2 pb-5">
-        <p className="ab-fade-up max-w-[min(620px,calc(50%-120px))] text-copy text-muted max-[1100px]:max-w-[620px]">{t('journal.subtitle')}</p>
-      </header>
+      <PageBar><p className={PAGE_SUBTITLE}>{t('journal.subtitle')}</p></PageBar>
 
       {/* each bot's day, at a glance */}
-      <section className="mx-auto w-full max-w-5xl px-8">
+      <section className="mx-auto w-full max-w-5xl px-8 pt-2">
         <div className="squircle flex flex-col divide-y divide-[var(--ab-hairline)] rounded-[18px] border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)]">
           {proactive.map((b) => (
             <DayRibbon
@@ -142,7 +140,7 @@ export function JournalView() {
           {data && !shown.length ? <p className="px-1 py-6 text-copy text-muted">{t('journal.noWakes')}</p> : null}
           {days.map((d) => (
             <div key={d.key} className="flex flex-col">
-              <h2 className="sticky top-14 z-[2] -mx-1 bg-[color-mix(in_srgb,var(--ab-bg)_88%,transparent)] px-1 pt-4 pb-2 text-note font-medium text-muted/80 backdrop-blur-sm first-letter:uppercase">{dayLabel(d.at)}</h2>
+              <h2 className="sticky top-0 z-[2] -mx-1 bg-[var(--ab-content)] px-1 pt-4 pb-2 text-note font-medium text-muted/80 first-letter:uppercase">{dayLabel(d.at)}</h2>
               <ol className="relative flex flex-col">
                 {/* the rail the wakes hang on */}
                 <span aria-hidden className="absolute start-[15px] top-3 bottom-3 w-px bg-[var(--ab-hairline)]" />

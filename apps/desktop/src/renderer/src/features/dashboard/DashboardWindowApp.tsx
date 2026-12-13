@@ -51,8 +51,9 @@ export function DashboardWindowApp() {
           <div className="grid flex-1 place-items-center"><Spinner size={16} className="text-muted" /></div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col">
-            <PageHeader icon={LayoutDashboard} title={t('dashboard.title')} />
-            <PageBoundary><DashboardView standalone /></PageBoundary>
+            <PageHeader icon={LayoutDashboard} title={t('dashboard.title')}>
+              <PageBoundary><DashboardView standalone /></PageBoundary>
+            </PageHeader>
           </div>
         )}
       </div>

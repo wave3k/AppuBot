@@ -1413,7 +1413,7 @@ export default {
   'shared.mode.askDesc': 'يسأل قبل أي تغيير',
   'shared.mode.editsDesc': 'يعدّل الملفات ويسأل قبل الباقي',
   'shared.mode.autoDesc': 'يسأل فقط عند الشك',
-  'shared.mode.approvalDesc': 'يسأل قبل تشغيل الأوامر',
+  'shared.mode.approvalDesc': "يشغّل الأوامر البسيطة ويسأل قبل الكبيرة",
   'shared.mode.bypassDesc': 'لا يسأل أبدًا',
   'shared.effort.none': 'بلا',
   'shared.effort.off': 'متوقف',

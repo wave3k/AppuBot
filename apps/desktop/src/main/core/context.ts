@@ -53,6 +53,7 @@ import type { LimitsService } from './services/limits';
 import type { LimitsFetch } from './services/limits/probes';
 import type { ModelEndpointsService } from './services/modelEndpoints';
 import type { VaultService } from './services/vault';
+import type { SudoService } from './services/sudo';
 import type { ConnectorsService } from './services/connectors';
 import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
@@ -421,6 +422,8 @@ export interface Services {
   limits: LimitsService;
   endpoints: ModelEndpointsService;
   vault: VaultService;
+  /** sudo for the bots that have it: the computer's password, handed to sudo by AppuBot alone */
+  sudo: SudoService;
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;

@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': '新的聊天',
   'chat.slash.useSkill': '使用 {name} 技能：',
   'chat.mention.app': '应用',
+  'chat.mention.file': "文件",
   'chat.tabs.open': '打开一个机器人或新聊天',
 } satisfies Translation<typeof en>;

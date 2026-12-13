@@ -260,4 +260,9 @@ export default {
   'sidebar.dropToPin': 'পিন করতে এখানে ছাড়ুন',
   'general.lightSubagents': 'হালকা সাব-এজেন্ট',
   'general.lightSubagents.desc': 'Claude Code-এর সাব-এজেন্টরা তার ছোট, দ্রুত মডেলে (Haiku) চলে: তারা দ্রুত উত্তর দেয় এবং অনেক কম টোকেন খরচ করে। বন্ধ থাকলে: তারা বটের মডেল ব্যবহার করে।',
+  'sidebar.sort': "বট সাজান",
+  'sidebar.sort.manual': "নিজের সাজানো ক্রম",
+  'sidebar.sort.name': "নাম (A–Z)",
+  'sidebar.sort.recent': "সাম্প্রতিক কার্যকলাপ",
+  'sidebar.sort.unread': "আগে অপঠিত",
 } satisfies Translation<typeof en>;

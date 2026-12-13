@@ -8,7 +8,7 @@ import { GatewayError, activeComputer, errorMessage, rpc, type ComputerId } from
 import {
   byId, dropLocalReply, getState, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
 } from './store';
-import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
+import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend, type StoredFile } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { t as tr } from './i18n';
 import { drafts } from '../features/chat/attachments';
@@ -312,11 +312,11 @@ export async function answerForm(questionId: string, values: Record<string, Form
  */
 export async function sendMessage(
   botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[] = [],
-  opts: { blobs?: File[]; direct?: boolean; replyTo?: Message['replyTo']; forwarded?: Message['forwarded'] } = {},
+  opts: { blobs?: File[]; stored?: StoredFile[]; direct?: boolean; replyTo?: Message['replyTo']; forwarded?: Message['forwarded'] } = {},
 ): Promise<boolean> {
   const refs = { ...(opts.replyTo ? { replyTo: opts.replyTo } : {}), ...(opts.forwarded ? { forwarded: opts.forwarded } : {}) };
   // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it
-  const waiting = threadId && !images.length && !opts.blobs?.length && !opts.replyTo && !opts.forwarded && text.trim() ? openQuestionIn(threadId) : undefined;
+  const waiting = threadId && !images.length && !opts.blobs?.length && !opts.stored?.length && !opts.replyTo && !opts.forwarded && text.trim() ? openQuestionIn(threadId) : undefined;
   if (waiting) {
     void answerQuestion(waiting, text.trim());
     return true;
@@ -328,7 +328,7 @@ export async function sendMessage(
     if (!real) return false;
     return sendNow(real, threadId, text, images, refs);
   }
-  return !!enqueueSend({ botId, threadId, text, images, ...refs, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}) });
+  return !!enqueueSend({ botId, threadId, text, images, ...refs, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}), ...(opts.stored?.length ? { stored: opts.stored } : {}) });
 }
 
 /** Send and wait for the computer's answer (no local copy). */

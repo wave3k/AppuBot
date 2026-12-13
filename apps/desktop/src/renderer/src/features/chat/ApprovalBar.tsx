@@ -64,6 +64,8 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
       <div className="flex min-w-0 items-center gap-2 text-ui">
         <Icon icon={req.purchase ? CreditCard : ShieldQuestion} size={15} className="text-muted" />
         <p className="min-w-0 flex-1 truncate text-fg-2"><Trans k="chat.approval.wantsTo" params={{ name: <span className="font-medium text-fg">{botName}</span>, action: wantsTo(req) }} /></p>
+        {/* a command run as root: asked each time, never "always" */}
+        {req.sudo ? <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ab-warning)_16%,transparent)] px-1.5 text-note font-medium text-warning">root</span> : null}
         {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('chat.approval.position', { count: requests.length })}</span> : null}
       </div>
       {req.purchase ? null : <div className="mt-2"><Preview req={req} /></div>}
@@ -73,7 +75,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
             {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
           </Button>
         ) : null}
-        {allowAlways && !req.purchase ? (
+        {allowAlways && !req.purchase && !req.sudo ? (
           <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>{t('chat.approval.alwaysAllow')}</Button>
         ) : null}
         {reject ? (

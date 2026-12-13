@@ -396,5 +396,6 @@ export default {
   'chat.slash.new': 'แชตใหม่',
   'chat.slash.useSkill': 'ใช้ทักษะ {name}:',
   'chat.mention.app': 'แอป',
+  'chat.mention.file': "ไฟล์",
   'chat.tabs.open': 'เปิดบอตหรือแชตใหม่',
 } satisfies Translation<typeof en>;

@@ -401,5 +401,6 @@ export default {
   'chat.slash.new': 'Una nuova chat',
   'chat.slash.useSkill': 'Usa la skill {name}:',
   'chat.mention.app': 'App',
+  'chat.mention.file': "Documento",
   'chat.tabs.open': 'Apri un bot o una nuova chat',
 } satisfies Translation<typeof en>;

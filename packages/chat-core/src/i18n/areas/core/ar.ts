@@ -264,4 +264,9 @@ export default {
   'sidebar.dropToPin': 'أفلِت هنا للتثبيت',
   'general.lightSubagents': 'وكلاء فرعيون خفيفون',
   'general.lightSubagents.desc': 'تعمل الوكلاء الفرعيون في Claude Code على نموذجه الصغير السريع (Haiku): يجيبون أسرع ويستهلكون رموزًا أقل بكثير. عند الإيقاف: يستخدمون نموذج البوت.',
+  'sidebar.sort': "ترتيب الروبوتات",
+  'sidebar.sort.manual': "ترتيب يدوي",
+  'sidebar.sort.name': "الاسم (أ–ي)",
+  'sidebar.sort.recent': "النشاط الأخير",
+  'sidebar.sort.unread': "غير المقروءة أولاً",
 } satisfies Translation<typeof en>;

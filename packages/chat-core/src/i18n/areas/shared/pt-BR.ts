@@ -1129,7 +1129,7 @@ export default {
   'shared.mode.askDesc': 'Pergunta antes de mudar qualquer coisa',
   'shared.mode.editsDesc': 'Edita arquivos, pergunta antes do resto',
   'shared.mode.autoDesc': 'Pergunta só quando está em dúvida',
-  'shared.mode.approvalDesc': 'Pergunta antes de rodar comandos',
+  'shared.mode.approvalDesc': "Roda os comandos simples, pergunta antes dos grandes",
   'shared.mode.bypassDesc': 'Nunca pergunta',
   'shared.effort.none': 'Nenhum',
   'shared.effort.off': 'Desligado',

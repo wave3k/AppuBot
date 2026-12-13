@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -506,5 +506,30 @@ describe('usage per bot', () => {
     const at = (r: ReturnType<typeof rec>) => ({ ...r, ts: now - 60_000 });
     const s = summarize([{ id: 'claude', name: 'Claude', records: [rec('ada', 100), rec('bob', 900), rec('ada', 50), rec(undefined, 5000)].map(at) }], '7d', now);
     expect(s.bots?.map((b) => [b.id, b.tokens, b.requests])).toEqual([['bob', 900, 1], ['ada', 150, 2]]);
+  });
+});
+
+describe('answering fast (2026-12-13)', () => {
+  it('answers a recent summary as it is, an older one at once while the next is made', async () => {
+    const svc = new UsageService({ log: silentLogger } as unknown as CoreCtx);
+    let n = 0;
+    const make = vi.spyOn(svc as unknown as { makeSummary: () => Promise<unknown> }, 'makeSummary').mockImplementation(async () => ({ n: ++n }));
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(1_000_000);
+      expect(await svc.summary('today', 'all')).toEqual({ n: 1 });
+      clock.mockReturnValue(1_010_000);
+      expect(await svc.summary('today', 'all')).toEqual({ n: 1 });
+      expect(make).toHaveBeenCalledTimes(1);
+      // older than fresh: the last one now, the next one made meanwhile
+      clock.mockReturnValue(1_030_000);
+      expect(await svc.summary('today', 'all')).toEqual({ n: 1 });
+      expect(make).toHaveBeenCalledTimes(2);
+      expect(await svc.summary('today', 'all')).toEqual({ n: 2 });
+      // another range has its own
+      expect(await svc.summary('30d', 'all')).toEqual({ n: 3 });
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

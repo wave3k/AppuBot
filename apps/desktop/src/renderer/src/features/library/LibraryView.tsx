@@ -12,11 +12,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bot, LibraryItem } from '@appubot/protocol';
 import { getLocale } from '@appubot/chat-core';
-import { Album, FileText, MessageCircle, Music, Play, Search, User, X } from '../../components/ui/icons';
+import { Album, FileText, MessageCircle, Music, Play, Search, Upload, User, X } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Spinner, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
-import { openThread } from '../../lib/actions';
-import { rpc } from '../../lib/gateway';
+import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
+import { openThread, toastCallError } from '../../lib/actions';
+import { rpc, upload } from '../../lib/gateway';
 import { openFile } from '../../lib/openFile';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -136,19 +137,50 @@ export function LibraryView() {
   const clear = () => { setFrom('all'); setKind('all'); setWhen('all'); setPicked(new Set()); setQuery(''); };
   const flip = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        {/* the page's title, big, with the count beside it */}
-        <header className="px-8 pt-2 pb-2">
-          <div className="ab-fade-up flex items-center gap-2.5">
-            <p className="max-w-[560px] text-copy text-muted">{t('library.subtitle')}</p>
-            {items?.length ? <span className="rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{items.length}</span> : null}
-          </div>
-        </header>
+  // files added straight to the Library (2026-12-13): the button, or dropped anywhere on the page
+  const picker = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(0);
+  const [dropping, setDropping] = useState(false);
+  const add = async (list: FileList | File[]) => {
+    const all = [...list];
+    if (!all.length) return;
+    setAdding(all.length);
+    try {
+      for (const f of all) {
+        try { await upload(f, f.name); } catch (e) { toastCallError(e, t('library.addFailed', { name: f.name })); }
+        setAdding((n) => n - 1);
+      }
+    } finally {
+      setAdding(0);
+      reload();
+    }
+  };
+  const hasFiles = (e: { dataTransfer: DataTransfer | null }) => [...(e.dataTransfer?.types ?? [])].includes('Files');
 
-        {/* the filters, kept in view while the tiles scroll */}
-        <div className="sticky top-0 z-10 flex flex-col gap-2.5 bg-[color-mix(in_srgb,var(--ab-content)_88%,transparent)] px-8 py-3 backdrop-blur-md">
+  return (
+    <div
+      className="relative flex min-w-0 flex-1 flex-col"
+      onDragOver={(e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false); }}
+      onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDropping(false); void add(e.dataTransfer.files); }}
+    >
+      {/* the subtitle and the count in the page's bar, and Add at its end */}
+      <PageBar>
+        {items?.length ? <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-note font-semibold text-muted tabular-nums">{items.length}</span> : null}
+        <p className={cn(PAGE_SUBTITLE, 'flex-1')}>{t('library.subtitle')}</p>
+        <Button size="sm" variant="primary" icon={adding ? undefined : Upload} disabled={adding > 0} onClick={() => picker.current?.click()}>
+          {adding ? <><Spinner size={12} />{t('library.adding', { count: adding })}</> : t('library.add')}
+        </Button>
+        <input ref={picker} type="file" multiple hidden onChange={(e) => { const l = e.target.files; if (l) void add(l); e.target.value = ''; }} />
+      </PageBar>
+      {dropping ? (
+        <div aria-hidden className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-[20px] border-2 border-dashed border-[color-mix(in_srgb,var(--ab-fg)_30%,transparent)] bg-[color-mix(in_srgb,var(--ab-content)_80%,transparent)]">
+          <span className="flex items-center gap-2 text-lead font-semibold text-fg"><Icon icon={Upload} size={20} />{t('library.dropHere')}</span>
+        </div>
+      ) : null}
+
+      {/* the filters, over the tiles: only the tiles scroll */}
+      <div className="flex shrink-0 flex-col gap-2.5 px-8 pt-1 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <label className="ab-pill squircle no-drag flex h-8 min-w-[220px] flex-1 items-center gap-2 rounded-control bg-surface-2 px-3 text-muted focus-within:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_22%,transparent)] sm:max-w-[320px]">
               <Icon icon={Search} size={15} />
@@ -183,9 +215,10 @@ export function LibraryView() {
               })}
             </div>
           ) : null}
-        </div>
+      </div>
 
-        <div data-image-gallery className="px-8 pt-2 pb-24">
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <div data-image-gallery className="px-8 pt-1 pb-24">
           {items === null ? (
             <div className="flex justify-center py-24"><Spinner size={16} className="text-muted" /></div>
           ) : outdated ? (
@@ -199,7 +232,8 @@ export function LibraryView() {
           ) : (
             days.map(({ day, items: list }) => (
               <section key={day} aria-label={dayLabel(day, t, now)} className="ab-library-day mt-6 first:mt-2">
-                <h2 className="mb-3 flex items-baseline gap-2 text-lead font-semibold text-fg">
+                {/* the day stays at the top while its tiles scroll under it, the next one takes its place */}
+                <h2 className="sticky top-0 z-[2] mb-1 flex items-baseline gap-2 bg-[var(--ab-content)] pt-1 pb-2.5 text-lead font-semibold text-fg">
                   <span className="first-letter:uppercase">{dayLabel(day, t, now)}</span>
                   <span className="text-note font-medium text-muted tabular-nums">{list.length}</span>
                 </h2>

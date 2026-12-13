@@ -42,6 +42,8 @@ export interface QueuedSend {
   files?: LocalFile[];
   /** those files' bytes (memory only: never in a saved copy) */
   blobs?: File[];
+  /** files already on the computer it carries (picked from the Library with @): sent by id, after the blobs' files */
+  stored?: StoredFile[];
   /** once its files are uploaded */
   attachments?: { id: string }[];
   /** files uploaded so far (the chips' progress) */
@@ -148,6 +150,9 @@ const waitingSince = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let pumping = false;
 
+/** a file already on the computer, as a message carries it */
+export interface StoredFile { id: string; name: string; mimeType: string; size: number }
+
 export interface SendInput {
   botId: string;
   threadId: string;
@@ -155,6 +160,8 @@ export interface SendInput {
   images: { mimeType: string; data: string }[];
   /** a remote computer: the files' bytes, uploaded before the message goes */
   blobs?: File[];
+  /** files already on the computer (the Library's), sent by id */
+  stored?: StoredFile[];
   /** the bot is idle: a working row goes under the copy */
   withReply?: boolean;
   replyTo?: Message['replyTo'];
@@ -165,10 +172,13 @@ export interface SendInput {
 export function enqueueSend(input: SendInput, now = Date.now()): QueuedSend | null {
   const at = onScreen();
   if (!at) return null;
-  const { blobs, ...rest } = input;
+  const { blobs, stored, ...rest } = input;
+  const chips = [...(blobs ?? []).map((f) => ({ name: f.name, mimeType: f.type || 'application/octet-stream', size: f.size })), ...(stored ?? []).map((f) => ({ name: f.name, mimeType: f.mimeType, size: f.size }))];
   const q: QueuedSend = {
     localId: newLocalId(now), key: at.key, ...rest, sentAt: now, state: 'queued',
-    ...(blobs?.length ? { blobs, files: blobs.map((f) => ({ name: f.name, mimeType: f.type || 'application/octet-stream', size: f.size })), uploaded: 0 } : {}),
+    ...(blobs?.length ? { blobs, uploaded: 0 } : {}),
+    ...(stored?.length ? { stored } : {}),
+    ...(chips.length ? { files: chips } : {}),
   };
   useOutbox.setState((s) => ({ sends: { ...s.sends, [q.localId]: q } }));
   chat?.place(q);
@@ -322,14 +332,14 @@ export function pumpOutbox(now = Date.now()): void {
             patch(cur.localId, { state: 'uploading' });
             attachments = await uploadFiles(c, cur);
             if (!useOutbox.getState().sends[cur.localId]) continue;
-          } else if (cur.files?.length && !cur.blobs?.length && attachments.length < cur.files.length) {
+          } else if (cur.files?.length && !cur.blobs?.length && attachments.length < cur.files.length - (cur.stored?.length ?? 0)) {
             // its files' bytes are gone (it came back from a saved copy): it can't go as it was
             markFailed(cur, t('app.outbox.reattach'));
             continue;
           }
           patch(cur.localId, { state: 'sending' });
           const res = await c.call('chat.send', {
-            botId: cur.botId, threadId: cur.threadId, text: cur.text, images: cur.images, attachments, clientId: cur.localId,
+            botId: cur.botId, threadId: cur.threadId, text: cur.text, images: cur.images, attachments: [...attachments, ...(cur.stored ?? []).map((f) => ({ id: f.id }))], clientId: cur.localId,
             ...(cur.replyTo ? { replyTo: { messageId: cur.replyTo.messageId } } : {}),
             ...(cur.forwarded ? { forward: { threadId: cur.forwarded.threadId, messageId: cur.forwarded.messageId } } : {}),
           });

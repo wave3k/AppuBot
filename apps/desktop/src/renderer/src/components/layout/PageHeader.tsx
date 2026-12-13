@@ -1,26 +1,41 @@
-import { CRUMB_CAPSULE, CRUMB_TEXT, HEADER_STRIP } from '../../features/chat/ChatHeader';
-import { Icon, cn } from '../ui';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from '../ui';
 import type { LucideIcon } from '../ui/icons';
 
+/** where a page puts its own line (its subtitle, a count, a button) in the bar at its top */
+const SlotContext = createContext<HTMLElement | null>(null);
+
 /**
- * A page in the chat's place (Today, Search): the chat header's strip, with the page's icon and name in the capsule
- * where a chat shows its bot (the same face, not a button).
+ * A page's bar (2026-12-13, "the floating name hides what scrolls under it"): its icon and name at the start, then the
+ * page's own line (`PageBar`), in a strip of its own over the page; the page scrolls below it and nothing runs under it.
+ * 56px, a drag region like the chat's header (its buttons and fields are not).
  */
-export function PageHeader({ icon, title, floating }: { icon: LucideIcon; title: string; /** over the page, taking no room of its own: the page runs up to the top and scrolls under it */ floating?: boolean }) {
+export function PageHeader({ icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <header className={floating ? cn(HEADER_STRIP.replace(/\bdrag\b/, ''), 'pointer-events-none absolute inset-x-0 top-0 z-20') : HEADER_STRIP} style={{ paddingRight: 'calc(12px + var(--wco-right))' }}>
-      <span aria-hidden />
-      {/* a narrow window: the page's own first line would run under it, and the activity bar already says where you are */}
-      <div className={cn(CRUMB_CAPSULE, floating && 'pointer-events-auto max-[1100px]:hidden')}>
-        <h1 className="ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-center gap-2 rounded-control-lg bg-surface-2 ps-[11px] pe-[13.5px]">
+    <SlotContext.Provider value={slot}>
+      <header className="app-header drag flex h-14 shrink-0 items-center gap-4 ps-8" style={{ paddingRight: 'calc(24px + var(--wco-right))' }}>
+        <h1 className="flex shrink-0 items-center gap-2 text-copy font-semibold text-fg">
           <Icon icon={icon} size={17} className="shrink-0 text-fg-2" />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{title}</span>
+          <span className="max-w-[16rem] truncate">{title}</span>
         </h1>
-      </div>
-      <span aria-hidden />
-    </header>
+        <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-3" />
+      </header>
+      {children}
+    </SlotContext.Provider>
   );
 }
+
+/** a page's own line in its bar (its subtitle, a count, a button); in place where the page has no bar */
+export function PageBar({ children }: { children: ReactNode }) {
+  const slot = useContext(SlotContext);
+  const line = <div className="no-drag ab-fade-up flex min-w-0 flex-1 items-center gap-3">{children}</div>;
+  return slot ? createPortal(line, slot) : null;
+}
+
+/** a page's subtitle in its bar: one quiet line, cut short when the window is narrow */
+export const PAGE_SUBTITLE = 'min-w-0 truncate text-ui text-muted';
 
 /** a page's column: the width of Settings' pages, centred */
 export const PAGE_COLUMN = 'mx-auto w-full max-w-[720px] px-6';

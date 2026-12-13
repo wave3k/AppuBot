@@ -1271,7 +1271,7 @@ export default {
   'shared.mode.askDesc': 'Спрашивает, прежде чем что-то менять',
   'shared.mode.editsDesc': 'Правит файлы, об остальном спрашивает',
   'shared.mode.autoDesc': 'Спрашивает только при сомнениях',
-  'shared.mode.approvalDesc': 'Спрашивает перед запуском команд',
+  'shared.mode.approvalDesc': "Простые команды запускает сам, о серьёзных спрашивает",
   'shared.mode.bypassDesc': 'Никогда не спрашивает',
   'shared.effort.none': 'Нет',
   'shared.effort.off': 'Выключено',
