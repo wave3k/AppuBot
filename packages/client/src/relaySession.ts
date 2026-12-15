@@ -740,7 +740,9 @@ export class RelaySession {
     const ws = this.ws;
     this.ws = null;
     if (ws) {
-      ws.onmessage = ws.onclose = ws.onerror = ws.onopen = null;
+      ws.onmessage = ws.onclose = ws.onopen = null;
+      // closing a socket still connecting makes `ws` raise an error afterwards: with no listener it would crash the app
+      ws.onerror = () => { /* ignore */ };
       try { ws.close(1000); } catch { /* ignore */ }
     }
     this.rejectReady(err);
