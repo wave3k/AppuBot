@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'रीफ़्रेश करें',
   'dashboard.remove': 'हटाएँ',
   'dashboard.unreachable': "उस कंप्यूटर का डैशबोर्ड नहीं खुल रहा",
+  "bots.panel.proactive.auto": "मेरे सक्रिय घंटों का अनुसरण करें",
+  "bots.panel.proactive.autoLearned": "आमतौर पर {from}–{to}",
+  "bots.panel.proactive.autoLearning": "अभी सीख रहा है · फ़िलहाल {from}–{to}",
 } satisfies Translation<typeof en>;

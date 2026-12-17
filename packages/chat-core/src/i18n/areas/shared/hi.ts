@@ -1147,4 +1147,6 @@ export default {
   'shared.form.bot.fast': 'तेज़ मोड',
   'shared.form.bot.permissions': 'अनुमतियाँ',
   'shared.form.bot.apps': 'ऐप्स',
+  "shared.schedule.everyInterval": "हर {interval} {time} पर",
+  "shared.schedule.dateAt": "{date} को {time} पर",
 } satisfies Translation<typeof en>;

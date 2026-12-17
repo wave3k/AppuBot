@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': 'Muat ulang',
   'dashboard.remove': 'Hapus',
   'dashboard.unreachable': "Dasbor komputer itu tidak dapat dijangkau",
+  "bots.panel.proactive.auto": "Ikuti jam aktif saya",
+  "bots.panel.proactive.autoLearned": "Biasanya {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Masih belajar · sementara {from}–{to}",
 } satisfies Translation<typeof en>;

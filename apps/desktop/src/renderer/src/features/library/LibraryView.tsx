@@ -12,12 +12,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bot, LibraryItem } from '@appubot/protocol';
 import { getLocale } from '@appubot/chat-core';
-import { Album, FileText, MessageCircle, Music, Play, Search, Upload, User, X } from '../../components/ui/icons';
+import { Album, Download, FileText, MessageCircle, Music, Play, Search, Upload, User, X } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Spinner, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 import { openThread, toastCallError } from '../../lib/actions';
 import { rpc, upload } from '../../lib/gateway';
+import { downloadFile } from '../../lib/downloadFile';
 import { openFile } from '../../lib/openFile';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -293,11 +294,16 @@ function FileTile({ item, bot, i }: { item: LibraryItem; bot: Bot | undefined; i
           </span>
         </span>
       </button>
-      {item.threadId ? (
-        <button type="button" aria-label={t('library.openChat')} title={t('library.openChat')} onClick={() => void openThread(item.threadId!)} className="absolute end-2 bottom-2 grid size-7 place-items-center rounded-full bg-surface-3 text-fg-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100">
-          <Icon icon={MessageCircle} size={14} />
+      <div className="absolute end-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-within/tile:opacity-100">
+        <button type="button" aria-label={t('files.download', { name: item.name })} title={t('files.download', { name: item.name })} onClick={() => void downloadFile(item)} className="grid size-7 place-items-center rounded-full bg-surface-3 text-fg-2 hover:text-fg">
+          <Icon icon={Download} size={14} />
         </button>
-      ) : null}
+        {item.threadId ? (
+          <button type="button" aria-label={t('library.openChat')} title={t('library.openChat')} onClick={() => void openThread(item.threadId!)} className="grid size-7 place-items-center rounded-full bg-surface-3 text-fg-2 hover:text-fg">
+            <Icon icon={MessageCircle} size={14} />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -355,17 +361,16 @@ function Tile({ item, bot, big, i }: { item: LibraryItem; bot: Bot | undefined; 
           </span>
         </span>
       </button>
-      {item.threadId ? (
-        <button
-          type="button"
-          aria-label={t('library.openChat')}
-          title={t('library.openChat')}
-          onClick={() => void openThread(item.threadId!)}
-          className="absolute end-2 top-2 grid size-7 scale-90 place-items-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-sm transition-[opacity,transform] duration-200 group-hover/tile:scale-100 group-hover/tile:opacity-100 hover:bg-black/65 focus-visible:opacity-100"
-        >
-          <Icon icon={MessageCircle} size={14} />
+      <div className="absolute end-2 top-2 flex scale-90 gap-1.5 opacity-0 transition-[opacity,transform] duration-200 group-hover/tile:scale-100 group-hover/tile:opacity-100 group-focus-within/tile:scale-100 group-focus-within/tile:opacity-100">
+        <button type="button" aria-label={t('files.download', { name: title })} title={t('files.download', { name: title })} onClick={() => void downloadFile(item)} className="grid size-7 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/65">
+          <Icon icon={Download} size={14} />
         </button>
-      ) : null}
+        {item.threadId ? (
+          <button type="button" aria-label={t('library.openChat')} title={t('library.openChat')} onClick={() => void openThread(item.threadId!)} className="grid size-7 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/65">
+            <Icon icon={MessageCircle} size={14} />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

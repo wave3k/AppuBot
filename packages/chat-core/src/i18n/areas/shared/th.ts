@@ -1076,4 +1076,6 @@ export default {
   'shared.form.bot.fast': 'โหมดเร็ว',
   'shared.form.bot.permissions': 'สิทธิ์',
   'shared.form.bot.apps': 'แอป',
+  "shared.schedule.everyInterval": "ทุก {interval} เวลา {time}",
+  "shared.schedule.dateAt": "{date} เวลา {time}",
 } satisfies Translation<typeof en>;

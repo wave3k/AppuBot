@@ -934,4 +934,5 @@ export default {
   'main.tasks.failed': 'Hintergrundaufgabe „{name}“ ist fehlgeschlagen',
   'main.tasks.stopped': 'Hintergrundaufgabe „{name}“ wurde gestoppt',
   'main.dashboard.allowCommand': '{name} möchte, dass die Dashboard-Karte „{card}“ alle {every} Min. diesen Befehl ausführt, um sich zu aktualisieren:\n\n{command}',
+  "main.turn.startedOver": "Den Agenten aus diesem Chat neu gestartet, um einen Fehler zu umgehen.",
 } satisfies Translation<typeof en>;

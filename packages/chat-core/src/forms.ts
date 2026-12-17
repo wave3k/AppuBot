@@ -327,6 +327,53 @@ export function routineFormFields(o: { name: string; schedule: string; deliverTo
   return fields;
 }
 
+/**
+ * A routine card built on another computer (a VPS answering in English) shown in this interface's own words: the
+ * labels and hints, and the choices (a day or a repeat reads in the person's language). `routineAnswerForComputer`
+ * turns the answer back into English words, which every computer reads.
+ */
+export function localizeRoutineFields(fields: readonly FormField[]): FormField[] {
+  const label: Record<string, [string, string?]> = {
+    name: ['shared.form.routine.name'], cron: ['shared.form.routine.cron', 'shared.form.routine.cronHint'],
+    repeat: ['shared.form.routine.repeat'], minute: ['shared.form.routine.atMinute', 'shared.form.routine.minuteRange'],
+    time: ['shared.form.routine.at'], days: ['shared.form.routine.on', 'shared.form.routine.daysHint'],
+    day: ['shared.form.routine.day', 'shared.form.routine.dayHint'], results: ['shared.form.routine.results'],
+  };
+  const kindOf = (text: string | undefined) => REPEAT_KINDS.find((k) => !!text && isWords(text, `shared.form.routine.repeat.${k}`));
+  return fields.map((f) => {
+    const keys = label[f.id];
+    if (!keys) return f;
+    const out: FormField = { ...f, label: t(keys[0]), ...(keys[1] && f.hint ? { hint: t(keys[1]) } : {}) };
+    if (f.id === 'repeat') {
+      const kind = kindOf(f.value);
+      out.options = REPEAT_KINDS.map(repeatWords);
+      if (kind) out.value = repeatWords(kind);
+    } else if (f.id === 'results') {
+      const thread = isWords(f.value ?? '', 'shared.form.routine.results.thread');
+      out.options = [resultWords('notify'), resultWords('thread')];
+      if (f.value) out.value = resultWords(thread ? 'thread' : 'notify');
+    } else if (f.id === 'days') {
+      out.options = WEEK_FROM_MONDAY.map(shortDayName);
+      if (f.value) out.value = f.value.split(',').map((x) => dayOf(x.trim())).filter((d) => d >= 0).map(shortDayName).join(',');
+    }
+    return out;
+  });
+}
+
+/** A routine card's answer in English words (`localizeRoutineFields` shows them in the interface's own). */
+export function routineAnswerForComputer(values: FormValues): FormValues {
+  const out: FormValues = { ...values };
+  const repeat = typeof values.repeat === 'string' ? values.repeat : '';
+  const kind = REPEAT_KINDS.find((k) => isWords(repeat, `shared.form.routine.repeat.${k}`));
+  if (kind) out.repeat = englishWords(`shared.form.routine.repeat.${kind}`) ?? repeat;
+  if (typeof values.results === 'string') {
+    const thread = isWords(values.results, 'shared.form.routine.results.thread');
+    out.results = englishWords(`shared.form.routine.results.${thread ? 'thread' : 'notify'}`) ?? values.results;
+  }
+  if (Array.isArray(values.days)) out.days = values.days.map((x) => { const d = dayOf(x); return d >= 0 ? SHORT_DAYS[d] ?? x : x; });
+  return out;
+}
+
 /** A routine card's answer read as a schedule (`problems` by field id when it can't be). */
 export function routineFormSpec(values: FormValues): { spec: ScheduleSpec; deliverTo: 'notify' | 'thread'; name: string } | { problems: Record<string, string> } {
   const text = (id: string) => (typeof values[id] === 'string' ? (values[id] as string).trim() : '');

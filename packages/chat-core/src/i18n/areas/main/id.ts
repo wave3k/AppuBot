@@ -944,4 +944,5 @@ export default {
   'main.tasks.failed': 'Tugas latar “{name}” gagal',
   'main.tasks.stopped': 'Tugas latar “{name}” dihentikan',
   'main.dashboard.allowCommand': '{name} ingin kartu Dasbor “{card}” menjalankan perintah ini setiap {every} menit untuk memperbarui dirinya:\n\n{command}',
+  "main.turn.startedOver": "Agen dimulai ulang dari obrolan ini untuk melewati error.",
 } satisfies Translation<typeof en>;

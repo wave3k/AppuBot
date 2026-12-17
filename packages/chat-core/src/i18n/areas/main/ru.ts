@@ -965,4 +965,5 @@ export default {
   'main.tasks.failed': 'Фоновая задача «{name}» не удалась',
   'main.tasks.stopped': 'Фоновая задача «{name}» остановлена',
   'main.dashboard.allowCommand': '{name} хочет, чтобы карточка панели «{card}» каждые {every} мин запускала эту команду для обновления:\n\n{command}',
+  "main.turn.startedOver": "Агент перезапущен из этого чата, чтобы обойти ошибку.",
 } satisfies Translation<typeof en>;

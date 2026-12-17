@@ -656,6 +656,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'proactive.activity': (p) => ({ wakes: s.proactive.activity(p.botId) }),
     'proactive.feedback': (p) => s.proactive.feedback(p),
     'proactive.loops': (p) => ({ loops: s.proactive.loops(p.botId) }),
+    'proactive.hours': () => ({ hours: s.proactive.activeHours() }),
     'proactive.dropLoop': (p) => s.proactive.drop(p.id),
     'proactive.watches': (p) => ({ watches: s.proactive.watches(p.botId) }),
     'proactive.dropWatch': (p) => s.proactive.dropWatch(p.id),

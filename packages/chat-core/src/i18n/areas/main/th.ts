@@ -944,4 +944,5 @@ export default {
   'main.tasks.failed': 'งานเบื้องหลัง “{name}” ล้มเหลว',
   'main.tasks.stopped': 'งานเบื้องหลัง “{name}” หยุดแล้ว',
   'main.dashboard.allowCommand': '{name} ต้องการให้การ์ดแดชบอร์ด “{card}” เรียกคำสั่งนี้ทุก {every} นาทีเพื่ออัปเดตตัวเอง:\n\n{command}',
+  "main.turn.startedOver": "เริ่มเอเจนต์ใหม่จากแชตนี้เพื่อข้ามข้อผิดพลาด",
 } satisfies Translation<typeof en>;

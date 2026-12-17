@@ -944,4 +944,5 @@ export default {
   'main.tasks.failed': 'Tác vụ nền “{name}” thất bại',
   'main.tasks.stopped': 'Tác vụ nền “{name}” đã dừng',
   'main.dashboard.allowCommand': '{name} muốn thẻ bảng điều khiển “{card}” chạy lệnh này mỗi {every} phút để tự làm mới:\n\n{command}',
+  "main.turn.startedOver": "Đã khởi động lại tác tử từ cuộc trò chuyện này để vượt qua lỗi.",
 } satisfies Translation<typeof en>;

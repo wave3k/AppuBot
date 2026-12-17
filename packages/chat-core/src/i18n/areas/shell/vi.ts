@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': 'Làm mới',
   'dashboard.remove': 'Gỡ',
   'dashboard.unreachable': "Không thể truy cập bảng điều khiển của máy đó",
+  "bots.panel.proactive.auto": "Theo giờ hoạt động của tôi",
+  "bots.panel.proactive.autoLearned": "Thường {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Đang học · tạm thời {from}–{to}",
 } satisfies Translation<typeof en>;

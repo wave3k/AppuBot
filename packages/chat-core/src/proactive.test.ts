@@ -18,7 +18,7 @@ describe('proactive wake prompt', () => {
     expect(p).toContain("don't note these again): [loop_2] Look at the shop site");
     expect(p).toContain('The chat moved on since you last woke');
     expect(p).toContain('never send, post, pay, buy, book, delete');
-    expect(p).toContain('call stay_quiet with the reason and write nothing at all');
+    expect(p).toContain('call stay_quiet and write nothing else');
     expect(p).toContain('answer exactly QUIET and nothing else');
     expect(p).toContain('(2 more wakes today.)');
     expect(p).toContain('be more selective after "not useful"):\n- not useful: "Rien de neuf sur Treg"');
@@ -59,8 +59,10 @@ describe('a wake with several findings', () => {
 
   it('asks it to look around when nothing is due', () => {
     const p = renderProactivePrompt({ now: 'x', due: [], later: [], newTalk: false, wakesLeft: 1, explore: true });
-    expect(p).toContain('look around by yourself');
+    expect(p).toContain('go and look');
     expect(p).toContain('a bill or a payment due');
+    expect(p).toContain('A quick glance is not a look');
+    expect(p).toContain('say what you actually looked at');
     expect(p).toContain('put a line with only --- between two messages');
   });
 

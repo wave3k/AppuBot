@@ -1147,4 +1147,6 @@ export default {
   'shared.form.bot.fast': 'Hızlı mod',
   'shared.form.bot.permissions': 'İzinler',
   'shared.form.bot.apps': 'Uygulamalar',
+  "shared.schedule.everyInterval": "Her {interval}, saat {time}",
+  "shared.schedule.dateAt": "{date}, saat {time}",
 } satisfies Translation<typeof en>;

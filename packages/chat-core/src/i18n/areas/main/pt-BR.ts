@@ -951,4 +951,5 @@ export default {
   'main.tasks.failed': 'A tarefa em segundo plano “{name}” falhou',
   'main.tasks.stopped': 'A tarefa em segundo plano “{name}” foi interrompida',
   'main.dashboard.allowCommand': '{name} quer que o cartão do painel “{card}” execute este comando a cada {every} min para se atualizar:\n\n{command}',
+  "main.turn.startedOver": "Reiniciei o agente a partir desta conversa para contornar um erro.",
 } satisfies Translation<typeof en>;

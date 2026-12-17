@@ -1076,4 +1076,6 @@ export default {
   'shared.form.bot.fast': '高速モード',
   'shared.form.bot.permissions': '権限',
   'shared.form.bot.apps': 'アプリ',
+  "shared.schedule.everyInterval": "{interval}ごと {time}",
+  "shared.schedule.dateAt": "{date} {time}",
 } satisfies Translation<typeof en>;

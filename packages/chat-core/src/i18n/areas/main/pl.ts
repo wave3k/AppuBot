@@ -965,4 +965,5 @@ export default {
   'main.tasks.failed': 'Zadanie w tle „{name}” nie powiodło się',
   'main.tasks.stopped': 'Zadanie w tle „{name}” zatrzymane',
   'main.dashboard.allowCommand': '{name} chce, by karta pulpitu „{card}” co {every} min uruchamiała to polecenie, aby się odświeżyć:\n\n{command}',
+  "main.turn.startedOver": "Uruchomiono agenta ponownie z tej rozmowy, aby ominąć błąd.",
 } satisfies Translation<typeof en>;

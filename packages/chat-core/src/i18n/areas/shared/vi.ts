@@ -1076,4 +1076,6 @@ export default {
   'shared.form.bot.fast': 'Chế độ nhanh',
   'shared.form.bot.permissions': 'Quyền',
   'shared.form.bot.apps': 'Ứng dụng',
+  "shared.schedule.everyInterval": "Mỗi {interval} lúc {time}",
+  "shared.schedule.dateAt": "{date} lúc {time}",
 } satisfies Translation<typeof en>;

@@ -9,7 +9,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
 import { OFFLOAD_MIN_CHARS } from '../store';
-import { notFound } from '../util';
+import { isPersonMessage, notFound } from '../util';
 
 /** The title a thread gets until its first message names it (older versions called it "New chat"). */
 export const DEFAULT_TITLE = NEW_THREAD_TITLE;
@@ -205,7 +205,7 @@ export class ThreadsService {
   /** Read on some screen: its unread replies are cleared everywhere. */
   read(id: string): { ok: true } {
     const t = this.get(id);
-    if (t?.unread) this.update(id, { unread: undefined }, false);
+    if (t?.unread) { this.update(id, { unread: undefined }, false); this.ctx.s.proactive?.noticeRead(id); }
     return { ok: true };
   }
 
@@ -262,6 +262,7 @@ export class ThreadsService {
     const list = this.store.getMessages(msg.threadId);
     list.push(msg);
     this.store.scheduleSave(msg.threadId);
+    if (isPersonMessage(msg)) this.ctx.s.proactive?.noticePerson(msg.createdAt);
     this.ctx.bus.emit('message.created', structuredClone(msg));
     this.refreshPreview(msg.threadId, msg);
     return msg;

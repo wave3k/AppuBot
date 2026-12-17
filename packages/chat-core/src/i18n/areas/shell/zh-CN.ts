@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': '刷新',
   'dashboard.remove': '移除',
   'dashboard.unreachable': "无法连接到该电脑的仪表板",
+  "bots.panel.proactive.auto": "跟随我的活跃时间",
+  "bots.panel.proactive.autoLearned": "通常 {from}–{to}",
+  "bots.panel.proactive.autoLearning": "仍在学习 · 暂用 {from}–{to}",
 } satisfies Translation<typeof en>;

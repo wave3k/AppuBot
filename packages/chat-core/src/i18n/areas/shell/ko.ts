@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': '새로고침',
   'dashboard.remove': '제거',
   'dashboard.unreachable': "해당 컴퓨터의 대시보드에 연결할 수 없습니다",
+  "bots.panel.proactive.auto": "내 활동 시간 따르기",
+  "bots.panel.proactive.autoLearned": "보통 {from}–{to}",
+  "bots.panel.proactive.autoLearning": "아직 학습 중 · 우선 {from}–{to}",
 } satisfies Translation<typeof en>;

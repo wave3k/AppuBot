@@ -1428,4 +1428,7 @@ export default {
   'dashboard.refresh': 'Обновить',
   'dashboard.remove': 'Убрать',
   'dashboard.unreachable': "Не удаётся открыть панель этого компьютера",
+  "bots.panel.proactive.auto": "Следовать моим активным часам",
+  "bots.panel.proactive.autoLearned": "Обычно {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Ещё изучаю · пока {from}–{to}",
 } satisfies Translation<typeof en>;

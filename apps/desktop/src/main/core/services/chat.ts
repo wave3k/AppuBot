@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FLOOR_TEXT, approvalLevel, commandOfInput, isSimpleCommand, levelAtLeast, neverAllowed, usesSudo, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, ecoActive, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, cutText, FORWARD_TEXT_MAX, messageExcerpt, messageWords, namedTeammates, renderForwardNote, renderMentionNote, renderReplyNote, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, cutText, FORWARD_TEXT_MAX, messageExcerpt, messageWords, namedTeammates, renderForwardNote, renderMentionNote, renderReplyNote, failureKind, rejectedRequest, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -249,6 +249,8 @@ const BRIDGE_GRACE_MS = 60_000;
  * tools). AppuBot asks OpenCode not to (`openCodeConfig`); this holds for any agent, and an older OpenCode.
  */
 const IDLE_RESTART_MS = 45 * 60_000;
+/** …unless its tools bridge is still linked: then only this much idle (far past any eviction) restarts it */
+const IDLE_RESTART_LINKED_MS = 8 * 3600_000;
 /** a bridge that went away may come back on its own this soon (its link to AppuBot dropped a moment) */
 const BRIDGE_REJOIN_MS = 15_000;
 /** how often idle agents are looked at for a bridge that went away (`watchBridges`) */
@@ -312,6 +314,8 @@ const lightMessage = (m: Message): Message => ({ ...m, parts: m.parts.map((p) =>
 
 export class ChatService {
   private runs = new Map<string, ThreadRun>();
+  /** what each chat's last failed proactive wake failed with */
+  private wakeErrors = new Map<string, string>();
   /** shutting down: the queue waits (`shutdown`) */
   private closing = false;
   private sessionToThread = new Map<string, string>();
@@ -919,9 +923,11 @@ export class ChatService {
       // back on its own model once that can answer again, or straight to a backup while it can't
       await this.toAnsweringModel(run);
       // read once: it takes the reactions waiting to be heard, and a backup taking over is given the same message
-      const base = this.buildBlocks(job, this.ctx.s.threads.get(run.threadId)?.providerId);
+      let base = this.buildBlocks(job, this.ctx.s.threads.get(run.threadId)?.providerId);
       let result: { stopReason: string } | undefined;
       let retried = false;
+      // starts over from a clean agent session at most twice a turn (the second time without the files in the request)
+      let startedOver = 0;
       for (;;) {
         try {
           result = await this.attempt(run, job, base);
@@ -935,6 +941,16 @@ export class ChatService {
             this.ctx.log.info(`thread ${run.threadId}: a passing error (${errMsg(e).slice(0, 120)}), trying again`);
             await new Promise((r) => setTimeout(r, TRANSIENT_RETRY_MS));
             if (run.cancelled) throw e;
+            continue;
+          }
+          // the agent went away, or the model refuses what the agent's own copy of the chat holds (a file it can't take,
+          // left in it: every turn after fails the same way): the agent starts again from the chat as AppuBot has it,
+          // text only; if it refuses once more, without the files of this message in the request either
+          const refused = rejectedRequest(errMsg(e));
+          if (startedOver < 2 && (refused || failureKind(errMsg(e)) === 'stopped') && !agentMsg.parts.some((p) => p.type === 'tool_call') && !this.saidAnything(run.threadId, agentMsg.id)) {
+            startedOver += 1;
+            await this.startOver(run, agentMsg.id, refused);
+            if (refused && startedOver === 2) base = this.buildBlocks(job, this.ctx.s.threads.get(run.threadId)?.providerId, true);
             continue;
           }
           const next = await this.failOver(run, errMsg(e), tried);
@@ -969,6 +985,23 @@ export class ChatService {
       if (next && thread) void this.runTurn(run, next);
       else if (run.leaving && thread) void this.wrapUp(thread.id, thread.botId);
       else if (thread) this.armIdleSave(run);
+    }
+  }
+
+  /**
+   * The agent starts again for this turn: its session is closed and, when the model refused its contents, the chat's
+   * resume point forgotten so the new one starts clean, primed with the chat's text. The reply says so in one line.
+   */
+  private async startOver(run: ThreadRun, messageId: string, forgetResume: boolean): Promise<void> {
+    const thread = this.ctx.s.threads.get(run.threadId);
+    const sid = run.sessionId;
+    if (thread && forgetResume) this.ctx.s.threads.update(thread.id, { acpSessionId: undefined }, false);
+    this.dropSession(run);
+    if (sid) await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+    this.ctx.log.info(`thread ${run.threadId}: ${forgetResume ? 'the model refused what the chat held' : 'the agent went away'}; starting it again from the chat`);
+    const msg = run.agentMsg;
+    if (msg && msg.id === messageId && !msg.parts.some((p) => p.type === 'system' && p.level === 'info' && p.text === t('main.turn.startedOver'))) {
+      this.appendPart(run.threadId, { type: 'system', level: 'info', text: t('main.turn.startedOver') });
     }
   }
 
@@ -1201,8 +1234,10 @@ export class ChatService {
    * that type refuses, and the chat's every turn after with it (2026-12-13: "Invalid input" from a PDF on OpenCode). So
    * to the others only text files and pictures go as attachments; the rest is a path in the inbox the bot reads.
    */
-  private buildBlocks(job: Job, providerId?: string): PromptBlock[] {
-    const ownReader = !providerId || READS_DOCUMENTS.has(providerBase(providerId));
+  private buildBlocks(job: Job, providerId?: string, bare = false): PromptBlock[] {
+    // `bare`: the second go after a request the model refused: no file or picture goes in the request, only their paths
+    const ownReader = !bare && (!providerId || READS_DOCUMENTS.has(providerBase(providerId)));
+    const sent = (a: Job['attachments'][number]) => !bare && (ownReader || isTextFile(a.mimeType, a.name) || AGENT_IMAGE_TYPES.test(a.mimeType));
     const blocks: PromptBlock[] = [];
     let text = job.text;
     if (job.attachments.length) {
@@ -1211,7 +1246,7 @@ export class ChatService {
       // the agent can't listen to a file by itself: the bridge hears it on this computer
       const sound = job.attachments.filter(isSound).map((a) => a.path ?? a.storedPath);
       if (sound.length) text += ` (audio: use transcribe_audio to hear ${sound.join(', ')})`;
-      const read = job.attachments.filter((a) => !ownReader && !isSound(a) && !isTextFile(a.mimeType, a.name) && !AGENT_IMAGE_TYPES.test(a.mimeType)).map((a) => a.path ?? a.storedPath);
+      const read = job.attachments.filter((a) => !isSound(a) && !sent(a)).map((a) => a.path ?? a.storedPath);
       if (read.length) text += ` (open ${read.join(', ')} yourself with your tools, e.g. pdftotext for a PDF)`;
     }
     if (!text.trim() && job.images.length) text = '(see the attached image)';
@@ -1221,12 +1256,12 @@ export class ChatService {
     // the user's reactions to earlier replies ride along with their next message (not with AppuBot's own turns)
     const note = job.userMsg ? this.takeReactionNote(job.userMsg.threadId) : undefined;
     if (note) blocks.unshift({ type: 'text', text: note });
-    for (const img of job.images) blocks.push({ type: 'image', mimeType: img.mimeType, data: img.data });
+    if (!bare) for (const img of job.images) blocks.push({ type: 'image', mimeType: img.mimeType, data: img.data });
     for (const a of job.attachments) {
       const p = a.path ?? a.storedPath;
-      if (ownReader || isTextFile(a.mimeType, a.name) || AGENT_IMAGE_TYPES.test(a.mimeType)) blocks.push({ type: 'resource_link', uri: pathToFileURL(p).href, name: a.name, mimeType: a.mimeType, size: a.size });
+      if (sent(a)) blocks.push({ type: 'resource_link', uri: pathToFileURL(p).href, name: a.name, mimeType: a.mimeType, size: a.size });
       // an attached picture (a photo from Telegram…) is also shown to the agent, as a pasted one is
-      if (AGENT_IMAGE_TYPES.test(a.mimeType) && a.size <= IMAGE_SOURCE_MAX) {
+      if (!bare && AGENT_IMAGE_TYPES.test(a.mimeType) && a.size <= IMAGE_SOURCE_MAX) {
         const img = this.inlineImage(a);
         if (img) blocks.push(img);
       }
@@ -1397,8 +1432,12 @@ export class ChatService {
       // any agent: its bridge connected, then went away (the agent closed it, it crashed, the agent put its folder away)
       const gone = alive && !bridgeLost && this.bridgeGone(run);
       if (gone) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge went away; restarting its agent`);
-      const idleLong = alive && !thread.providerId.startsWith('claude-code') && Date.now() - (run.usedAt ?? run.openedAt ?? Date.now()) > IDLE_RESTART_MS;
-      if (idleLong) this.ctx.log.info(`thread ${thread.id}: ${bot.name}'s agent was idle a long while; restarting it so it has its tools`);
+      // idle a long while: some agents put an idle session's folder away and bring it back without the MCP servers. Its
+      // tools bridge still linked says it has them, so it is left as it is (no cold start at each wake); gone, or
+      // idle far longer than any eviction, the agent starts again
+      const idleFor = Date.now() - (run.usedAt ?? run.openedAt ?? Date.now());
+      const idleLong = alive && !thread.providerId.startsWith('claude-code') && idleFor > IDLE_RESTART_MS && (idleFor > IDLE_RESTART_LINKED_MS || !this.ctx.gateway.bridgeLinked?.(thread.id));
+      if (idleLong) this.ctx.log.info(`thread ${thread.id}: ${bot.name}'s agent was idle a long while${this.ctx.gateway.bridgeLinked?.(thread.id) ? '' : ' and its tools bridge is not linked'}; restarting it so it has its tools`);
       if (alive && !bridgeLost && !gone && !idleLong && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) { run.usedAt = Date.now(); return sid; }
       run.restart = false;
       this.dropSession(run);
@@ -2147,9 +2186,10 @@ export class ChatService {
    * nobody is there to answer). Gives what it wrote last and whether it ended with `stay_quiet`; null when it couldn't
    * run (busy, its agent didn't start), or was given up (the person wrote meanwhile, or it ran past `timeoutMs`).
    */
-  async proactiveTurn(threadId: string, prompt: string, timeoutMs: number): Promise<{ text: string; quiet: boolean; quietReason?: string; toolsLost?: boolean } | null> {
+  async proactiveTurn(threadId: string, prompt: string, timeoutMs: number, retry = true): Promise<{ text: string; quiet: boolean; quietReason?: string; toolsLost?: boolean } | null> {
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
+    this.wakeErrors.delete(threadId);
     if (!thread || !bot || this.ctx.s.appUpdate?.stopped || this.closing) return null;
     const run = this.run(threadId);
     if (run.inflight || run.queue.length || run.opening) return null;
@@ -2158,6 +2198,7 @@ export class ChatService {
     let sid: string;
     try { sid = await this.ensureSession(run, thread, bot); } catch (e) {
       this.ctx.log.info(`thread ${threadId}: starting ${bot.name}'s agent for a proactive wake failed`, errMsg(e));
+      this.wakeErrors.set(threadId, `its agent would not start: ${errMsg(e)}`);
       return null;
     }
     if (run.inflight || run.queue.length || this.closing) return null;
@@ -2165,17 +2206,28 @@ export class ChatService {
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), timeoutMs);
+    let failed: string | undefined;
     try {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
-      if (result.stopReason === 'cancelled') return null;
+      if (result.stopReason === 'cancelled') { this.wakeErrors.set(threadId, `it did not finish within ${Math.round(timeoutMs / 60_000)} minutes`); return null; }
       return { text: withoutNoReply(splitFollowUps(run.hidden.last ?? run.hidden.text).text).trim(), quiet: !!run.hidden.quiet, ...(run.hidden.quietReason ? { quietReason: run.hidden.quietReason } : {}), toolsLost: !!run.hidden.toolsLost };
     } catch (e) {
-      this.ctx.log.info(`thread ${threadId}: ${bot.name}'s proactive wake failed`, errMsg(e));
-      return null;
+      failed = errMsg(e);
+      this.ctx.log.info(`thread ${threadId}: ${bot.name}'s proactive wake failed`, failed);
     } finally {
       this.endHiddenTurn(run, timer);
     }
+    // the agent went away or a passing hiccup: a wake missed is hours lost, so once more on a fresh start
+    if (retry && !this.closing && (failureKind(failed) === 'stopped' || failureKind(failed) === 'network')) {
+      await this.startOver(run, '', false);
+      return this.proactiveTurn(threadId, prompt, timeoutMs, false);
+    }
+    this.wakeErrors.set(threadId, failed);
+    return null;
   }
+
+  /** why the last proactive wake of this chat produced nothing (what its turn failed with), for the Journal */
+  proactiveError(threadId: string): string | undefined { return this.wakeErrors.get(threadId); }
 
   /** The bot ended its proactive wake with `stay_quiet`: what it wrote reaches nobody. False outside such a turn. */
   markQuiet(threadId: string, reason?: string): boolean {

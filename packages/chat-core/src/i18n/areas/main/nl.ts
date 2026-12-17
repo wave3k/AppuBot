@@ -951,4 +951,5 @@ export default {
   'main.tasks.failed': 'Achtergrondtaak ‘{name}’ is mislukt',
   'main.tasks.stopped': 'Achtergrondtaak ‘{name}’ is gestopt',
   'main.dashboard.allowCommand': '{name} wil dat de dashboardkaart ‘{card}’ elke {every} min deze opdracht uitvoert om zichzelf bij te werken:\n\n{command}',
+  "main.turn.startedOver": "De agent is opnieuw gestart vanuit deze chat om een fout te omzeilen.",
 } satisfies Translation<typeof en>;

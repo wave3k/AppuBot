@@ -1428,4 +1428,7 @@ export default {
   'dashboard.refresh': 'Odśwież',
   'dashboard.remove': 'Usuń',
   'dashboard.unreachable': "Nie można połączyć się z pulpitem tego komputera",
+  "bots.panel.proactive.auto": "Dostosuj do moich godzin aktywności",
+  "bots.panel.proactive.autoLearned": "Zwykle {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Jeszcze się uczy · na razie {from}–{to}",
 } satisfies Translation<typeof en>;

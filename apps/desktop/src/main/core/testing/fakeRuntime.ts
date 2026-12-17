@@ -149,7 +149,7 @@ export class FakeRuntime implements AgentRuntime {
         this.ends.set(sessionId, () => resolve({ stopReason: 'end_turn' }));
       });
     }
-    if (text.includes('fail')) throw new Error('Agent crashed (fake)');
+    if (text.includes('fail')) throw new Error('Turn blew up: crashed (fake)');
     const scripted = this.reply ? await this.reply(text, sessionId) : undefined;
     if (scripted !== undefined) {
       op({ op: 'title', title: 'Fake title' });

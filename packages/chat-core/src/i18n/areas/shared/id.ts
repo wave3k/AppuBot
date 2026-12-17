@@ -1076,4 +1076,6 @@ export default {
   'shared.form.bot.fast': 'Mode cepat',
   'shared.form.bot.permissions': 'Izin',
   'shared.form.bot.apps': 'Aplikasi',
+  "shared.schedule.everyInterval": "Setiap {interval} pukul {time}",
+  "shared.schedule.dateAt": "Pada {date} pukul {time}",
 } satisfies Translation<typeof en>;

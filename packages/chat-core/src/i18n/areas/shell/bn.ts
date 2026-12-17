@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'রিফ্রেশ',
   'dashboard.remove': 'সরান',
   'dashboard.unreachable': "ওই কম্পিউটারের ড্যাশবোর্ডে পৌঁছানো যাচ্ছে না",
+  "bots.panel.proactive.auto": "আমার সক্রিয় সময় অনুসরণ করুন",
+  "bots.panel.proactive.autoLearned": "সাধারণত {from}–{to}",
+  "bots.panel.proactive.autoLearning": "এখনও শিখছে · আপাতত {from}–{to}",
 } satisfies Translation<typeof en>;

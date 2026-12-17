@@ -1423,4 +1423,7 @@ export const en = {
   'dashboard.refresh': 'Refresh',
   'dashboard.remove': 'Remove',
   'dashboard.unreachable': "That computer’s dashboard can’t be reached",
+  "bots.panel.proactive.auto": "Follow my active hours",
+  "bots.panel.proactive.autoLearned": "Usually {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Still learning · {from}–{to} for now",
 } as const;

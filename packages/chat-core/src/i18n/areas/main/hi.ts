@@ -951,4 +951,5 @@ export default {
   'main.tasks.failed': 'बैकग्राउंड टास्क “{name}” विफल रहा',
   'main.tasks.stopped': 'बैकग्राउंड टास्क “{name}” रुक गया',
   'main.dashboard.allowCommand': '{name} चाहता है कि डैशबोर्ड कार्ड “{card}” खुद को अपडेट करने के लिए हर {every} मिनट यह कमांड चलाए:\n\n{command}',
+  "main.turn.startedOver": "एक त्रुटि से बचने के लिए एजेंट को इस चैट से फिर शुरू किया गया।",
 } satisfies Translation<typeof en>;

@@ -286,7 +286,7 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
   const t = useT();
   const p = bot.proactive;
   const on = !!p?.on;
-  const cur: { on: boolean; level: ProactiveLevel; from: number; to: number; digest?: number } = { on, level: p?.level ?? 'normal', from: p?.from ?? 9, to: p?.to ?? 22, ...(p?.digest !== undefined ? { digest: p.digest } : {}) };
+  const cur: { on: boolean; level: ProactiveLevel; from: number; to: number; auto: boolean; digest?: number } = { on, level: p?.level ?? 'normal', from: p?.from ?? 9, to: p?.to ?? 22, auto: p?.auto !== false, ...(p?.digest !== undefined ? { digest: p.digest } : {}) };
   const set = (patch: Partial<typeof cur>) => {
     const next = { ...cur, ...patch };
     if (next.digest === undefined) delete next.digest;
@@ -294,9 +294,11 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
   };
   const [loops, setLoops] = useState<OpenLoop[]>([]);
   const [watching, setWatching] = useState(0);
+  const [learned, setLearned] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => {
     if (!on) { setLoops([]); setWatching(0); return; }
     let live = true;
+    rpc('proactive.hours', {}).then((r) => { if (live) setLearned(r.hours); }, () => undefined);
     rpc('proactive.loops', { botId: bot.id }).then((r) => { if (live) setLoops(r.loops.filter((l) => l.status === 'open')); }, () => undefined);
     rpc('proactive.watches', { botId: bot.id }).then((r) => { if (live) setWatching(r.watches.filter((w) => w.status === 'on').length); }, () => undefined);
     return () => { live = false; };
@@ -320,7 +322,15 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
               {(Object.keys(PROACTIVE_LEVELS) as ProactiveLevel[]).map((l) => <option key={l} value={l}>{t(`bots.panel.proactive.${l}`)}</option>)}
             </Select>
           </Row>
-          <Row label={t('bots.panel.proactive.hours')}>
+          <Row label={t('bots.panel.proactive.auto')}>
+            <span className="flex items-center gap-2.5">
+              <span className="text-note text-muted tabular-nums">
+                {cur.auto ? (learned ? t('bots.panel.proactive.autoLearned', { from: hour(learned.from), to: hour(learned.to) }) : t('bots.panel.proactive.autoLearning', { from: hour(cur.from), to: hour(cur.to) })) : null}
+              </span>
+              <Switch checked={cur.auto} onChange={(v) => set({ auto: v })} label={t('bots.panel.proactive.auto')} />
+            </span>
+          </Row>
+          {cur.auto ? null : <Row label={t('bots.panel.proactive.hours')}>
             <span className="flex items-center gap-1.5">
               <Select fit value={String(cur.from)} onChange={(e) => set({ from: Number(e.target.value) })} aria-label={t('bots.panel.proactive.from')}>
                 {HOURS.slice(0, 24).map((h) => <option key={h} value={h}>{hour(h)}</option>)}
@@ -330,7 +340,7 @@ function ProactiveCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<t
                 {HOURS.slice(1).map((h) => <option key={h} value={h}>{hour(h)}</option>)}
               </Select>
             </span>
-          </Row>
+          </Row>}
           <Row label={t('bots.panel.proactive.digest')}>
             <Select fit value={cur.digest === undefined ? 'off' : String(cur.digest)} onChange={(e) => set({ digest: e.target.value === 'off' ? undefined : Number(e.target.value) })} aria-label={t('bots.panel.proactive.digest')}>
               <option value="off">{t('bots.panel.proactive.digest.off')}</option>

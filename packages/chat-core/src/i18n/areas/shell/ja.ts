@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': '更新',
   'dashboard.remove': '削除',
   'dashboard.unreachable': "そのコンピュータのダッシュボードに接続できません",
+  "bots.panel.proactive.auto": "私のアクティブな時間に合わせる",
+  "bots.panel.proactive.autoLearned": "通常 {from}–{to}",
+  "bots.panel.proactive.autoLearning": "学習中 · 今は {from}–{to}",
 } satisfies Translation<typeof en>;

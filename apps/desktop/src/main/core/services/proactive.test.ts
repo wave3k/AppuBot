@@ -163,13 +163,13 @@ describe('proactive bots', () => {
     const at = Date.now() + 4 * H;
     // the person's question was answered: talk since its last wake makes the first wake a follow-up, not a look around
     expect(await pro().tick(at)).toBe(ada.id);
-    expect(wakes[0]).not.toContain('look around by yourself');
+    expect(wakes[0]).not.toContain('go and look');
     // a spell later, nothing due and no talk since: it looks around
     onWake = () => 'Your Cloudflare invoice is due today.\n---\nAlso: Sam is waiting for your answer since Monday.';
     const before = msgs(chat).length;
     expect(pro().wakeFor(ada, at + 4 * H)).toEqual({ threadId: chat, explore: true });
     expect(await pro().tick(at + 4 * H)).toBe(ada.id);
-    expect(wakes[1]).toContain('look around by yourself');
+    expect(wakes[1]).toContain('go and look');
     const posted = msgs(chat).slice(before);
     expect(posted.map((m) => m.parts[0])).toEqual([{ type: 'text', text: 'Your Cloudflare invoice is due today.' }, { type: 'text', text: 'Also: Sam is waiting for your answer since Monday.' }]);
     expect(posted.every((m) => m.proactive)).toBe(true);
@@ -224,6 +224,52 @@ describe('proactive bots', () => {
     expect(fingerprint('{"price": 3}')).not.toBe(fingerprint('{"price": 4}'));
     for (const t of ['GMAIL_FETCH_EMAILS', 'GOOGLECALENDAR_EVENTS_LIST', 'GITHUB_LIST_ISSUES', 'NOTION_SEARCH']) expect(isReadTool(t)).toBe(true);
     for (const t of ['GMAIL_SEND_EMAIL', 'GMAIL_DELETE_MESSAGE', 'GITHUB_CREATE_ISSUE', 'SLACK_POST_MESSAGE', 'GMAIL_FETCH_AND_MARK_READ']) expect(isReadTool(t)).toBe(false);
+  });
+
+  it('speaks again once the person reads its chat, or after a long wait, instead of staying shut for good', async () => {
+    turnOn({ level: 'active' });
+    onWake = () => 'Something new.';
+    let at = Date.now() + 4 * H;
+    expect(await pro().tick(at)).toBe(ada.id);
+    at += 2 * H;
+    pro().note({ botId: ada.id, threadId: chat }, { what: 'Look again', checkInHours: 1 });
+    expect(await pro().tick(at + 2 * H)).toBe(ada.id);
+    const stuck = at + 6 * H;
+    expect(pro().wakeFor(ada, stuck)).toBeNull();
+    // after a day and a half it may try once more
+    expect(pro().wakeFor(ada, stuck + 40 * H)).not.toBeNull();
+  });
+
+  it('opens its chat to it again when the person reads what it wrote', async () => {
+    turnOn({ level: 'active' });
+    onWake = () => 'Something new.';
+    let at = Date.now() + 4 * H;
+    expect(await pro().tick(at)).toBe(ada.id);
+    at += 2 * H;
+    pro().note({ botId: ada.id, threadId: chat }, { what: 'Look again', checkInHours: 1 });
+    expect(await pro().tick(at + 2 * H)).toBe(ada.id);
+    expect(pro().wakeFor(ada, at + 6 * H)).toBeNull();
+    pro().noticeRead(chat);
+    expect(pro().wakeFor(ada, at + 6 * H)).not.toBeNull();
+  });
+
+  it('follows the hours the person writes in once it knows them, the hour before they arrive included', () => {
+    pro().forgetHours();
+    turnOn({ from: 0, to: 24 });
+    const day = new Date(); day.setDate(day.getDate() + 1); day.setHours(0, 0, 0, 0);
+    // nothing known yet: the hours it was given
+    expect(pro().activeHours(day.getTime())).toBeNull();
+    for (let h = 10; h <= 18; h++) for (let i = 0; i < 6; i++) pro().noticePerson(day.getTime() + h * H);
+    const at = (h: number) => day.getTime() + h * H + 30 * 60_000;
+    expect(pro().activeHours(day.getTime())).toEqual({ from: 8, to: 20 });
+    expect(pro().wakeFor(ada, at(14))).not.toBeNull();
+    expect(pro().wakeFor(ada, at(9))).not.toBeNull();
+    expect(pro().wakeFor(ada, at(3))).toBeNull();
+    expect(pro().wakeFor(ada, at(22))).toBeNull();
+    // set to its own hours it ignores them
+    turnOn({ from: 0, to: 24, auto: false });
+    expect(pro().wakeFor(ada, at(3))).not.toBeNull();
+    pro().forgetHours();
   });
 
   it('reads its hours over midnight and waits longer after each look', () => {

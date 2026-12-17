@@ -12,4 +12,9 @@ describe('routine schedules', () => {
   it('says a list of days in words', () => {
     expect(cronToHuman('0 18 * * 1,3,5')).toMatch(/^Mon, Wed and Fri at /);
   });
+  it('says every other day and a single date of the year instead of the raw cron', () => {
+    expect(cronToHuman('0 9 */2 * *')).toMatch(/^Every .*2.* at /);
+    expect(cronToHuman('0 14 18 12 *')).toMatch(/18.*at |December 18|18 December/);
+    expect(cronToHuman('0 14 18 12 *')).not.toBe('0 14 18 12 *');
+  });
 });

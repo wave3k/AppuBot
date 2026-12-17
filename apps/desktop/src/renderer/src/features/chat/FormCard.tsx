@@ -11,7 +11,7 @@ import type { FormField, FormValue, Part } from '@appubot/protocol';
 import { appOn, isDirectApp } from '@appubot/protocol';
 import {
   activeSlugs, appCardState, appCardText, fileValue, fileValueName, formAnswerRows, formChangeRows, formDeclinedText, formDeclineLabel, formEyebrow, formProblems,
-  codeLength, formSubmitLabel, formTitle, initialFormValues, ratingMax, telegramCardSteps, cronToHuman, type FormValues,
+  codeLength, formSubmitLabel, localizeRoutineFields, routineAnswerForComputer, formTitle, initialFormValues, ratingMax, telegramCardSteps, cronToHuman, type FormValues,
 } from '@appubot/chat-core';
 import type { FormChange } from '@appubot/protocol';
 import { ArrowRight, CalendarClock, Check, Contact, Target, CreditCard, FileText, KeyRound, LockKeyhole, Paperclip, Plug, Send, ShieldCheck, Star, X } from '../../components/ui/icons';
@@ -379,7 +379,9 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
 /** `expired`: the turn ended without an answer, so the card no longer goes anywhere. `botId`: the card's bot (an app card switches its apps). */
 export function FormCard({ part, botName, botId, botColor, expired }: { part: QuestionPart; botName: string; botId?: string; botColor?: string; expired: boolean }) {
   const t = useT();
-  const form = part.form!;
+  const rawForm = part.form!;
+  // a routine card made on another computer (a VPS in English) reads in this interface's own words
+  const form = useMemo(() => (rawForm.kind === 'routine' ? { ...rawForm, fields: localizeRoutineFields(rawForm.fields) } : rawForm), [rawForm]);
   const vault = form.kind === 'vault' ? form.vault : undefined;
   const [values, setValues] = useState<FormValues>(() => initialFormValues(form.fields));
   const [tried, setTried] = useState(false);
@@ -420,7 +422,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
     setTried(true);
     if (Object.keys(formProblems(form, values)).length) return;
     setBusy('send');
-    const r = await answerForm(part.questionId, values);
+    const r = await answerForm(part.questionId, form.kind === 'routine' ? routineAnswerForComputer(values) : values);
     setBusy(null);
     if (r.ok) setSent({ values });
     else { setError(r.message); setServerProblems(r.problems ?? {}); }
@@ -536,6 +538,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                   <Label field={f} htmlFor={id} />
                   <FieldInput field={f} id={id} value={values[f.id]} onChange={(v) => set(f.id, v)} invalid={!!problem} disabled={disabled} />
                   {problem ? <span className="text-note text-danger">{problem}</span> : f.hint ? <span className="text-note text-muted">{f.hint}</span> : null}
+                  {f.id === 'cron' && !problem && typeof values.cron === 'string' && cronToHuman(values.cron) !== values.cron.trim() ? <span className="text-note text-fg-2">{cronToHuman(values.cron)}</span> : null}
                 </div>
               );
             })}

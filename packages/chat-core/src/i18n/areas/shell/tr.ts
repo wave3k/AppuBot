@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'Yenile',
   'dashboard.remove': 'Kaldır',
   'dashboard.unreachable': "O bilgisayarın panosuna ulaşılamıyor",
+  "bots.panel.proactive.auto": "Etkin saatlerimi izle",
+  "bots.panel.proactive.autoLearned": "Genellikle {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Hâlâ öğreniyor · şimdilik {from}–{to}",
 } satisfies Translation<typeof en>;

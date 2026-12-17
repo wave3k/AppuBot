@@ -1482,4 +1482,7 @@ export default {
   'dashboard.refresh': 'تحديث',
   'dashboard.remove': 'إزالة',
   'dashboard.unreachable': "تعذّر الوصول إلى لوحة ذلك الحاسوب",
+  "bots.panel.proactive.auto": "اتباع ساعات نشاطي",
+  "bots.panel.proactive.autoLearned": "عادةً {from}–{to}",
+  "bots.panel.proactive.autoLearning": "ما زال يتعلّم · {from}–{to} حاليًا",
 } satisfies Translation<typeof en>;

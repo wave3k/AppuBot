@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'Aggiorna',
   'dashboard.remove': 'Rimuovi',
   'dashboard.unreachable': "Impossibile raggiungere la dashboard di quel computer",
+  "bots.panel.proactive.auto": "Segui le mie ore attive",
+  "bots.panel.proactive.autoLearned": "Di solito {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Sto ancora imparando · per ora {from}–{to}",
 } satisfies Translation<typeof en>;

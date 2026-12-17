@@ -1366,4 +1366,6 @@ export const en = {
   'shared.form.bot.fast': 'Fast mode',
   'shared.form.bot.permissions': 'Permissions',
   'shared.form.bot.apps': 'Apps',
+  "shared.schedule.everyInterval": "Every {interval} at {time}",
+  "shared.schedule.dateAt": "{date} at {time}",
 } as const;

@@ -1147,4 +1147,6 @@ export default {
   'shared.form.bot.fast': 'দ্রুত মোড',
   'shared.form.bot.permissions': 'অনুমতি',
   'shared.form.bot.apps': 'অ্যাপ',
+  "shared.schedule.everyInterval": "প্রতি {interval} {time}-এ",
+  "shared.schedule.dateAt": "{date} {time}-এ",
 } satisfies Translation<typeof en>;

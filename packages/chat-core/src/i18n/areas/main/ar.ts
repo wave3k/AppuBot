@@ -979,4 +979,5 @@ export default {
   'main.tasks.failed': 'فشلت المهمة الخلفية «{name}»',
   'main.tasks.stopped': 'توقفت المهمة الخلفية «{name}»',
   'main.dashboard.allowCommand': 'يريد {name} أن تشغّل بطاقة لوحة المعلومات «{card}» هذا الأمر كل {every} دقيقة لتحديث نفسها:\n\n{command}',
+  "main.turn.startedOver": "أُعيد تشغيل الوكيل من هذه المحادثة لتجاوز خطأ.",
 } satisfies Translation<typeof en>;

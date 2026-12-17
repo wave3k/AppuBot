@@ -951,4 +951,5 @@ export default {
   'main.tasks.failed': 'Arka plan görevi “{name}” başarısız oldu',
   'main.tasks.stopped': 'Arka plan görevi “{name}” durduruldu',
   'main.dashboard.allowCommand': '{name}, “{card}” pano kartının kendini yenilemek için her {every} dakikada bu komutu çalıştırmasını istiyor:\n\n{command}',
+  "main.turn.startedOver": "Bir hatayı aşmak için ajan bu sohbetten yeniden başlatıldı.",
 } satisfies Translation<typeof en>;

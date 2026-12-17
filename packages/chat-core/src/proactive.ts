@@ -26,6 +26,8 @@ export interface ProactiveWakeInput {
   digest?: boolean;
   /** its watches still on (named, so it doesn't set them up again) */
   watching?: { id: string; what: string }[];
+  /** when the person is usually about and when they last wrote, so the bot can judge what is worth saying now */
+  about?: string;
 }
 
 const ago = (t: number, now = Date.now()): string => {
@@ -65,8 +67,20 @@ export function renderProactivePrompt(w: ProactiveWakeInput, now = Date.now()): 
     lines.push(`Your watches (AppuBot checks them; don't set these up again): ${w.watching.map((x) => `[${x.id}] ${x.what}`).join('; ')}`);
     lines.push('');
   }
+  if (w.about) {
+    lines.push(`About the person: ${w.about}`);
+    lines.push('');
+  }
   if (w.explore) {
-    lines.push('Nothing is due and the chat hasn\'t moved: look around by yourself for something the person would want to know now, with the tools you have, reading only. For example their mail (unread messages, a bill or a payment due, someone waiting for their answer, a delivery), their calendar today and tomorrow, a deadline coming, what they work on with you. Don\'t make work up: if nothing stands out, stay quiet.');
+    lines.push(
+      'Nothing is due and the chat hasn\'t moved. This is your chance to be useful before they ask: go and look, with the tools you have, reading only. A quick glance is not a look: go through what you can reach before you decide there is nothing.',
+      '- Their mail: unread or unanswered messages, a bill or a payment due, someone waiting for their answer, a delivery, a refusal or an error notice.',
+      '- Their calendar today and tomorrow, and anything coming that needs preparing (a meeting, a deadline, a launch, a trip).',
+      '- What they work on with you: re-read the last stretch of this chat and your open loops. Is something stuck, broken, left half done, or promised and not delivered (a post that did not go out, a check that errored, a question left unanswered)? Retry what can safely be retried, and say what still blocks it.',
+      '- Your other apps and files: anything new since your last wake that touches what they care about (prices, a competitor, a mention, a new issue, a result you were waiting for).',
+      '- Ideas: from what you know of their projects, one concrete next step or opportunity they have not asked for, if it is really good (not filler).',
+      'Don\'t make things up: only what you actually saw. But do not stop at the first empty place: if the mail has nothing, check the calendar; if both are empty, check your own work and chat. You have all the time you need.',
+    );
     lines.push('');
   }
   if (w.feedback?.length) {
@@ -78,10 +92,10 @@ export function renderProactivePrompt(w: ProactiveWakeInput, now = Date.now()): 
     'What to do now:',
     '1. Pick what is worth doing now, at most two things. Do them yourself: search, read, open the site, check again, prepare a draft. Only what can be undone: never send, post, pay, buy, book, delete or change anything outside your folder; if something like that is the next step, prepare it and ask.',
     '2. Keep your open loops current: close_open_loop for each one that is settled (done, with what you found; or dropped, when it no longer matters), note_open_loop for something new left open, schedule_wake when something is worth a look at a set time (a launch tomorrow at 9, a reply expected tonight), watch_app when something should be noticed as soon as it arrives (a reply from someone, an invoice, an event added): AppuBot checks it for you and wakes you only when there is something new.',
-    '3. Then decide. If you found something the person would be glad to hear now (the answer they wanted, a real problem, something that changed), write it to them as one short message: start with what it follows up on ("Yesterday you were looking for…"), then what you found and what it means for them, then at most one question. If not (nothing new, only small progress, not sure yet, your tools are not working), call stay_quiet with the reason and write nothing at all; if stay_quiet isn\'t there, answer exactly QUIET and nothing else.',
+    '3. Then decide. If you found something the person would be glad to hear now (the answer they wanted, a real problem, something that changed), write it to them as one short message: start with what it follows up on ("Yesterday you were looking for…"), then what you found and what it means for them, then at most one question. If not (nothing new, only small progress, not sure yet, your tools are not working), call stay_quiet and write nothing else; its reason is for the person\'s Journal, so say what you actually looked at and what you found ("read mail: 3 new, none needs them; calendar clear until Friday; Hush post still blocked by the 403"), never just "nothing". If stay_quiet isn\'t there, answer exactly QUIET and nothing else.',
     'On the way, if you come across something else they would want to know (a bill due, someone waiting on them, a meeting moved), tell that too.',
     'Each finding is its own short message: put a line with only --- between two messages, at most 3, the most important first (the second can start "Also…").',
-    'Most wakes should end in stay_quiet: an empty ping costs the person their attention. Never write to say you checked and found nothing.',
+    'Write to the person only when it is worth their attention: an empty ping costs it, and so does a bot that never says anything. Never write just to say you checked and found nothing.',
     w.wakesLeft > 0 ? `(${w.wakesLeft} more wake${w.wakesLeft === 1 ? '' : 's'} today.)` : '(This is your last wake today.)',
   );
   return lines.join('\n');

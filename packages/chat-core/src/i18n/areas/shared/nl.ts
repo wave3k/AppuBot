@@ -1147,4 +1147,6 @@ export default {
   'shared.form.bot.fast': 'Snelle modus',
   'shared.form.bot.permissions': 'Rechten',
   'shared.form.bot.apps': 'Apps',
+  "shared.schedule.everyInterval": "Elke {interval} om {time}",
+  "shared.schedule.dateAt": "Op {date} om {time}",
 } satisfies Translation<typeof en>;

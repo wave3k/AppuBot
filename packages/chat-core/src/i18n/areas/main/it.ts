@@ -934,4 +934,5 @@ export default {
   'main.tasks.failed': 'L\'attività in background «{name}» non è riuscita',
   'main.tasks.stopped': 'L\'attività in background «{name}» è stata fermata',
   'main.dashboard.allowCommand': '{name} vuole che la scheda della dashboard «{card}» esegua questo comando ogni {every} min per aggiornarsi:\n\n{command}',
+  "main.turn.startedOver": "Ho riavviato l’agente da questa conversazione per superare un errore.",
 } satisfies Translation<typeof en>;

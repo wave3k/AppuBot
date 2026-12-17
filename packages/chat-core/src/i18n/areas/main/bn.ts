@@ -951,4 +951,5 @@ export default {
   'main.tasks.failed': 'পটভূমির কাজ “{name}” ব্যর্থ হয়েছে',
   'main.tasks.stopped': 'পটভূমির কাজ “{name}” থেমে গেছে',
   'main.dashboard.allowCommand': '{name} চায় ড্যাশবোর্ড কার্ড “{card}” নিজেকে হালনাগাদ করতে প্রতি {every} মিনিটে এই কমান্ড চালাক:\n\n{command}',
+  "main.turn.startedOver": "একটি ত্রুটি এড়াতে এজেন্টকে এই চ্যাট থেকে আবার শুরু করা হয়েছে।",
 } satisfies Translation<typeof en>;

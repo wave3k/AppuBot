@@ -1347,4 +1347,7 @@ export default {
   'dashboard.refresh': 'รีเฟรช',
   'dashboard.remove': 'นำออก',
   'dashboard.unreachable': "ไม่สามารถเข้าถึงแดชบอร์ดของคอมพิวเตอร์นั้นได้",
+  "bots.panel.proactive.auto": "ตามช่วงเวลาที่ฉันใช้งาน",
+  "bots.panel.proactive.autoLearned": "ปกติ {from}–{to}",
+  "bots.panel.proactive.autoLearning": "ยังเรียนรู้อยู่ · ตอนนี้ {from}–{to}",
 } satisfies Translation<typeof en>;

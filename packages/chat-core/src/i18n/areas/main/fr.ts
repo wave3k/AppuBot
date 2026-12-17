@@ -934,4 +934,5 @@ export default {
   'main.tasks.failed': 'La tâche de fond « {name} » a échoué',
   'main.tasks.stopped': 'La tâche de fond « {name} » a été arrêtée',
   'main.dashboard.allowCommand': '{name} veut que la carte du tableau de bord « {card} » lance cette commande toutes les {every} min pour se mettre à jour :\n\n{command}',
+  "main.turn.startedOver": "J’ai relancé l’agent depuis cette conversation pour contourner une erreur.",
 } satisfies Translation<typeof en>;

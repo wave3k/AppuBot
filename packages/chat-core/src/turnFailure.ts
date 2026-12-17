@@ -78,3 +78,15 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
       return { ...base, title: t('shared.turn.other.title', { bot }), body: detail ? '' : t('shared.turn.other.body'), fixes: [...retry, 'model'] };
   }
 }
+
+/**
+ * Whether the model's side refused what it was sent, as opposed to a limit, a sign-in or a dropped line ("Invalid
+ * input" for a PDF the model can't take, a malformed request). The agent's own copy of the chat may hold what it
+ * refuses, so it keeps refusing every turn after: starting the agent again from the chat as AppuBot has it (text only)
+ * puts that right. Only an error nothing else explains counts.
+ */
+export function rejectedRequest(error: string | undefined): boolean {
+  const text = (error ?? '').toLowerCase();
+  if (!text.trim() || failureKind(error) !== 'other') return false;
+  return /invalid[_ ]?(input|request|argument|content|parameter|prompt|message)|invalidrequest|bad request|\b400\b|\b422\b|unprocessable|unsupported (media|content|file|image|mime|type|format)|could not (process|parse|decode|read)|malformed|validation (error|failed)|schema/.test(text);
+}

@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'Vernieuwen',
   'dashboard.remove': 'Verwijderen',
   'dashboard.unreachable': "Het dashboard van die computer is niet bereikbaar",
+  "bots.panel.proactive.auto": "Mijn actieve uren volgen",
+  "bots.panel.proactive.autoLearned": "Meestal {from}–{to}",
+  "bots.panel.proactive.autoLearning": "Nog aan het leren · voorlopig {from}–{to}",
 } satisfies Translation<typeof en>;

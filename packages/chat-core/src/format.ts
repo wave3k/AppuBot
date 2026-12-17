@@ -103,6 +103,15 @@ function at(h: string, m: string): string {
   return d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
+/** "2 days" in the language's own plural (Intl's duration format, in every engine the apps run on) */
+function daysText(n: number): string {
+  try {
+    const DF = (Intl as unknown as { DurationFormat?: new (l: string | undefined, o: object) => { format(d: object): string } }).DurationFormat;
+    if (DF) return new DF(intlLocale(), { style: 'long' }).format({ days: n });
+  } catch { /* an older engine */ }
+  return `${n} d`;
+}
+
 /** Human description for common cron shapes; falls back to the raw expression. */
 export function cronToHuman(expr: string): string {
   const f = expr.trim().split(/\s+/);
@@ -134,6 +143,14 @@ export function cronToHuman(expr: string): string {
       if (names.length > 1) return t('shared.schedule.daysAt', { days: joinList(names), time });
     }
     if (num.test(dom) && dow === '*') return t('shared.schedule.monthlyAt', { day: dom, time });
+    // every other day, every third day…: "Every 2 days at 9:00 AM" (the interval in the language's own plural)
+    const everyDay = /^\*\/(\d+)$/.exec(dom);
+    if (everyDay && dow === '*' && Number(everyDay[1]) > 1) return t('shared.schedule.everyInterval', { interval: daysText(Number(everyDay[1])), time });
+  }
+  // one date of the year ("0 14 18 12 *": 18 December at 2:00 PM)
+  if (num.test(min) && num.test(hour) && num.test(dom) && num.test(mon) && dow === '*' && Number(mon) >= 1 && Number(mon) <= 12 && Number(dom) >= 1 && Number(dom) <= 31) {
+    const date = new Date(2000, Number(mon) - 1, Number(dom)).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long' });
+    return t('shared.schedule.dateAt', { date, time: at(hour, min) });
   }
   return expr;
 }

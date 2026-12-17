@@ -1374,4 +1374,7 @@ export default {
   'dashboard.refresh': 'Actualiser',
   'dashboard.remove': 'Retirer',
   'dashboard.unreachable': "Impossible de joindre le tableau de bord de cet ordinateur",
+  "bots.panel.proactive.auto": "Suivre mes heures actives",
+  "bots.panel.proactive.autoLearned": "En général {from}–{to}",
+  "bots.panel.proactive.autoLearning": "J’apprends encore · {from}–{to} pour l’instant",
 } satisfies Translation<typeof en>;

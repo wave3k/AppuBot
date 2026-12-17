@@ -105,3 +105,6 @@ export function shq(s: string): string {
 export function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
+
+/** a message the person wrote themselves (not a routine's prompt, a bot's or the system's): it says when they are about */
+export const isPersonMessage = (m: { role: string; via?: string }): boolean => m.role === 'user' && (m.via === 'desktop' || m.via === 'mobile' || m.via === 'channel');

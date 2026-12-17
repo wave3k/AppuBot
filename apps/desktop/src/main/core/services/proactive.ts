@@ -12,11 +12,11 @@
  */
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { OPEN_LOOP_MAX_ATTEMPTS, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, PROACTIVE_MESSAGES_MAX, PROACTIVE_WAKES_KEPT, WATCHES_MAX, currentChat, ecoActive, newId, type Bot, type OpenLoop, type ProactiveVerdict, type ProactiveWake, type Watch, type WakeKind } from '@appubot/protocol';
+import { OPEN_LOOP_MAX_ATTEMPTS, activeHoursOf, activeHoursSpan, OPEN_LOOPS_MAX, PROACTIVE_LEVELS, PROACTIVE_MESSAGES_MAX, PROACTIVE_WAKES_KEPT, WATCHES_MAX, currentChat, ecoActive, newId, type Bot, type OpenLoop, type ProactiveVerdict, type ProactiveWake, type Watch, type WakeKind } from '@appubot/protocol';
 import { isQuietReply, renderProactivePrompt, splitProactiveReply } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
-import { errMsg, notFound, RpcError } from '../util';
+import { errMsg, isPersonMessage, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
 const FILE = 'proactive.json';
@@ -30,6 +30,11 @@ const FIRST_CHECK_MS = 3 * 3600_000;
 const LIMIT_PERCENT = 80;
 /** its messages in a row the person didn't answer, before it waits for them */
 const UNANSWERED_MAX = 2;
+/** …and how long it waits (unless the person reads its chat or writes) before it may try once more */
+const UNANSWERED_RETRY_MS = 36 * 3600_000;
+/** the days the person's hours are learned from when there is no count yet, and how fast older days fade */
+const HOURS_LOOKBACK_DAYS = 28;
+const HOURS_DAILY_FADE = 0.97;
 
 interface BotState {
   day: string; count: number; lastWakeAt?: number; lastPostAt?: number; unanswered: number;
@@ -49,6 +54,8 @@ interface PendingEvent { watchId: string; what: string; why?: string; items: str
 interface ProactiveFile {
   loops: OpenLoop[]; bots: Record<string, BotState>; wakes?: Record<string, ProactiveWake[]>;
   watches?: Watch[]; pending?: Record<string, PendingEvent[]>;
+  /** how often the person wrote in each hour of the day (this computer's clock), older days counting less */
+  hours?: number[]; hoursDay?: string;
 }
 
 /** a scheduled wake still leaves the chat this long after its last message */
@@ -121,6 +128,7 @@ export function fingerprint(text: string): string {
 }
 
 const dayOf = (now: number): string => new Date(now).toDateString();
+
 
 /** whether `now` is within the bot's waking hours (from..to, this computer's clock; to < from runs over midnight) */
 export function inHours(from: number, to: number, now: number): boolean {
@@ -340,6 +348,69 @@ export class ProactiveService {
     this.edit((f) => ({ ...f, bots: { ...f.bots, [botId]: s } }));
   }
 
+  /* ------------------------------------------------------- the person's hours */
+
+  /** the counts, with older days faded and (the first time) the last weeks' messages counted in */
+  private hourCounts(now: number): number[] {
+    const f = this.file.get();
+    let hours = f.hours;
+    if (!hours) {
+      hours = new Array<number>(24).fill(0);
+      try {
+        const since = now - HOURS_LOOKBACK_DAYS * 86400_000;
+        for (const th of this.ctx.store.threads.list()) {
+          if (th.updatedAt < since) continue;
+          for (const m of this.ctx.store.threads.getMessages(th.id)) {
+            if (m.createdAt >= since && isPersonMessage(m)) hours[new Date(m.createdAt).getHours()]! += 1;
+          }
+        }
+      } catch (e) { this.ctx.log.warn('proactive: counting the person\'s hours failed', errMsg(e)); }
+      this.edit((x) => ({ ...x, hours, hoursDay: dayOf(now) }));
+      return hours;
+    }
+    const today = dayOf(now);
+    if (f.hoursDay !== today) {
+      const days = Math.max(1, Math.min(30, Math.round((new Date(today).getTime() - new Date(f.hoursDay ?? today).getTime()) / 86400_000)));
+      hours = hours.map((c) => c * HOURS_DAILY_FADE ** days);
+      this.edit((x) => ({ ...x, hours, hoursDay: today }));
+    }
+    return hours;
+  }
+
+  /** the person wrote (ThreadsService): that hour counts toward when they are active */
+  noticePerson(at = Date.now()): void {
+    const hours = [...this.hourCounts(at)];
+    hours[new Date(at).getHours()]! += 1;
+    this.edit((x) => ({ ...x, hours }));
+  }
+
+  /** the person opened a bot's chat: its messages were seen, so it need not wait for an answer to speak again */
+  noticeRead(threadId: string): void {
+    const thread = this.ctx.s.threads.get(threadId);
+    const st = thread ? this.file.get().bots[thread.botId] : undefined;
+    if (thread && st?.unanswered) this.setState(thread.botId, { ...st, unanswered: 0 });
+  }
+
+  /** forget when the person is about (they start from the hours each bot was given until it learns them again) */
+  forgetHours(): void {
+    this.edit((f) => { const { hoursDay: _d, ...rest } = f; return { ...rest, hours: new Array<number>(24).fill(0) }; });
+  }
+
+  /** the hours the bots wake in when they follow the person: null until enough of their messages are known */
+  activeHours(now = Date.now()): { from: number; to: number } | null {
+    const a = activeHoursOf(this.hourCounts(now));
+    return a ? activeHoursSpan(a) : null;
+  }
+
+  /** whether `bot` may wake at this hour: the person's own active hours once known, else the hours it was given */
+  private awake(p: { from: number; to: number; auto?: boolean }, now: number): boolean {
+    if (p.auto !== false) {
+      const a = activeHoursOf(this.hourCounts(now));
+      if (a) return a[new Date(now).getHours()]!;
+    }
+    return inHours(p.from, p.to, now);
+  }
+
   /* ------------------------------------------------------------ waking */
 
   /** Looks for one bot to wake now and wakes it (one at a time). Exposed for tests. */
@@ -365,7 +436,7 @@ export class ProactiveService {
     if (!p?.on) return null;
     const level = PROACTIVE_LEVELS[p.level] ?? PROACTIVE_LEVELS.normal;
     const digestDue = p.digest !== undefined && new Date(now).getHours() >= p.digest && this.state(bot.id, now).digestDay !== dayOf(now);
-    if (!digestDue && !inHours(p.from, p.to, now)) return null;
+    if (!digestDue && !this.awake(p, now)) return null;
     const thread = currentChat(this.ctx.s.threads.conversationThreads(bot.id), bot.id);
     if (!thread || thread.status === 'error') return null;
     const chat = this.ctx.s.chat;
@@ -376,9 +447,9 @@ export class ProactiveService {
     const lastAt = this.ctx.s.threads.messages(thread.id, { limit: 1 }).at(-1)?.createdAt ?? 0;
     if (!lastAt || now - lastAt >= SCHEDULED_GAP_MS) {
       if (digestDue) return { threadId: thread.id, kind: 'digest' };
-      if (this.file.get().pending?.[bot.id]?.length && inHours(p.from, p.to, now) && (st.events ?? 0) < WATCH_WAKES_PER_DAY && !this.planNearlyUsed(bot)) return { threadId: thread.id, kind: 'watch' };
+      if (this.file.get().pending?.[bot.id]?.length && this.awake(p, now) && (st.events ?? 0) < WATCH_WAKES_PER_DAY && !this.planNearlyUsed(bot)) return { threadId: thread.id, kind: 'watch' };
     }
-    if (!inHours(p.from, p.to, now)) return null;
+    if (!this.awake(p, now)) return null;
     if (st.count >= level.perDay) return null;
     if (st.coolUntil && now < st.coolUntil) return null;
     const recent = this.ctx.s.threads.messages(thread.id, { limit: 40 });
@@ -389,6 +460,8 @@ export class ProactiveService {
     // the person wrote after its last message: it may speak again
     const lastUser = [...recent].reverse().find((m) => m.role === 'user' && m.via !== 'routine')?.createdAt ?? 0;
     if (st.unanswered && st.lastPostAt && lastUser > st.lastPostAt) { st.unanswered = 0; this.setState(bot.id, st); }
+    // it has waited long enough for an answer: one more try, then it waits again
+    if (st.unanswered >= UNANSWERED_MAX && st.lastPostAt && now - st.lastPostAt >= UNANSWERED_RETRY_MS) { st.unanswered = UNANSWERED_MAX - 1; this.setState(bot.id, st); }
     if (st.unanswered >= UNANSWERED_MAX) return null;
     if (this.planNearlyUsed(bot) || ecoActive(bot, now).on) return null;
     const due = this.loops(bot.id).some((l) => l.status === 'open' && l.nextCheckAt <= now);
@@ -396,6 +469,15 @@ export class ProactiveService {
     if (due || newTalk) return { threadId: thread.id };
     // nothing to follow up: now and then it looks around by itself (mail, calendar, work) for something worth telling
     return !st.lastExploreAt || now - st.lastExploreAt >= level.exploreMs ? { threadId: thread.id, explore: true } : null;
+  }
+
+  /** what the bot is told of when the person is about: their usual hours and when they last wrote */
+  private aboutPerson(now: number, lastUser: number): string {
+    const hours = this.activeHours(now);
+    const h = (n: number) => `${String(n % 24).padStart(2, '0')}:00`;
+    const usual = hours ? `usually active between ${h(hours.from)} and ${h(hours.to)}` : 'their usual hours are not known yet';
+    const last = lastUser ? `last wrote to you ${Math.max(0, Math.round((now - lastUser) / 3600_000))} h ago` : 'has not written to you yet';
+    return `${usual}; ${last}.`;
   }
 
   private planNearlyUsed(bot: Bot): boolean {
@@ -424,6 +506,7 @@ export class ProactiveService {
       ...(events.length ? { events: events.map((e) => ({ id: e.watchId, what: e.what, ...(e.why ? { why: e.why } : {}), items: e.items })) } : {}),
       ...(kind === 'digest' ? { digest: true } : {}),
       ...(watching.length ? { watching } : {}),
+      about: this.aboutPerson(now, lastUser),
     }, now);
     // a summary of the day and news are not its level's wakes
     const counts = kind === 'digest' ? { digestDay: dayOf(now) } : kind === 'watch' ? { events: (st.events ?? 0) + 1 } : { count: st.count + 1, lastWakeAt: now };
@@ -451,7 +534,7 @@ export class ProactiveService {
     }));
     // stay_quiet, or a reply that is no message (the quiet word, an aside, "nothing new"), or tools that were down
     const base = { at: now, threadId, kind, ms: Math.max(0, Date.now() - now), due: [...events.map((e) => e.what), ...due.map((l) => l.what)] };
-    if (!out) { this.record(bot.id, { ...base, outcome: 'failed' }); return; }
+    if (!out) { const why = this.ctx.s.chat.proactiveError(threadId); this.record(bot.id, { ...base, outcome: 'failed', ...(why ? { note: why.slice(0, 400) } : {}) }); return; }
     if (out.toolsLost) { this.record(bot.id, { ...base, outcome: 'tools' }); this.ctx.log.info(`proactive: ${bot.name}'s tools were down`); return; }
     const found = out.quiet ? [] : splitProactiveReply(out.text, PROACTIVE_MESSAGES_MAX);
     if (!found.length || isQuietReply(out.text)) {

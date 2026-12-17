@@ -35,6 +35,11 @@ export const ProactiveSettingSchema = z.object({
    * none when absent. Not one of its level's wakes, and outside its waking hours too.
    */
   digest: z.number().int().min(0).max(23).optional(),
+  /**
+   * 2026-12-17: wake in the hours the person is usually active (learned from when they write, `activeHoursOf`) rather
+   * than between `from` and `to`; those stay for the first days, before AppuBot knows their hours.
+   */
+  auto: z.boolean().default(true),
 });
 export type ProactiveSetting = z.infer<typeof ProactiveSettingSchema>;
 
@@ -166,6 +171,8 @@ export const ProactiveMethods = {
   },
   /** the bot's open loops, for its settings (the newest first) */
   'proactive.loops': { params: z.object({ botId: Id }), result: z.object({ loops: z.array(OpenLoopSchema) }) },
+  /** the hours the person is usually active in, as AppuBot learned them (null until it knows): when bots that follow them wake */
+  'proactive.hours': { params: z.object({}), result: z.object({ hours: z.object({ from: z.number().int().min(0).max(23), to: z.number().int().min(1).max(24) }).nullable() }) },
   /** the person drops one of a bot's open loops */
   'proactive.dropLoop': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the bot notes something left open it may come back to (`note_open_loop`) */
@@ -181,3 +188,40 @@ export const ProactiveMethods = {
   /** in a proactive wake: nothing worth telling the person now (`stay_quiet`); its reply then reaches nobody */
   'agent.proactive.quiet': { params: z.object({ reason: z.string().max(400).default('') }), result: z.object({ ok: z.literal(true) }) },
 } as const;
+
+
+/** the fewest of the person's messages that say anything of their hours */
+export const ACTIVE_HOURS_MIN_MESSAGES = 30;
+
+/**
+ * The hours of the day a proactive bot may wake in, from how often the person writes in each hour (24 counts, this
+ * computer's clock). An hour counts when the person is active in it (a tenth of their busiest hour's pace, the
+ * neighbours' counts blended in so a quiet minute doesn't cut an evening in two) or in the one after it, so the bot's
+ * look around is ready when they arrive. null while there are too few messages to know, or no clear rhythm (they write
+ * at every hour alike).
+ */
+export function activeHoursOf(counts: readonly number[]): boolean[] | null {
+  if (counts.length !== 24) return null;
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total < ACTIVE_HOURS_MIN_MESSAGES) return null;
+  const smooth = counts.map((c, h) => 0.25 * counts[(h + 23) % 24]! + 0.5 * c + 0.25 * counts[(h + 1) % 24]!);
+  const peak = Math.max(...smooth);
+  if (peak <= 0) return null;
+  const active = smooth.map((c) => c >= peak * 0.1);
+  const allowed = active.map((a, h) => a || active[(h + 1) % 24]!);
+  const n = allowed.filter(Boolean).length;
+  return n < 3 || n > 21 ? null : allowed;
+}
+
+/** "9:00–23:00" for the hours `activeHoursOf` found (the longest run, over midnight too); '' when there are none. */
+export function activeHoursSpan(allowed: readonly boolean[]): { from: number; to: number } | null {
+  if (allowed.length !== 24 || allowed.every(Boolean) || !allowed.some(Boolean)) return null;
+  let best = { from: 0, len: 0 };
+  for (let start = 0; start < 24; start++) {
+    if (!allowed[start] || allowed[(start + 23) % 24]) continue;
+    let len = 0;
+    while (len < 24 && allowed[(start + len) % 24]) len++;
+    if (len > best.len) best = { from: start, len };
+  }
+  return best.len ? { from: best.from, to: (best.from + best.len) % 24 || 24 } : null;
+}

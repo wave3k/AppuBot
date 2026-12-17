@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FormFieldSchema, FormVaultKind, VaultKind, type Message } from '@appubot/protocol';
 import {
   appCardState, appCardText, botCardDoneText, botCardFields, botCardSetup, cleanFormValues, fieldProblem, fileValue, fileValueId, fileValueName, formAnswerRows, formAnswerText, formChangeRows, formDeclinedText, formDeclineLabel, formEyebrow,
-  formProblems, formSubmitLabel, formTitle, initialFormValues, openQuestion, routineFormCron, routineFormFields, routineFormSpec, TELEGRAM_FORM_FIELDS, vaultFormFields, withoutSecrets,
+  formProblems, formSubmitLabel, formTitle, initialFormValues, localizeRoutineFields, openQuestion, routineAnswerForComputer, routineFormCron, routineFormFields, routineFormSpec, TELEGRAM_FORM_FIELDS, vaultFormFields, withoutSecrets,
 } from './index';
 
 const f = (x: Partial<ReturnType<typeof FormFieldSchema.parse>> & { id: string; type?: string }) => FormFieldSchema.parse({ label: x.id, ...x });
@@ -148,5 +148,23 @@ describe('the request cards (apps, Telegram, routines) and the new fields', () =
     const bad = routineFormSpec({ name: '', repeat: 'Monthly', time: '09:00', day: '40', results: 'Notify me when done' });
     expect(bad).toEqual({ problems: { name: 'Required', day: '1 to 31' } });
     expect(routineFormSpec({ name: 'x', repeat: 'Certain days', time: '09:00', days: [], results: 'Notify me when done' })).toEqual({ problems: { days: 'Pick the days' } });
+  });
+});
+
+describe('a routine card from another computer', () => {
+  it('reads in the interface\'s words and still answers in words any computer reads', () => {
+    const made = routineFormFields({ name: 'Weekly review', schedule: '0 18 * * 1,3,5', deliverTo: 'thread' });
+    const shown = localizeRoutineFields(made);
+    expect(shown.map((x) => x.id)).toEqual(made.map((x) => x.id));
+    const values = initialFormValues(shown);
+    const answer = routineFormSpec(routineAnswerForComputer(values));
+    expect('spec' in answer && answer.spec).toEqual({ kind: 'days', days: [1, 3, 5], hour: 18, minute: 0 });
+    expect('deliverTo' in answer && answer.deliverTo).toBe('thread');
+  });
+
+  it('keeps a cron the editor cannot express as one field', () => {
+    const shown = localizeRoutineFields(routineFormFields({ name: 'Launch', schedule: '0 14 18 12 *', deliverTo: 'notify' }));
+    expect(shown.find((x) => x.id === 'cron')?.value).toBe('0 14 18 12 *');
+    expect(shown.find((x) => x.id === 'repeat')).toBeUndefined();
   });
 });

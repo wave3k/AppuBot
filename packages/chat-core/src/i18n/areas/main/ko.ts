@@ -944,4 +944,5 @@ export default {
   'main.tasks.failed': '백그라운드 작업 “{name}” 실패',
   'main.tasks.stopped': '백그라운드 작업 “{name}” 중지됨',
   'main.dashboard.allowCommand': '{name}이(가) 대시보드 카드 “{card}”를 새로 고치려고 {every}분마다 이 명령을 실행하려 합니다:\n\n{command}',
+  "main.turn.startedOver": "오류를 피하기 위해 이 대화에서 에이전트를 다시 시작했습니다.",
 } satisfies Translation<typeof en>;
