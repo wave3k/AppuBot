@@ -125,7 +125,7 @@ const HARBOR = {
   dark: { side: '#0a0f14', page: '#0d131a', raised: '#17202a', ink: '#eef2f6', accent: '#c8963f' },
 };
 
-const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser'];
+const PANELS: readonly RightTab[] = ['home', 'library', 'viewer', 'threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser'];
 const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'about-you', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api'];
 
 export function readOptions(): MockOptions {

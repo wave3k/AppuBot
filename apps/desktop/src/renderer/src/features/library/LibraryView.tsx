@@ -17,13 +17,14 @@ import { BotAvatar, Button, EmptyState, Icon, Spinner, cn } from '../../componen
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 import { openThread, toastCallError } from '../../lib/actions';
-import { rpc, upload } from '../../lib/gateway';
+import { upload } from '../../lib/gateway';
 import { downloadFile } from '../../lib/downloadFile';
 import { openFile } from '../../lib/openFile';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { galleryProps, openGalleryAt } from '../chat/imageGallery';
 import { useFileSrc } from '../cloud/remoteFiles';
+import { useLibrary } from './useLibrary';
 
 type From = 'all' | 'you' | 'bot';
 type Kind = 'all' | 'image' | 'video' | 'audio' | 'file';
@@ -58,26 +59,6 @@ function dayLabel(day: number, t: ReturnType<typeof useT>, now: number): string 
   return d.toLocaleDateString(getLocale(), today - day < 7 * DAY
     ? { weekday: 'long', day: 'numeric', month: 'long' }
     : { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
-}
-
-function useLibrary(): { items: LibraryItem[] | null; failed: boolean; outdated: boolean; reload: () => void } {
-  const [items, setItems] = useState<LibraryItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  // a computer on a version from before the Library (a VPS not updated yet) doesn't know `files.library`
-  const [outdated, setOutdated] = useState(false);
-  // a file sent or attached while the page is open (`file.created`) brings the list up to date
-  const latest = useStore((s) => s.files[0]?.id);
-  const conn = useStore((s) => s.conn);
-  const load = () => {
-    rpc('files.library', { limit: 2000, all: true }).then((list) => { setItems(list); setFailed(false); setOutdated(false); }, (e: unknown) => {
-      const unknown = (e as { code?: string } | null)?.code === 'unknown_method' || /Unknown method/.test(String((e as Error)?.message ?? e));
-      setOutdated(unknown);
-      setFailed(!unknown);
-      setItems((x) => x ?? []);
-    });
-  };
-  useEffect(() => { if (conn === 'connected') load(); }, [latest, conn]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { items, failed, outdated, reload: load };
 }
 
 export function LibraryView() {

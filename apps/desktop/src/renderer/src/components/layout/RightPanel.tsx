@@ -1,9 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from '../ui/icons';
+import { Maximize2, Minimize2, X } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Button, Tooltip, type TabItem } from '../ui';
-import { SIDEBAR_RAIL, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
-import { BotHero } from '../../features/bots/BotHero';
+import { Button, Tooltip } from '../ui';
+import { SIDEBAR_RAIL, selectSelectedBot, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotPanel } from '../../features/bots/BotPanel';
 import { ThreadsPanel } from '../../features/chat/ThreadsPanel';
 import { SkillsPanel } from '../../features/skills/SkillsPanel';
@@ -13,32 +12,15 @@ import { FilesPanel } from '../../features/files/FilesPanel';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
 import { BrowserPanel } from '../../features/browser/BrowserPanel';
+import { PanelHome } from '../../features/bots/PanelHome';
+import { LibraryPanel } from '../../features/library/LibraryPanel';
+import { HtmlViewerPanel } from '../../features/viewer/HtmlViewerPanel';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
-import { PanelTabs } from '../ui/PanelTabs';
+import { PaneTabs } from './PaneTabs';
+import { availablePanes, isPane, type Pane } from './panes';
 import { useT } from '../../lib/i18n';
 
-/** The top row: Threads, Computer (on your AppuBot computer or a team's its screen; on This Mac, what a cloud computer
- * gives, `ComputerPromo`, since watching this Mac from itself makes no sense), Browser (the bot's own browser, live)
- * and Advanced, whose own row of the rest opens under it. */
-type TopTab = 'threads' | 'computer' | 'browser' | 'advanced';
-const topTabs = (t: (k: string) => string): TabItem<TopTab>[] => [
-  { id: 'threads', label: t('nav.panel.threads') },
-  { id: 'computer', label: t('nav.panel.computer') },
-  { id: 'browser', label: t('nav.panel.browser') },
-  { id: 'advanced', label: t('nav.panel.advanced') },
-];
-/** under Advanced: the bot's setup and what it keeps */
-const advancedTabs = (t: (k: string) => string): TabItem<RightTab>[] => [
-  { id: 'bot', label: t('nav.panel.details') },
-  { id: 'skills', label: t('nav.panel.skills') },
-  { id: 'memory', label: t('nav.panel.memory') },
-  { id: 'routines', label: t('nav.panel.routines') },
-  { id: 'files', label: t('nav.panel.files') },
-];
-const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' ? t : 'advanced');
-/** the Advanced tab picked last in this run, so Advanced reopens where it was left */
-let lastAdvanced: RightTab = 'bot';
 /** dev: `?screen=<state>` shows the Computer tab in the browser mock (no remote computer there) */
 const MOCK_SCREEN = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('screen');
 
@@ -47,8 +29,12 @@ const CHAT_MIN = 440;
 const PANEL_MIN = 280;
 const PANEL_MAX = 720;
 
-/** How wide the panel can be in a window this wide: what was dragged, less what the chat needs (never under PANEL_MIN). */
-function panelWidth(wanted: number, windowWidth: number, sidebarWidth: number): number {
+/** the chat keeps this much beside a maximized panel */
+const CHAT_MAXIMIZED = 340;
+
+/** How wide the panel can be in a window this wide: what was dragged, less what the chat needs (never under PANEL_MIN). Maximized: all the room but a strip of chat. */
+function panelWidth(wanted: number, windowWidth: number, sidebarWidth: number, maximized = false): number {
+  if (maximized) return Math.max(PANEL_MIN, windowWidth - sidebarWidth - CHAT_MAXIMIZED);
   const room = Math.max(PANEL_MIN, windowWidth - sidebarWidth - CHAT_MIN);
   return Math.min(wanted, room, PANEL_MAX);
 }
@@ -65,6 +51,9 @@ function useWindowWidth(): number {
 
 function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
   switch (tab) {
+    case 'home': return <PanelHome />;
+    case 'library': return <LibraryPanel />;
+    case 'viewer': return <HtmlViewerPanel />;
     case 'threads': return <ThreadsPanel />;
     case 'bot': return <BotPanel />;
     case 'skills': return <SkillsPanel />;
@@ -78,39 +67,43 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
 
 /**
  * The bot's panel beside its chat, opened and closed by the bot's name in the chat header, and the one place a bot is
- * set up (there is no editor dialog). No bar: ✕ in a clear strip (the window drags by it), then the bot's avatar, name
- * and job, each changed where it stands (features/bots/BotHero.tsx), with the tabs in words under them (Threads, the
- * first and the one the header opens; Computer on a remote computer; Advanced, with its own row under it: Details,
- * everything it runs on and its instructions; Skills, Memory, Routines, Files), then the tab, which carries no heading of its own. A group's room has no bot of its own, so only the
- * computer's screen (a remote computer) shows beside it, bare.
+ * set up (there is no editor dialog). It works the way OpenBot's side panel does (2026-12-18): a strip (the window drags
+ * by it) with a tab per open pane and a + that adds another (Bot settings, Library, HTML viewer, Threads, Files, Skills,
+ * Memory, Routines, Computer, and the Browser while the bot shows a page), Maximize and ✕ at its end, then the pane, which
+ * takes all the rest of the panel and carries no heading of its own. The bot's avatar, name and job are the top of its
+ * Bot settings pane (features/bots/BotHero.tsx). With no pane open, the launcher (features/bots/PanelHome.tsx) asks what to do.
+ * A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare.
  */
 export function RightPanel() {
   const t = useT();
   const wantOpen = useStore((s) => s.rightOpen);
   const remote = useCloudLink((s) => s.computer === 'cloud') || MOCK_SCREEN;
   const chosen = useStore((s) => s.rightTab);
+  const panes = useStore((s) => s.rightPanes);
+  const maximized = useStore((s) => s.rightMax);
   const inGroup = useStore((s) => s.selectedGroupId !== null);
   const bot = useStore(selectSelectedBot);
-  const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
-  // the bot's own browser has a tab only while it shows a page
+  // the bot's own browser has a pane only while it shows a page
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === s.selectedBotId));
-  const tab: RightTab = chosen === 'browser' && !browsing ? 'threads' : chosen;
-  const top = topOf(tab);
-  const tops = topTabs(t).filter((x) => x.id !== 'browser' || browsing);
-  if (top === 'advanced') lastAdvanced = tab;
+  const available = availablePanes(browsing);
+  // the open panes: those listed, and the one on screen (the dev mock sets it without listing it)
+  const listed = isPane(chosen) && !panes.includes(chosen) ? [...panes, chosen] : panes;
+  const open = listed.filter((p): p is Pane => isPane(p) && available.some((a) => a.id === p));
+  // the pane on screen: the chosen one when it is open, else the one beside it, else the launcher
+  const tab: RightTab = isPane(chosen) && open.includes(chosen) ? chosen : open[open.length - 1] ?? 'home';
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
-  const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
+  const shown = wantOpen && (!inGroup || (tab === 'computer' && remote));
   const wanted = useStore((s) => s.rightWidth);
   const sidebar = useStore((s) => (s.sidebarFolded ? SIDEBAR_RAIL : s.sidebarWidth));
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
-  const width = panelWidth(wanted, windowWidth, sidebar);
+  const width = panelWidth(wanted, windowWidth, sidebar, maximized);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
 
   // slides in from the right edge and back out (Reduce motion: it just appears, MotionConfig)
   return (
     <AnimatePresence initial={false}>
-    {open ? (
+    {shown ? (
     <motion.aside
       key="panel"
       initial={{ opacity: 0, x: 28 }}
@@ -122,24 +115,31 @@ export function RightPanel() {
     >
       <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
         {/* at the window's right edge: clear of Windows' and Linux's window buttons (--wco-right) */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
+        {/* the strip the window drags by: the panes' tabs and + at its left (a group's room has none), Maximize and ✕ at its right,
+            clear of Windows' and Linux's window buttons (--wco-right) */}
+        <div className="drag flex h-14 shrink-0 items-center gap-1.5 ps-3 pr-[calc(10px+var(--wco-right))]">
+          {bot && !inGroup ? (
+            <PaneTabs
+              open={open}
+              active={isPane(tab) ? tab : null}
+              available={available}
+              onPick={(p) => ui.openRight(p)}
+              onClose={(p) => ui.closeRightPane(p)}
+              onAdd={(p) => ui.openRight(p)}
+            />
+          ) : <span className="flex-1" />}
+          {!inGroup ? (
+            <Tooltip label={t(maximized ? 'nav.panel.restore' : 'nav.panel.maximize')}>
+              <Button size="icon-sm" variant="ghost" icon={maximized ? Minimize2 : Maximize2} aria-label={t(maximized ? 'nav.panel.restore' : 'nav.panel.maximize')} aria-pressed={maximized} onClick={() => setState({ rightMax: !maximized })} className="no-drag" />
+            </Tooltip>
+          ) : null}
           <Tooltip label={t('nav.panel.close')}>
             <Button size="icon-sm" variant="secondary" icon={X} aria-label={t('nav.panel.close')} onClick={() => setState({ rightOpen: false })} className="no-drag" />
           </Tooltip>
         </div>
-        {bot && !inGroup ? (
-          <div className="-mt-3 flex shrink-0 flex-col items-center px-4 pb-4">
-            <BotHero bot={bot} working={working} />
-            <div className="mt-3"><PanelTabs items={tops} value={top} onChange={(t) => ui.openRight(t === 'advanced' ? lastAdvanced : t)} /></div>
-            {top === 'advanced' ? (
-              // 8px into the side padding each way: the five fit on one line at the panel's own width (they wrap in a narrower one)
-              <div className="-mx-2 mt-1.5 max-w-[calc(100%+16px)]"><PanelTabs small items={advancedTabs(t)} value={tab} onChange={(t) => ui.openRight(t)} /></div>
-            ) : null}
-          </div>
-        ) : null}
         <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>
       </div>
-      <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
+      {maximized ? null : <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />}
     </motion.aside>
     ) : null}
     </AnimatePresence>

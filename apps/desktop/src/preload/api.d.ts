@@ -33,6 +33,8 @@ export interface AppuBotDesktopApi {
   /** Replies waiting in the collapsed chat. */
   onSupportUnread(cb: (u: { count: number }) => void): () => void;
   showInFolder(path: string): Promise<void>;
+  /** Saves bytes into the Downloads folder under `name` (" (2)" when taken) and gives back where; nothing opens. Absent from a main older than the window. */
+  saveDownload?(name: string, bytes: Uint8Array): Promise<string>;
   /** Opens the file of every package's licence this build carries (THIRD_PARTY_NOTICES.txt); false where it has none. */
   openNotices(): Promise<boolean>;
   /**

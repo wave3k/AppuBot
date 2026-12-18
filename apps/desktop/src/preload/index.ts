@@ -21,6 +21,7 @@ const api: AppuBotDesktopApi = {
     return () => ipcRenderer.off('appubot:supportUnread', h);
   },
   showInFolder: (p) => ipcRenderer.invoke('appubot:showInFolder', p),
+  saveDownload: (name, bytes) => ipcRenderer.invoke('appubot:saveDownload', name, bytes),
   openNotices: () => ipcRenderer.invoke('appubot:openNotices'),
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),
   pickFiles: (opts) => ipcRenderer.invoke('appubot:pickFiles', opts ?? {}),

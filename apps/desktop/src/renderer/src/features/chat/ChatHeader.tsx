@@ -155,7 +155,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         </Tooltip>
         <span aria-hidden className="mx-1 h-5 w-px bg-[var(--ab-hairline)]" />
         <Tooltip label={panelOpen ? t('chat.header.hideDetails') : t('chat.header.botDetails')}>
-          <button type="button" aria-expanded={panelOpen} aria-label={t('chat.header.detailsOf', { name: bot.name })} onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))} className={cn(BAR_BUTTON, panelOpen && 'text-fg')}>
+          <button type="button" aria-expanded={panelOpen} aria-label={t('chat.header.detailsOf', { name: bot.name })} onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openPanel())} className={cn(BAR_BUTTON, panelOpen && 'text-fg')}>
             <Icon icon={PanelRight} size={16} />
           </button>
         </Tooltip>

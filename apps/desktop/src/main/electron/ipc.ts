@@ -14,7 +14,8 @@ import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
 import { registerSupportChatIpc } from './supportChat';
-import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
+import { RemoteFiles, uniqueIn, type RemoteFileRef } from './remoteFiles';
+import { safeName } from '../core/services/files';
 import { copyBytes } from '../core/services/cloudFiles';
 import { t } from '../core/i18n';
 
@@ -175,6 +176,17 @@ export function registerIpc(core: Core): void {
     return catchAuthReturn({ url: String(req?.url), port: Number(req?.port), path: String(req?.path) }, openExternalSafe);
   });
   ipcMain.handle('appubot:authRelayCancel', (e, port: number) => { if (isAppSender(e.sender)) cancelAuthRelay(Number(port)); });
+  // a file saved by the window (the viewer's Download, the Library's): into Downloads under its own name, " (2)" and on when
+  // that's taken; the path comes back for the notice, and no file manager opens
+  ipcMain.handle('appubot:saveDownload', (e, name: string, bytes: Uint8Array) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing to save a file for a page that is not AppuBot’s own');
+    if (!(bytes instanceof Uint8Array)) throw new Error('Nothing to save');
+    const dir = app.getPath('downloads');
+    mkdirSync(dir, { recursive: true });
+    const to = uniqueIn(dir, safeName(String(name ?? '')));
+    writeFileSync(to, bytes);
+    return to;
+  });
   ipcMain.handle('appubot:showInFolder', (e, p: string) => { if (isAppSender(e.sender)) shell.showItemInFolder(String(p)); });
   // every package the app carries with its licence, as the plain file each build writes (scripts/notices.mjs): opened in
   // the person's own text app from Settings › About › Credits; false where this build has none
@@ -302,9 +314,8 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
         return p;
       }
       case 'download': {
-        const p = files.copyTo(ref, app.getPath('downloads'));
-        shell.showItemInFolder(p);
-        return p;
+        // into Downloads, and no file manager opens: the window says where it went (a notice with its place)
+        return files.copyTo(ref, app.getPath('downloads'));
       }
       case 'forget': files.forget(typeof req.computer === 'string' ? req.computer : undefined); return null;
       default: throw new Error('Unknown request');

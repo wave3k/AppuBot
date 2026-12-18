@@ -16,6 +16,7 @@ import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
+import { notifySaved } from '../../lib/savedNotice';
 import { channelSession, cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
 import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
@@ -251,15 +252,15 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
   }
 }
 
-/** Download on a remote computer: brought to this Mac, put in Downloads and shown there in Finder. */
+/** Download on a remote computer: brought to this Mac and put in Downloads, with a notice of where (no file manager opens). */
 export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<void> {
   const ref = refFor(file);
   if (!ref) return;
   try {
     const got = await bring(ref);
     const rf = native().remoteFile;
-    if (got.path && typeof rf === 'function') await rf({ op: 'download', ref });
-    else if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
+    if (got.path && typeof rf === 'function') notifySaved(ref.name, (await rf({ op: 'download', ref })) as string);
+    else if (got.bytes) { browserSave(got.bytes, ref.name, file.mimeType); notifySaved(ref.name); }
   } catch (e) {
     pushToast({ level: 'error', title: t('cloud.files.downloadFailedName', { name: file.name }), body: errorMessage(e) });
   }

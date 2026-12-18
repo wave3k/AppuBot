@@ -16,7 +16,7 @@ const thread = (id: string, botId: string): Thread => ({
 beforeEach(() => {
   setState({
     bots: [bot('a'), bot('b')], threads: [thread('ta', 'a'), thread('ta2', 'a'), thread('tb', 'b')], threadPick: {},
-    selectedBotId: 'a', selectedThreadId: 'ta', selectedGroupId: null, rightOpen: false, rightTab: 'threads', settingsSection: null,
+    selectedBotId: 'a', selectedThreadId: 'ta', selectedGroupId: null, rightOpen: false, rightTab: 'home', rightPanes: [], rightMax: false, settingsSection: null,
   });
 });
 const open = () => getState().rightOpen;
@@ -84,3 +84,38 @@ describe('the side panel', () => {
     expect(open()).toBe(true);
   });
 });
+
+describe('the side panel\'s panes', () => {
+  it('opens a pane as a tab of its own, once, and shows it', () => {
+    ui.openRight('library');
+    ui.openRight('viewer');
+    ui.openRight('library');
+    expect(getState().rightPanes).toEqual(['library', 'viewer']);
+    expect(getState().rightTab).toBe('library');
+  });
+
+  it('shows the launcher where no pane is open, and the pane left on screen where one is', () => {
+    ui.openPanel();
+    expect(open()).toBe(true);
+    expect(getState().rightTab).toBe('home');
+    ui.openRight('files');
+    setState({ rightOpen: false });
+    ui.openPanel();
+    expect(getState().rightTab).toBe('files');
+  });
+
+  it('closing a pane brings up the one beside it, and the launcher after the last', () => {
+    ui.openRight('library');
+    ui.openRight('viewer');
+    ui.openRight('files');
+    ui.closeRightPane('files');
+    expect(getState().rightTab).toBe('viewer');
+    ui.closeRightPane('library');
+    expect(getState().rightTab).toBe('viewer');
+    expect(getState().rightPanes).toEqual(['viewer']);
+    ui.closeRightPane('viewer');
+    expect(getState().rightTab).toBe('home');
+    expect(getState().rightPanes).toEqual([]);
+  });
+});
+

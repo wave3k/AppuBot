@@ -26,7 +26,7 @@ import {
   type MethodParams, type MethodResult, type Message, type Part, type Snapshot, type Thread,
 } from '@appubot/protocol';
 import { GatewayError, type ConnectionState, type GatewayLike } from '../lib/gateway';
-import { setState, ui } from '../lib/store';
+import { ui } from '../lib/store';
 import { openBot, openThread } from '../lib/actions';
 import { GROUP_ID, buildSeed, readOptions, seedFiles, seedMemory, type MockOptions } from './mockData';
 import { IDS } from './mockIds';
@@ -238,16 +238,16 @@ export class MockGateway implements GatewayLike {
     // the room first: showing it closes the side panel, which the switches below open
     if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
     const panel = this.opts.panel;
-    if (panel) setState({ rightOpen: true, rightTab: panel });
+    if (panel) ui.openRight(panel);
     if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
     if (this.opts.settings) ui.openSettings(this.opts.settings);
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
-      setState({ rightOpen: true, rightTab: 'threads' });
+      ui.openRight('threads');
     }
     if (this.opts.unread) ui.markUnread(IDS.ledgerChat, 'm_gst_2');
     if (this.opts.threadList) { ui.markUnread(IDS.appuScreens); ui.markUnread(IDS.appuGoa); }
-    if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
+    if (this.opts.editor) ui.openRight('bot');
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
     if (this.opts.main) ui.openPage(this.opts.main, this.opts.search);
   }

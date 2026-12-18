@@ -10,7 +10,7 @@ import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
-export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
+export type RightTab = 'home' | 'library' | 'viewer' | 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
 /** the sidebar folded to a rail of the bots' characters (Sidebar `BotRail`) */
@@ -208,7 +208,12 @@ export interface AppState {
   /** how many replies came in each unread thread since it was last read (the badges' number; 1 when unknown) */
   unreadCount: Record<string, number>;
   rightOpen: boolean;
+  /** the pane on screen in the side panel; 'home' while none is open (the launcher) */
   rightTab: RightTab;
+  /** the panes open in the side panel, in tab order (OpenBot's way: a tab per open pane, a + to add one) */
+  rightPanes: RightTab[];
+  /** the panel takes the room beside a narrow chat (maximized) */
+  rightMax: boolean;
   rightWidth: number;
   sidebarWidth: number;
   /** the sidebar is folded to a rail of the bots' characters */
@@ -370,7 +375,7 @@ const initial: AppState = {
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(), unreadCount: loadUnreadCount(),
-  rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH, sidebarFolded: foldedAtStart(),
+  rightOpen: false, rightTab: 'home', rightPanes: [], rightMax: false, rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH, sidebarFolded: foldedAtStart(),
   settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
@@ -774,7 +779,23 @@ export const ui = {
       return { unread, unreadCount };
     });
   },
-  openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
+  /** Opens `tab` as a pane (a tab of its own, kept in the row) and shows it; 'home' shows the launcher. */
+  openRight(tab: RightTab): void {
+    setState((s) => ({ rightOpen: true, rightTab: tab, rightPanes: tab === 'home' || s.rightPanes.includes(tab) ? s.rightPanes : [...s.rightPanes, tab] }));
+  },
+  /** Opens the panel as it was left: its pane on screen, or the launcher when no pane is open. */
+  openPanel(): void {
+    setState((s) => ({ rightOpen: true, rightTab: s.rightPanes.includes(s.rightTab) ? s.rightTab : s.rightPanes[s.rightPanes.length - 1] ?? 'home' }));
+  },
+  /** Closes a pane's tab: the one beside it comes up, or the launcher when it was the last. */
+  closeRightPane(tab: RightTab): void {
+    setState((s) => {
+      const at = s.rightPanes.indexOf(tab);
+      const panes = s.rightPanes.filter((p) => p !== tab);
+      const next = s.rightTab !== tab ? s.rightTab : panes[Math.min(Math.max(at, 0), panes.length - 1)] ?? 'home';
+      return { rightPanes: panes, rightTab: next };
+    });
+  },
   /** The Marketplace's Apps page (it was a dialog over the chat), on the directory or on the connected apps. */
   openApps(view: AppsView = 'browse'): void {
     setState({ mainPage: 'marketplace', appsView: view, appsOpen: false, rightOpen: false, settingsSection: null, settingsTarget: null });

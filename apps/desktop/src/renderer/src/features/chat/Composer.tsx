@@ -21,6 +21,9 @@ import { DictateButton } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
 import { fitImage, isImageFile } from './imageFit';
+import { galleryProps, openGalleryAt } from './imageGallery';
+import { DROP_EVENT, readDraggedFile, type DropRequest } from '../library/dragFile';
+import { openFile } from '../../lib/openFile';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterSlash, type SlashItem } from './SlashMenu';
@@ -41,7 +44,7 @@ const NO_COMMANDS: SlashItem[] = [];
 const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
-import { useRemoteComputer } from '../cloud/remoteFiles';
+import { useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
 import { REPLY_EVENT, goToMessage, type ReplyRequest } from './replyEvents';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
@@ -108,15 +111,36 @@ function FileFace({ name }: { name: string }) {
   );
 }
 
-/** A preview with the file's name along its foot (a picture says nothing about what the file is called). */
+/**
+ * A preview with the file's name along its foot (a picture says nothing about what the file is called). A picture
+ * opens in the viewer on a press, so what is about to be sent can be checked.
+ */
 function Preview({ src, name, video }: { src: string; name: string; video?: boolean }) {
+  const t = useT();
   return (
     <>
       {video
         ? <video src={src} muted playsInline preload="metadata" className="size-full object-cover" />
-        : <img src={src} alt="" className="size-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
+        : (
+          <button type="button" {...galleryProps(src, name)} onClick={openGalleryAt} aria-label={t('files.preview', { name })} className="block size-full cursor-zoom-in">
+            <img src={src} alt="" className="size-full object-cover" />
+          </button>
+        )}
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
     </>
+  );
+}
+
+/** A file of the Library in the composer: a picture shows itself and opens in the viewer, any other opens in its own app. */
+function StoredPreview({ file }: { file: StoredFile }) {
+  const t = useT();
+  const image = file.mimeType.startsWith('image/');
+  const src = useFileSrc({ id: file.id, name: file.name, size: file.size, url: file.url ?? `/files/${file.id}`, mimeType: file.mimeType });
+  if (image && src) return <Preview src={src} name={file.name} />;
+  return (
+    <button type="button" onClick={() => openFile({ id: file.id, name: file.name, mimeType: file.mimeType, size: file.size, url: file.url ?? `/files/${file.id}` })} aria-label={t('files.open', { name: file.name })} className="block size-full">
+      <FileFace name={file.name} />
+    </button>
   );
 }
 
@@ -458,7 +482,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       const head = text.slice(0, at.start);
       setText(head + text.slice(caret).replace(/^[^\s@]*\s*/, ''));
       setCaret(head.length);
-      setStored((cur) => (cur.some((f) => f.id === it.file.id) ? cur : [...cur, { id: it.file.id, name: it.file.name, mimeType: it.file.mimeType, size: it.file.size }]));
+      setStored((cur) => (cur.some((f) => f.id === it.file.id) ? cur : [...cur, { id: it.file.id, name: it.file.name, mimeType: it.file.mimeType, size: it.file.size, url: it.file.url }]));
       requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(head.length, head.length); } });
       return;
     }
@@ -547,10 +571,26 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     const files = Array.from(e.clipboardData.files);
     if (files.length) { e.preventDefault(); void addFiles(files); }
   };
+  /** what a drop brings: a file of the Library (already on the computer, attached by id), or the person's own files */
+  const accept = (dropped: globalThis.File[], dragged: StoredFile | null) => {
+    if (dragged && !plain) setStored((cur) => (cur.some((f) => f.id === dragged.id) ? cur : [...cur, dragged]));
+    if (dropped.length) void addFiles(dropped);
+    ta.current?.focus();
+  };
+  // a drop on the chat's column (ThreadView), not only on the composer, lands here
+  const acceptRef = useRef(accept);
+  acceptRef.current = accept;
+  useEffect(() => {
+    const onChatDrop = (e: Event) => {
+      const d = (e as CustomEvent<DropRequest>).detail;
+      if (d.threadId === thread?.id) acceptRef.current(d.files, d.dragged);
+    };
+    window.addEventListener(DROP_EVENT, onChatDrop);
+    return () => window.removeEventListener(DROP_EVENT, onChatDrop);
+  }, [thread?.id]);
   const onDrop = (e: DragEvent) => {
-    e.preventDefault(); setDragging(false);
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length) void addFiles(files);
+    e.preventDefault(); e.stopPropagation(); setDragging(false);
+    accept(Array.from(e.dataTransfer.files), readDraggedFile(e.dataTransfer));
   };
 
   return (
@@ -605,7 +645,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               <div className="mt-1 mb-2 flex flex-wrap gap-2">
                 {images.map((im) => (
                   <Tile key={im.id} label="image" onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
-                    <img src={im.preview} alt="" className="size-full object-cover" />
+                    <Preview src={im.preview} name={t('chat.composer.imageName')} />
                   </Tile>
                 ))}
                 {paths.map((p) => (
@@ -620,7 +660,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 ))}
                 {stored.map((f) => (
                   <Tile key={f.id} label={f.name} onRemove={() => setStored((c) => c.filter((x) => x.id !== f.id))}>
-                    <span className="grid size-full place-items-center text-muted"><Icon icon={File} size={18} /></span>
+                    <StoredPreview file={f} />
                   </Tile>
                 ))}
               </div>

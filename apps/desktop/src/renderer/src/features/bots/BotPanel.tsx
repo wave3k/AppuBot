@@ -1,6 +1,6 @@
 /**
- * The side panel's Details tab: everything a bot is set up with, changed here (there is no editor dialog; the avatar,
- * name and job are in the panel's top, features/bots/BotHero.tsx, and its threads are the tab before this one). One
+ * The side panel's Bot settings pane: everything a bot is set up with, changed here (there is no editor dialog; the
+ * avatar, name and job are its top, features/bots/BotHero.tsx). One
  * card of one-line rows, the name at the left and its value or control at the end: the model with its effort, the
  * permission mode, computer use (and the way to allow it on a Mac that hasn't), chief, whose logins it uses on a team's
  * computer, the voice it reads replies in, its apps, its instructions (a row with a right arrow: it opens their editor in the tab, which saves by
@@ -12,6 +12,7 @@ import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, PROACTIVE_LEVELS, ecoActive
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
 import { EcoLeaf, Initiative, Radar } from '../../components/ui/icons';
+import { BotHero } from './BotHero';
 import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -395,6 +396,8 @@ export function BotPanel() {
   return (
     // room under the last row for the support bubble in the window's corner
     <div className="flex h-full flex-col gap-3 overflow-y-auto px-3.5 pt-1 pb-24">
+      {/* the bot itself, at the top of its settings: its avatar, name and job, each changed where it stands */}
+      <div className="flex shrink-0 flex-col items-center pb-1"><BotHero bot={bot} working={chat?.status === 'running'} /></div>
       {/* a container: the model's row drops its effort and context size where the panel is narrow (ModelPicker).
           shrink-0 on every card: a card clips its content, so in a short window it would shrink instead of the tab scrolling */}
       <SettingsCard className="@container shrink-0">

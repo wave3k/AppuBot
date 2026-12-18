@@ -2,6 +2,8 @@ import type { FileAttachment } from '@appubot/protocol';
 import { downloadRemoteFile, remoteComputer } from '../features/cloud/remoteFiles';
 import { errorMessage, fileUrl } from './gateway';
 import { t } from './i18n';
+import { native } from './native';
+import { notifySaved } from './savedNotice';
 import { pushToast } from './store';
 
 /** What a mime type is usually called as an extension, for a picture saved under a name without one. */
@@ -15,8 +17,17 @@ export function nameWithExtension(name: string, mimeType: string): string {
   return ext ? `${base}.${ext}` : base;
 }
 
-/** Hands `blob` to the browser engine, which asks where to put it. */
-export function saveBlob(blob: Blob, name: string): void {
+/**
+ * Puts `blob` in the Downloads folder (main writes it, and nothing opens) and says where it went; where main can't
+ * (an older one), the browser engine asks where to put it.
+ */
+export async function saveBlob(blob: Blob, name: string): Promise<void> {
+  const save = native().saveDownload;
+  if (typeof save === 'function') {
+    const path = await save(name, new Uint8Array(await blob.arrayBuffer()));
+    notifySaved(name, path);
+    return;
+  }
   const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = href;
@@ -25,6 +36,7 @@ export function saveBlob(blob: Blob, name: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  notifySaved(name);
 }
 
 /** Saves what `src` (a gateway, blob or data URL) holds under `name`; says so when it can't. */
@@ -33,7 +45,7 @@ export async function saveFromUrl(src: string, name: string): Promise<void> {
     const res = await fetch(src);
     if (!res.ok) throw new Error(`${res.status}`);
     const blob = await res.blob();
-    saveBlob(blob, nameWithExtension(name, blob.type));
+    await saveBlob(blob, nameWithExtension(name, blob.type));
   } catch (e) {
     pushToast({ level: 'error', title: t('cloud.files.downloadFailedName', { name }), body: errorMessage(e) });
   }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type Message, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
-import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
+import { Bell, MonitorSmartphone, Plus, ShieldQuestion, Upload } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import type { StoredFile } from '../../lib/outbox';
@@ -16,6 +16,7 @@ import { useThreadTabs } from './subTabs';
 import { ChatHeader } from './ChatHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
+import { DROP_EVENT, isDroppable, readDraggedFile, type DropRequest } from '../library/dragFile';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
 import { turnOnNotifications, useNotificationsBlocked } from '../notifications/access';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
@@ -112,6 +113,8 @@ export function ThreadView() {
   // voice mode for this bot's chat takes the column over (it shows the models' download itself); else a download runs
   // in the background
   const reduce = useReducedMotion();
+  // a file dragged over the column (from the Library, a folder): the whole column takes it, not only the composer
+  const [dropping, setDropping] = useState(false);
   const voiceHere = useStore((s) => !!bot && s.voiceMode?.botId === bot.id);
   const voiceDownload = useVoiceDownload();
   // on the cloud computer: waking, payment on hold, plan ended (features/cloud)
@@ -247,7 +250,21 @@ export function ThreadView() {
             className="relative flex min-h-0 flex-1 flex-col"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }}
+            onDragOver={(e) => { if (!thread || !isDroppable(e.dataTransfer)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); }}
+            onDragLeave={(e) => { if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false); }}
+            onDrop={(e) => {
+              setDropping(false);
+              if (!thread || !isDroppable(e.dataTransfer)) return;
+              e.preventDefault();
+              const detail: DropRequest = { threadId: thread.id, files: Array.from(e.dataTransfer.files), dragged: readDraggedFile(e.dataTransfer) };
+              window.dispatchEvent(new CustomEvent(DROP_EVENT, { detail }));
+            }}
           >
+            {dropping ? (
+              <div aria-hidden className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-[20px] border-2 border-dashed border-[color-mix(in_srgb,var(--ab-fg)_30%,transparent)] bg-[color-mix(in_srgb,var(--ab-content)_80%,transparent)]">
+                <span className="flex items-center gap-2 text-lead font-semibold text-fg"><Icon icon={Upload} size={20} />{t('chat.composer.dropHere')}</span>
+              </div>
+            ) : null}
             {/* a subagent's tab on screen: its chat, to read (SubagentView), in place of the chat and the composer */}
             {thread && subTab ? <SubagentView threadId={thread.id} id={subTab} /> : null}
             {/* no landing: the bot opens every thread itself (`openEmpty` above), so an empty one is only a moment */}

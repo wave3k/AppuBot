@@ -151,7 +151,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let pumping = false;
 
 /** a file already on the computer, as a message carries it */
-export interface StoredFile { id: string; name: string; mimeType: string; size: number }
+export interface StoredFile { id: string; name: string; mimeType: string; size: number; /** where its picture is, for the preview in the composer */ url?: string }
 
 export interface SendInput {
   botId: string;
