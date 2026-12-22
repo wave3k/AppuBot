@@ -8,6 +8,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Skill, type Snapshot, type SystemInfo, type Thread,
   type Group, type GroupMessage,
+  BotAccessory,
 } from '@appubot/protocol';
 import type { RightTab, SettingsSection } from '../lib/store';
 import { buildMessages } from './mockMessages';
@@ -237,7 +238,7 @@ const bots: Bot[] = [
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
   },
   {
-    id: IDS.ledger, slug: 'ledger', name: 'Ledger', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
+    id: IDS.ledger, slug: 'ledger', name: 'Ledger', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', accessory: 'glasses', job: 'Bookkeeping and invoices',
     instructions: 'You keep the books for AppGrowthKit. Categorise expenses, track GST and prepare monthly summaries.',
     // the bookkeeper has no business in the code
     providerId: 'codex', modelId: 'opus', modeId: 'auto', effort: 'high', fast: false, workspace: LEDGER_WS, computerUse: false, autoApprove: 'never', appsOff: ['github'], pinned: false, chief: false,
@@ -424,6 +425,7 @@ export const computerStatus: ComputerStatus = {
 };
 
 const system: SystemInfo = {
+  botAccessories: [...BotAccessory.options],
   backupModels: true,
   botShapes: [...BotShape.options],
   groupPins: true,

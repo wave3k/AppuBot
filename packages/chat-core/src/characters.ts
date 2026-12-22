@@ -1,6 +1,6 @@
 /**
  * Custom characters (protocol `characters.ts`): a silhouette of the user's own that a bot wears instead of a built-in
- * shape, with AppuBot's glossy body, dark visor and eyes on it (botAvatar.ts draws it). Everything a character's
+ * shape, with AppuBot's soft body and white eyes on it (botAvatar.ts draws it; the face's place is still its "visor"). Everything a character's
  * drawing goes through lives here, pure and shared by the computer, the desktop app and the phone:
  *
  * - `parsePathData`: a strict reader of SVG path data (commands and numbers only, length and segment limits), every
@@ -621,6 +621,41 @@ export function bodyReach(body: string, cx: number, y0: number, y1: number): num
   return reach;
 }
 
+const outlineCache = new Map<string, Pt[][]>();
+/** A body's outlines as polygons (kept for the bodies seen lately); none for one that won't read. */
+function outlines(body: string): Pt[][] {
+  const hit = outlineCache.get(body);
+  if (hit) return hit;
+  const r = parsePathData(body, CHARACTER_STORED_LIMITS);
+  const polys = r.ok ? flatten(r.segs) : [];
+  if (outlineCache.size > 60) outlineCache.delete(outlineCache.keys().next().value!);
+  outlineCache.set(body, polys);
+  return polys;
+}
+
+/** The body's left and right edge on row `y`: of the stretch that holds `x`, else its widest there; null where the row misses it. */
+export function bodySpan(body: string, y: number, x = 50): [number, number] | null {
+  const spans = rowSpans(outlines(body), y);
+  return spans.find(([a, b]) => a <= x && x <= b) ?? spans.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? null;
+}
+
+/** Where a line from (`cx`, `cy`) inside the body leaves it, going `deg` round (0 to the right, -90 straight up). */
+export function bodyEdge(body: string, cx: number, cy: number, deg: number): Pt {
+  const polys = outlines(body);
+  const t = (deg * Math.PI) / 180;
+  const inside = (x: number, y: number) => rowSpans(polys, y).some(([a, b]) => a <= x && x <= b);
+  let r = 0;
+  while (r < 90 && inside(cx + Math.cos(t) * (r + 0.5), cy + Math.sin(t) * (r + 0.5))) r += 0.5;
+  return [cx + Math.cos(t) * r, cy + Math.sin(t) * r];
+}
+
+/** An outline scaled by `s` and then moved by (`tx`, `ty`); as it was when it won't read. */
+export function movePath(d: string, s: number, tx: number, ty: number): string {
+  if (!d) return d;
+  const r = parsePathData(d, CHARACTER_STORED_LIMITS);
+  return r.ok ? serializePath(mapPath(r.segs, (p) => [p[0] * s + tx, p[1] * s + ty]), 2) : d;
+}
+
 /** What a bot wears: its character when it has one in `characters`, else its shape. */
 export function botFigure(bot: { shape: BotShape; characterId?: string } | null | undefined, characters: readonly Character[] | null | undefined): BotShape | CharacterFigure {
   if (!bot) return 'circle';
@@ -867,10 +902,10 @@ export function characterPrompt(description: string, n = CHARACTER_CANDIDATES): 
     '',
     'Each one is a cute, simple, bold silhouette in a 100×100 box (y grows downwards), drawn as ONE SVG path "d" filled with fill-rule nonzero:',
     '- one closed solid shape, or a few overlapping closed shapes (body, ears, horns, tail, feet…) in the same path, each closed with Z and all drawn clockwise',
-    '- no eyes, mouth, face details, holes or outlines: AppuBot puts its own dark visor with glowing eyes on top',
+    '- no eyes, mouth, face details, holes or outlines: AppuBot puts its own two white eyes on top',
     '- it must read at 24 px: chunky parts, no thin lines or tiny details, and one big rounded area for the face',
     '- fill most of the box (about 8 to 92), commands M L H V C S Q T A Z only, at most 1500 characters',
-    '- face: where the visor\'s centre goes and its size (s 1 = 56 wide and 26 tall; 0.6 to 1), inside the body in its widest part',
+    '- face: where the middle of the eyes goes and their size (s 1 = a face 56 wide and 26 tall; 0.6 to 1), inside the body in its widest part',
     '',
     `{"characters":[{"name":"1 to 3 words","body":"M…Z","face":{"x":50,"y":56,"s":0.9}}${n > 1 ? ', …' : ''}]}`,
   ].join('\n');

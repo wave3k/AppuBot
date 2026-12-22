@@ -246,7 +246,7 @@ function BotRow({ item, pick, locked, clash, copyAs, planned, state, trimmed, on
     <div className={cn(SETTINGS_ROW, 'flex flex-col gap-3')}>
       <label className={cn('flex items-center gap-3', locked ? 'cursor-default' : 'cursor-pointer')}>
         <Checkbox checked={pick.selected} disabled={locked} onChange={() => onPick({ selected: !pick.selected })} aria-label={t('prefs.transfer.bring', { name: item.bot.name })} />
-        <BotAvatar figure={figure} color={item.bot.color} size={28} still />
+        <BotAvatar figure={figure} color={item.bot.color} accessory={item.bot.accessory || null} size={28} still />
         <div className="min-w-0 flex-1">
           <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{item.bot.name}</div>
           <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{[item.bot.job, summary].filter(Boolean).join(' · ') || t('prefs.transfer.newBot')}</p>

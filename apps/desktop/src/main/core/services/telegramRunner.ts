@@ -296,7 +296,7 @@ export class TelegramRunner {
     if (done.photo !== photo && (draw || (picture && !bot.chief)) && await step('photo', async () => {
       const jpeg = picture && !bot.chief ? picture
         : picture ? await draw!(botPhotoSvg(`data:image/jpeg;base64,${picture.toString('base64')}`, PHOTO_PX), PHOTO_PX)
-          : await draw!(botAvatarSvg(figure, bot.color, PHOTO_PX, bot.chief), PHOTO_PX);
+          : await draw!(botAvatarSvg(figure, bot.color, PHOTO_PX, { chief: bot.chief, accessory: bot.accessory || null }), PHOTO_PX);
       await tg.api.setMyProfilePhoto({ type: 'static', photo: new InputFile(jpeg, 'avatar.jpg') });
     })) done.photo = photo;
     // still the same Telegram bot: keep what went through (no event: the app never shows this)

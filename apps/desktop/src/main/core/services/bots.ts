@@ -426,6 +426,7 @@ export class BotsService {
       createdAt: now,
       updatedAt: now,
     });
+    if (!bot.accessory) delete bot.accessory;
     // a character from the library, or none
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
     if (!bot.dot) delete bot.dot;
@@ -453,6 +454,8 @@ export class BotsService {
     if (!next.characterId) delete next.characterId;
     // its look from parts ('' takes it off)
     if (!next.dot) delete next.dot;
+    // what it wears ('' takes it off)
+    if (!next.accessory) delete next.accessory;
     // its own voice ('' takes it off: Settings › Voice's reads)
     if (!next.voice) delete next.voice;
     // an empty model is the agent's own default; another agent doesn't have the old one's model

@@ -5,6 +5,7 @@ import {
   findFace, importSvg, normalizeCharacter, parseCharacterReply, parsePathData, parseTransform, pathBounds,
 } from './characters';
 import { BOT_BODY, botAvatarLook, botAvatarSvg } from './botAvatar';
+import { BOT_BASE } from './botMotion';
 
 const CIRCLE = 'M10 50A40 40 0 1 1 90 50A40 40 0 1 1 10 50Z';
 const near = (a: number, b: number, d = 0.05) => expect(Math.abs(a - b)).toBeLessThan(d);
@@ -251,7 +252,7 @@ describe('wearing a character', () => {
     expect(botFigure({ shape: 'hex', characterId: 'chr_1' }, [ch])).toBe(ch);
     expect(botFigure({ shape: 'hex', characterId: 'chr_gone' }, [ch])).toBe('hex');
     expect(botFigure({ shape: 'pill' }, undefined)).toBe('pill');
-    expect(botAvatarLook('triangle', '#000').base).toBe(88);
+    expect(botAvatarLook('triangle', '#000').base).toBe(BOT_BASE.triangle);
   });
 
   it('keys the drawing by body and face', () => {

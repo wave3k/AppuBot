@@ -1,13 +1,14 @@
 /**
  * A bot's look, picked from the avatar in the side panel (a popover: features/bots/BotHero.tsx): what it wears, a
  * built-in shape or a custom character from the computer's library (`characters.*`, chat-core characters.ts) drawn by
- * the bot's own agent (Generate) or a photo cropped round (Image), plus the colour. Every pick applies at once, so the avatar above the popover is the
+ * the bot's own agent (Generate) or a photo cropped round (Image), plus what it wears on top (an accessory, where the
+ * computer takes them) and the colour. Every pick applies at once, so the avatar above the popover is the
  * preview. Saved characters rename or delete from their right-click, in place. A computer that predates characters
  * gets the shapes only.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
 import { IMAGE_SOURCE_MAX, isHeic } from '@appubot/chat-core';
-import { BOT_COLORS, BotShape, botShapesOf, type DotLook, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
+import { BOT_COLORS, BotAccessory, BotShape, botAccessoriesOf, botShapesOf, type DotLook, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
 import { AlertTriangle, Image, Pencil, Sparkles, X } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { BotAvatar, Button, Icon, Input, SETTINGS_CARD, Spinner, cn } from '../../components/ui';
@@ -16,14 +17,14 @@ import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { setState, useStore } from '../../lib/store';
 import { Slider } from '../settings/Slider';
-import { shapeLabel } from './botForm';
+import { accessoryLabel, shapeLabel } from './botForm';
 import { LookTile } from './LookTile';
 import { DOT_FALLBACK, DotsEditor } from './DotsEditor';
 import { t, tn, useT } from '../../lib/i18n';
 
 
 /** a look: its shape, or a character worn over it, or a dot worn over both (`''`: none) */
-export interface Look { shape: BotShape; characterId: string; color: string; dot?: DotLook | '' }
+export interface Look { shape: BotShape; characterId: string; color: string; dot?: DotLook | ''; /** what it wears; '' nothing */ accessory: BotAccessory | '' }
 export type LookTab = 'bot' | 'dots' | 'generate' | 'image';
 type Tab = LookTab;
 /** the look pickers' switcher (New bot, the side panel's avatar): the side panel's own tabs */
@@ -70,6 +71,10 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
     if (value.characterId && supported && !worn) onChange({ characterId: '' });
   }, [value.characterId, worn, supported]);
   useEffect(() => { if (!supported) setTab((x) => (x === 'dots' ? x : 'bot')); }, [supported]);
+  // what its bots can wear, on the computer on screen (an older one lists none); a picture wears nothing
+  const listed = useStore((s) => s.system?.botAccessories);
+  const accessories = useMemo(() => botAccessoriesOf({ botAccessories: listed }), [listed]);
+  const figure = worn ?? value.shape;
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -87,6 +92,15 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
         <ImageTab onPicked={(id) => { onChange({ characterId: id, dot: '' }); setTab('bot'); }} />
       )}
       </div>
+
+      {accessories.length && !worn?.photo && !value.dot ? (
+        <div role="radiogroup" aria-label={t('bots.look.wears')} className="grid grid-cols-7 items-center gap-1">
+          <LookTile figure={figure} color={value.color} size={30} label={accessoryLabel('')} selected={!value.accessory} onClick={() => onChange({ accessory: '' })} />
+          {accessories.map((a) => (
+            <LookTile key={a} figure={figure} color={value.color} accessory={a} size={30} label={accessoryLabel(a)} selected={value.accessory === a} onClick={() => onChange({ accessory: a })} />
+          ))}
+        </div>
+      ) : null}
 
       <div role="radiogroup" aria-label={t('bots.look.colour')} className="flex flex-wrap items-center gap-2.5 px-1 py-1">
         {BOT_COLORS.map((c) => {

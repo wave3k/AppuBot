@@ -214,7 +214,7 @@ describe('bot motion: the state machine', () => {
   it('knows where every body stands and where its middle is', () => {
     for (const s of BotShape.options) expect(BOT_BASE[s]).toBeGreaterThan(70);
     for (const s of BotShape.options) expect(Math.abs(BOT_MIDDLE[s] - 50), s).toBeLessThan(12);
-    expect(BOT_MIDDLE.circle).toBe(50);
+    expect(Math.abs(BOT_MIDDLE.circle - 50)).toBeLessThan(2);
     expect(BOT_MIDDLE.drop).toBeGreaterThan(55);
   });
 });

@@ -87,6 +87,14 @@ describe('the library', () => {
     expect(core.services.bots.update(bot.id, { characterId: '' }).characterId).toBeUndefined();
   });
 
+  it('puts an accessory on a bot, and takes it off with an empty one', async () => {
+    expect(bot.accessory).toBeUndefined();
+    expect(core.services.bots.update(bot.id, { accessory: 'glasses' }).accessory).toBe('glasses');
+    const off = core.services.bots.update(bot.id, { accessory: '' });
+    expect(off).not.toHaveProperty('accessory');
+    expect(core.services.system.info().botAccessories).toContain('glasses');
+  });
+
   it('shows in the hello snapshot and to the bots (get_bot, update_bot)', async () => {
     const c = core.services.characters.list()[0]!;
     const a = { botId: bot.id, threadId: core.services.threads.chatFor(bot.id).id };
@@ -106,12 +114,14 @@ describe('the library', () => {
   it('keys the Telegram photo by the character’s drawing', () => {
     const c = core.services.characters.list()[0]!;
     const plain = photoKey({ shape: 'hex', color: '#FF7A1F' });
-    expect(plain).toBe('v6:hex:#ff7a1f');
+    expect(plain).toBe('v7:hex:#ff7a1f');
+    // what it wears is part of the picture
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', accessory: 'cap' })).toBe('v7:hex:#ff7a1f:cap');
     const worn = photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id }, c);
-    expect(worn).toMatch(new RegExp(`^v6c:${c.id}:`));
+    expect(worn).toMatch(new RegExp(`^v7c:${c.id}:`));
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id }, { ...c, face: { ...c.face, s: 0.4 } })).not.toBe(worn);
     // a chief's picture wears its badge: a new key, so its Telegram bot gets the new picture; other bots' keys stay
-    expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: true })).toBe('v4:chief:v6:hex:#ff7a1f');
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: true })).toBe('v4:chief:v7:hex:#ff7a1f');
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: false })).toBe(plain);
   });
 });

@@ -312,7 +312,7 @@ function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode
             return (
               <label key={item.bot.id} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'border-t border-[var(--ab-hairline)]', locked ? 'cursor-default' : 'cursor-pointer')}>
                 <Tick on={pick.selected} disabled={locked} onChange={(v) => tr.setPick(item.bot.id, { selected: v })} label={t('cloud.welcome.bring', { name: item.bot.name })} />
-                <BotAvatar figure={figureOf(item)} color={item.bot.color} size={34} still />
+                <BotAvatar figure={figureOf(item)} color={item.bot.color} accessory={item.bot.accessory || null} size={34} still />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{item.bot.name}</div>
                   {state?.status === 'failed' && state.error

@@ -29,7 +29,7 @@ describe("the chief's badge", () => {
   });
 
   it('is on the still picture over the face, for a chief only', () => {
-    const chief = botAvatarSvg('circle', '#4C8DFF', 640, true);
+    const chief = botAvatarSvg('circle', '#4C8DFF', 640, { chief: true });
     expect(chief.indexOf(`fill="${CHIEF_BADGE.gold}"`)).toBeGreaterThan(chief.indexOf('fill="url(#glass)"'));
     expect(chief).toContain(chiefStar());
     expect(botAvatarSvg('circle', '#4C8DFF', 640)).not.toContain(CHIEF_BADGE.gold);

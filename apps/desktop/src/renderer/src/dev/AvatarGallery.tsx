@@ -20,9 +20,9 @@ const ACTS: Record<BotAct, string> = {
   proud: 'Fier', love: 'Amour', nod: 'Hoche la tête', wave: 'Salue', hop: 'Saute', appear: 'Apparaît',
 };
 const SHAPES: Record<string, string> = {
-  circle: 'Rond', squircle: 'Blob', square: 'Carré', pill: 'Pilule', triangle: 'Triangle', hex: 'Hexagone', cloud: 'Nuage', drop: 'Goutte',
-  egg: 'Œuf', ghost: 'Fantôme', flower: 'Fleur', shield: 'Bouclier', octagon: 'Octogone', heart: 'Cœur', diamond: 'Diamant', bell: 'Cloche',
-  mushroom: 'Champignon', bear: 'Ours', cat: 'Chat', star: 'Étoile', robot: 'Robot',
+  circle: 'Rond', squircle: 'Blob', square: 'Carré', pill: 'Haricot', triangle: 'Triangle', hex: 'Trèfle', cloud: 'Nuage', drop: 'Goutte',
+  egg: 'Œuf', ghost: 'Fantôme', flower: 'Fleur', shield: 'Bouclier', octagon: 'Pompon', heart: 'Cœur', diamond: 'Diamant', bell: 'Cloche',
+  mushroom: 'Champignon', bear: 'Ours', cat: 'Chat', star: 'Étoile', robot: 'Robot', bunny: 'Lapin', sprout: 'Pousse', crown: 'Couronne',
 };
 const DOT_STATE_LABELS: Record<DotState, string> = {
   idle: 'Repos', listening: 'Écoute', thinking: 'Réfléchit', writing: 'Écrit', success: 'Content', alert: 'A besoin de toi', error: 'Erreur', asleep: 'Dort',

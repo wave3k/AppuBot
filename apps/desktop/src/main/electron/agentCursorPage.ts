@@ -20,7 +20,8 @@
  *    #tip             appear / hide around the tip; press and hold                            transform, opacity; scale
  * Reduce motion: no loops, wobble, squash or tilt; the glide (it carries information), the ripples and fades stay.
  */
-import { BOT_MIDDLE, BOT_MOTION, botAvatarLook, botPointerInk, characterKey, type BotFigure } from '@appubot/chat-core';
+import type { BotAccessory } from '@appubot/protocol';
+import { BOT_MOTION, botAvatarLook, botPointerInk, characterKey, type BotFigure } from '@appubot/chat-core';
 import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from '../../renderer/src/components/ui/botAvatarMotion';
 import { botSolidHtml } from '../../renderer/src/components/ui/botSolid';
 
@@ -37,11 +38,10 @@ const DODGE = { x: 7, y: 11, r: SIZE / 2 + 7, slew: 0.15 };
 
 /** The avatar's markup: the app's (botSolid.ts) on a stage scaled to SIZE, its eyes wrapped in a .cb-gaze for the
  *  cursor's own looks and blinks. A picture character is its photo, round. No chief's badge: only the sidebar wears it. */
-function avatarHtml(figure: BotFigure, color: string, photo?: string): string {
-  const drawn: BotFigure = photo ? 'circle' : figure;
-  const middle = photo || typeof drawn !== 'string' ? 50 : BOT_MIDDLE[drawn] ?? 50;
-  const solid = botSolidHtml({ look: botAvatarLook(drawn, color), middle, id: 'cb-face', photo })
-    .replace('<g class="ab-bot-look">', '<g class="cb-gaze"><g class="ab-bot-look">')
+function avatarHtml(figure: BotFigure, color: string, photo?: string, accessory?: BotAccessory | null): string {
+  const look = botAvatarLook(photo ? 'circle' : figure, color, photo ? null : accessory);
+  const solid = botSolidHtml({ look, middle: photo ? 50 : look.middle, id: 'cb-face', photo })
+    .replace(/<g class="ab-bot-look"([^>]*)>/, '<g class="cb-gaze"><g class="ab-bot-look"$1>')
     .replace('</g></g></svg>', '</g></g></g></svg>');
   return `<span class="ab-bot-stage" style="transform:scale(${SIZE / 100});transform-origin:0 0">${solid}</span>`;
 }
@@ -49,11 +49,11 @@ function avatarHtml(figure: BotFigure, color: string, photo?: string): string {
 /** What the page needs to draw a bot: its avatar's markup and motion variables, the pointer's gradient (the body's), edge and ripple. */
 export interface CursorLook { key: string; fill: readonly [string, string, string]; edge: string; ripple: string; html: string; vars: Record<string, number> }
 
-export function cursorLook(o: { figure: BotFigure; color: string; seed: number; photo?: string }): CursorLook {
+export function cursorLook(o: { figure: BotFigure; color: string; seed: number; photo?: string; accessory?: BotAccessory | null }): CursorLook {
   const l = botAvatarLook(o.figure, o.color);
   return {
-    key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed}${o.photo ? ' photo' : ''}`, fill: l.fill, ...botPointerInk(o.color),
-    html: avatarHtml(o.figure, o.color, o.photo), vars: botVariety(o.seed),
+    key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.accessory ?? ''} ${o.seed}${o.photo ? ' photo' : ''}`, fill: l.fill, ...botPointerInk(o.color),
+    html: avatarHtml(o.figure, o.color, o.photo, o.accessory), vars: botVariety(o.seed),
   };
 }
 

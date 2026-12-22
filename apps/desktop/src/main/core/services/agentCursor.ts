@@ -10,7 +10,7 @@
  * bot is working.
  */
 import { botFigure, characterKey, motionSeed, type BotFigure, type BotMood } from '@appubot/chat-core';
-import type { ComputerAction, EventPayload } from '@appubot/protocol';
+import type { BotAccessory, ComputerAction, EventPayload } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 
@@ -53,7 +53,7 @@ export interface AgentCursorHost {
    * Show the cursor as this bot (its avatar's look; `seed` offsets its loops), in the `rest` mood. A hidden cursor
    * pops in at the user's pointer; a showing one keeps its place. A picture character comes with its photo (a data: URL).
    */
-  show(o: { figure: BotFigure; color: string; seed: number; photo?: string }): void;
+  show(o: { figure: BotFigure; color: string; seed: number; photo?: string; accessory?: BotAccessory | null }): void;
   /** Glide to a point in GLOBAL screen points (any display); resolves when the pointer arrives. */
   moveTo(x: number, y: number, durationMs: number): Promise<void>;
   react(kind: CursorReaction): void;
@@ -215,13 +215,13 @@ export class AgentCursorController {
     this.listen();
     // the shape, or the character it wears (a gone one: the shape)
     const figure = botFigure(bot, this.ctx.s.characters?.list());
-    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color}`;
+    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${bot.accessory ?? ''}`;
     if (key !== this.drawn) {
       this.drawn = key;
       this.mood = 'rest';
       const jpeg = typeof figure === 'object' && bot.characterId ? this.ctx.s.characters?.photoBytes(bot.characterId) : undefined;
       const photo = jpeg ? `data:image/jpeg;base64,${jpeg.toString('base64')}` : undefined;
-      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), photo });
+      this.host!.show({ figure, color: bot.color, seed: motionSeed(bot.id), photo, accessory: bot.accessory || null });
     }
     return true;
   }

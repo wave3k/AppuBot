@@ -2,7 +2,7 @@
  * The top of a bot's side panel: its avatar, name and job, each changed where it stands (there is no editor dialog).
  * Under the pointer a light rounded-rect fill shows behind the avatar, darker while its picker is open (no pencil, and
  * no ring round the avatar's outline, which stayed put while the avatar moved: the owner's call, 2026-11-27), and a
- * click opens the look picker (shape, a saved or generated character, colour) in a popover under it; every pick
+ * click opens the look picker (shape, a saved or generated character, an accessory, colour) in a popover under it; every pick
  * applies at once, so the avatar is its own preview. The name and the job turn into a field on a click: Enter or
  * leaving saves, Esc puts it back.
  */
@@ -45,7 +45,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
           <CharacterPicker
-            value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color, dot: bot.dot ?? '' }}
+            value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color, dot: bot.dot ?? '', accessory: bot.accessory ?? '' }}
             onChange={pick}
             providerId={bot.providerId}
             modelId={bot.modelId}

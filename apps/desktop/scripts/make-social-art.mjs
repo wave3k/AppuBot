@@ -39,7 +39,7 @@ function faceSvg() {
 /** chat-core's avatars for the crew, without their tinted square (botAvatarSvg is TypeScript: tsx reads it) */
 function crew(list) {
   const code = `import { botAvatarSvg } from './packages/chat-core/src/botAvatar.ts';
-console.log(JSON.stringify(${JSON.stringify(list)}.map(([s, c]) => botAvatarSvg(s, c, 600).replace('<rect width="100" height="100" fill="url(#bg)"/>', '').replace('translate(15 15) scale(0.7)', 'translate(2 2) scale(0.96)'))));`;
+console.log(JSON.stringify(${JSON.stringify(list)}.map(([s, c]) => botAvatarSvg(s, c, 600, { bare: true }))));`;
   const out = execFileSync('npx', ['tsx', '-e', code], { cwd: root, encoding: 'utf8' });
   return JSON.parse(out).map(svgUrl);
 }

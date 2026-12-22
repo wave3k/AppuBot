@@ -2,14 +2,13 @@
    rewrites its paths each frame while it moves); the body's motion is CSS from botAvatarMotion.ts (BOT_MOTION_CSS: the
    collapse into the dots, the hops, the cheer). Layers, outside in: the span (press squish), the stage, .ab-bot-joy (the
    happy cheer), .ab-bot-body (a mood's loop: the attention hop), .ab-bot-tilt, .ab-bot-morph (collapsing into the dots),
-   .ab-bot-shape (the bot's svg: its body and, cut to it, the face; fading to a plain dot) and .ab-bot-dots (the three
+   .ab-bot-shape (the bot's layers: its body and, cut to it, the face; fading to a plain dot) and .ab-bot-dots (the three
    dots: .ab-bot-side growing in, .ab-bot-mid taking over from the shrunk body, each .ab-bot-dot lighting up in turn).
    The body is drawn with its middle (--ab-cy, chat-core BOT_MIDDLE: its area's centroid) on the box's centre, and joy,
    body and tilt turn and scale round it, so whatever it does it stays centred where it sits and never moves the layout.
    --ab-seed (0..1) offsets every loop so a row of bots never moves in step. Transform/opacity only. Plain CSS (no
    Tailwind): index.css imports it, and the agent cursor's overlay page (main/electron/agentCursorPage.ts) gets it as a
    string, with BOT_MOTION_CSS, so the bot on the screen moves exactly like the one in the app. */
-@keyframes ab-bot-sweep { 0% { transform: translateX(-46px) skewX(-22deg); } 55%, 100% { transform: translateX(46px) skewX(-22deg); } }
 /* the agent cursor's click: one soft squash and back */
 @keyframes ab-bot-boing {
   0%, 100% { transform: scale(1, 1); }
@@ -38,10 +37,12 @@
 
 /* The drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size (botSolid.ts). */
 .ab-bot-stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
-.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
+.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-act, .ab-bot-part, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
 .ab-bot-svg { display: block; }
-/* a body too light for a light surface: a hairline round its outline */
-:is(.ab-bot-hull, .ab-bot-part).ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
+/* the shape's layers, back to front (botSolid.ts): what it wears behind, its moving parts, its body, what it wears in front and its face */
+.ab-bot-shape > .ab-bot-svg { position: absolute; left: 0; top: 0; }
+/* a filtered body or accessory keeps a layer of its own, so the eyes moving over it never run its filter again */
+.ab-bot-shape:not([data-finish='plain']) :is(.ab-bot-skin, .ab-bot-front, .ab-bot-back) { will-change: transform; }
 .ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }
 /* a picture: round, filling the round bot's place */
 .ab-bot-photo img { position: absolute; left: 6px; top: 6px; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }

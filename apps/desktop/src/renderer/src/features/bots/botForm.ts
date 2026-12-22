@@ -1,6 +1,6 @@
 // What a new bot is made with: the New bot dialog picks a look and a name, the rest is Settings' defaults for new
 // bots, on an agent that can run. A bot is changed afterwards in its side panel (BotHero, BotPanel).
-import { BOT_COLORS, BOT_SHAPES_V1, BotShape, type Bot, type Provider } from '@appubot/protocol';
+import { BOT_COLORS, BOT_SHAPES_V1, BotShape, type Bot, type BotAccessory, type Provider } from '@appubot/protocol';
 import { newBotName } from '@appubot/chat-core';
 import { getState } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -44,7 +44,14 @@ export const shapeLabel = (shape: BotShape): string => ({
   octagon: t('bots.shape.octagon'), heart: t('bots.shape.heart'), diamond: t('bots.shape.diamond'), bell: t('bots.shape.bell'),
   mushroom: t('bots.shape.mushroom'), bear: t('bots.shape.bear'),
   cat: t('bots.shape.cat'), star: t('bots.shape.star'), robot: t('bots.shape.robot'),
+  bunny: t('bots.shape.bunny'), sprout: t('bots.shape.sprout'), crown: t('bots.shape.crown'),
 } satisfies Record<BotShape, string>)[shape];
+
+/** What an accessory is called ('' wearing nothing). */
+export const accessoryLabel = (accessory: BotAccessory | ''): string => ({
+  '': t('bots.wear.none'), cap: t('bots.wear.cap'), headphones: t('bots.wear.headphones'), glasses: t('bots.wear.glasses'),
+  beret: t('bots.wear.beret'), bow: t('bots.wear.bow'), daisies: t('bots.wear.daisies'),
+} satisfies Record<BotAccessory | '', string>)[accessory];
 
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 

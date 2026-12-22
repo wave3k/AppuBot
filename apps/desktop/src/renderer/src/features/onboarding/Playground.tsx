@@ -47,12 +47,12 @@ const BOTS: PlayBot[] = [
  * drawing each avatar with this circle on its body keeps the heap touching where it looks like it touches.
  */
 const SHAPE_BODY: Partial<Record<BotShape, { cx: number; cy: number; r: number }>> = {
-  circle: { cx: 50, cy: 50, r: 44 },
-  squircle: { cx: 50, cy: 51, r: 43 },
-  square: { cx: 50, cy: 50, r: 47 },
-  hex: { cx: 50, cy: 50, r: 42 },
-  cloud: { cx: 53, cy: 48, r: 43 },
-  drop: { cx: 50, cy: 61, r: 36 },
+  circle: { cx: 50, cy: 51, r: 42 },
+  squircle: { cx: 50, cy: 51, r: 41 },
+  square: { cx: 50, cy: 51, r: 42 },
+  hex: { cx: 50, cy: 50, r: 41 },
+  cloud: { cx: 50, cy: 54, r: 37 },
+  drop: { cx: 50, cy: 63, r: 30 },
 };
 const bodyOf = (shape: BotShape) => SHAPE_BODY[shape] ?? SHAPE_BODY.circle!;
 

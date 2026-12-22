@@ -15,7 +15,10 @@ describe("the agent cursor's avatar", () => {
     const look = cursorLook({ figure: 'drop', color: '#FF7A1F', seed: 0.3 });
     expect(look.html).toContain('class="ab-bot-stage"');
     expect(look.html.match(/class="cb-gaze"/g)).toHaveLength(1);
-    expect(look.html).toMatch(/<g class="cb-gaze"><g class="ab-bot-look">(<path class="ab-bot-(eye|smile)"[^>]*\/>){4}<\/g><\/g><\/g><\/svg>/);
+    expect(look.html).toMatch(/<g class="cb-gaze"><g class="ab-bot-look"[^>]*>(<path class="ab-bot-(eye|ring|smile)"[^>]*\/>){4,6}<\/g><\/g><\/g><\/svg>/);
+    // small beside the pointer: drawn plain, so the overlay needs no filters
+    expect(look.html).not.toContain('filter=');
+    expect(cursorLook({ figure: 'drop', color: '#FF7A1F', seed: 0.3, accessory: 'cap' }).html).toContain('ab-bot-front');
     expect(look.vars['--ab-tempo']).toBeGreaterThan(0);
     const photo = cursorLook({ figure: 'circle', color: '#FF7A1F', seed: 0.3, photo: 'data:image/jpeg;base64,AAAA' });
     expect(photo.html).toContain('<img src="data:image/jpeg;base64,AAAA"');

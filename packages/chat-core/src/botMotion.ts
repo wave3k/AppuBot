@@ -31,6 +31,7 @@
  * Squash and stretch keep the volume: `squash(k)` is (1/(1-k), 1-k).
  */
 import type { BotShape, Part } from '@appubot/protocol';
+import { BOT_SHAPES } from './botShapes';
 
 /**
  * What an avatar is doing (above). `working` is busy with the step unknown (a presence badge alone): it shows as
@@ -213,6 +214,9 @@ export const BOT_WORK_LOOPS: Readonly<Record<BotWork, readonly BotTrack[]>> = {
   ],
 };
 
+/** The parts a body can move on its own (botAvatar.ts BOT_PARTS, drawn in scripts/bot-shapes.mjs). */
+export type BotPartName = 'ear-l' | 'ear-r' | 'antenna' | 'petals' | 'points' | 'leaves' | 'tips';
+
 /**
  * A one-shot act, played over whatever it is doing (2026-12-07): resting moments (yawn, stretch, doze), reactions
  * (sad when a turn fails, proud when a long job is done, love and nod for your reactions, giggle), and greetings (wave
@@ -352,7 +356,7 @@ export const BOT_MOTION = {
   blink: 160,
   /** how much the agent cursor's eyes swell when it takes a look */
   eyeSwell: 1.14,
-  /** the agent cursor's sweep of light over the visor */
+  /** the sweep of light over a working bot's body (the site) */
   sweep: 1800,
   /** the agent cursor's click squash */
   boing: 680,
@@ -374,29 +378,27 @@ export const BOT_SHAPE_MOTION: Readonly<Partial<Record<BotShape, BotShapeMotion>
   bell: { origin: [50, 8], turn: [turnT('rotate', 4000, [[0, 0], [600, 6], [1200, -5], [1800, 3], [2400, -1.5], [2900, 0], [4000, 0]])] },
   star: { turn: [turnT('scale', 2600, [[0, ONE], [1300, [1.04, 1.04]], [2600, ONE]]), turnT('rotate', 7800, [[0, -3], [3900, 3], [7800, -3]])] },
   mushroom: { turn: [turnT('scale', 3000, [[0, ONE], [1500, sq(0.03)], [3000, ONE]])] },
-  bear: { parts: [twitch(-1, 6200), twitch(1, 8400)] },
   cat: { parts: [twitch(-1, 5200), twitch(1, 7000)] },
   robot: { parts: [[part('rotate', 2400, [[0, -7], [1200, 7], [2400, -7]])]] },
-  flower: { parts: [[part('rotate', 24000, [[0, 0], [24000, 360]], 'linear')]] },
+  // the whole flower is its moving part, lit from above: it rocks rather than turns round
+  flower: { parts: [[part('rotate', 9000, [[0, -7], [4500, 7], [9000, -7]])]] },
+  bunny: { parts: [twitch(-1, 5800), twitch(1, 7600)] },
+  sprout: { parts: [[part('rotate', 4400, [[0, -6], [2200, 6], [4400, -6]])]] },
+  crown: { parts: [[part('scale', 5600, [[0, ONE], [2800, [1.04, 1.04]], [5600, ONE]])]] },
 };
 
+const drawn = Object.keys(BOT_SHAPES) as BotShape[];
+
 /** Where each body's bottom is (viewBox y): the ground it squashes onto. */
-export const BOT_BASE: Readonly<Record<BotShape, number>> = {
-  circle: 94, squircle: 86, square: 93, pill: 82, triangle: 88, hex: 92, cloud: 86, drop: 96,
-  egg: 94, ghost: 90, flower: 95, shield: 91, octagon: 93, heart: 90, diamond: 92, bell: 86, mushroom: 93, bear: 96,
-  cat: 95, star: 90, robot: 92,
-};
+export const BOT_BASE: Readonly<Record<BotShape, number>> = Object.fromEntries(drawn.map((s) => [s, BOT_SHAPES[s].box.y1])) as Record<BotShape, number>;
 
 /**
  * Where each body's middle is (viewBox y: the centroid of its area). A bot is drawn with it on the box's middle, and
- * every whole-body motion turns round it, so a drop or a triangle (heavy at the bottom) sits centred in its place, on the
- * middle of the text beside it, instead of low.
+ * every whole-body motion turns round it, so a drop or a gumdrop (heavy at the bottom) sits centred in its place, on the
+ * middle of the text beside it, instead of low. One wearing something on its head sits as drawn (botAvatarLook's
+ * `middle` says where for a look).
  */
-export const BOT_MIDDLE: Readonly<Record<BotShape, number>> = {
-  circle: 50, squircle: 51.2, square: 50, pill: 50, triangle: 61.3, hex: 50, cloud: 57.6, drop: 57.6,
-  egg: 51.5, ghost: 51.1, flower: 50, shield: 43.4, octagon: 50, heart: 45.3, diamond: 50, bell: 51.5, mushroom: 50.6, bear: 55.4,
-  cat: 53.8, star: 54, robot: 55.5,
-};
+export const BOT_MIDDLE: Readonly<Record<BotShape, number>> = Object.fromEntries(drawn.map((s) => [s, BOT_SHAPES[s].middle])) as Record<BotShape, number>;
 
 /** The mood a presence badge implies (no badge: resting). */
 export function botMood(presence: 'working' | 'needs-you' | null | undefined): BotMood {

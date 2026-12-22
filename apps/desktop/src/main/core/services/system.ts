@@ -2,7 +2,7 @@ import { arch, homedir, platform } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo, type SystemStats } from '@appubot/protocol';
+import { BotAccessory, BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo, type SystemStats } from '@appubot/protocol';
 import { systemStats } from './stats';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
@@ -171,6 +171,7 @@ export class SystemService {
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
       groupPins: true,
       botShapes: [...BotShape.options],
+      botAccessories: [...BotAccessory.options],
       backupModels: true,
       messageSearch: true,
     };

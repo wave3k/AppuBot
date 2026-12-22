@@ -35,6 +35,8 @@ export interface BotFaceGeo {
   cy: number;
   r: number;
   yaw: number;
+  /** how far it nods, degrees */
+  pitch: number;
   visor: RoundRect;
   eyes: readonly [RoundRect, RoundRect];
 }
@@ -46,7 +48,7 @@ export function botFaceGeo(look: BotAvatarLook): BotFaceGeo {
   const reach = bodyReach(look.body, cx, cy - v.h * 0.3, cy + v.h * 0.3) - BOT_SPHERE.margin;
   const r = Math.max(reach, v.w / 2 / Math.sin(rad(BOT_SPHERE.wrap)));
   const ends = (Math.asin(Math.min(1, v.w / 2 / r)) * 180) / Math.PI;
-  return { cx, cy, r, yaw: Math.min(BOT_REACH.yaw, BOT_SPHERE.edge - ends), visor: v, eyes: look.eyes };
+  return { cx, cy, r, yaw: Math.min(look.reach?.yaw ?? BOT_REACH.yaw, BOT_SPHERE.edge - ends), pitch: look.reach?.pitch ?? BOT_REACH.pitch, visor: v, eyes: look.eyes };
 }
 
 /** What the face is doing: degrees, viewBox units, scales, and 0..1 for the blink (closed) and the happy eyes. */
@@ -96,7 +98,7 @@ export const BOT_SMILE = { r: 0.33, drop: 0.42, stroke: 0.23 } as const;
 /** The face of a figure (botFaceGeo) in a pose: every edge projected round the sphere. */
 export function botFace(g: BotFaceGeo, p: BotFacePose): BotFaceView {
   const yaw = rad(clamp(p.yaw, -g.yaw, g.yaw));
-  const nod = -rad(clamp(p.pitch, -BOT_REACH.pitch, BOT_REACH.pitch));
+  const nod = -rad(clamp(p.pitch, -g.pitch, g.pitch));
   const X = (x: number) => round(g.cx, g.r, x, yaw);
   const Y = (y: number) => round(g.cy, g.r, y, nod);
   const v = g.visor;
@@ -504,20 +506,22 @@ export function botTicker(frame: (cb: (now: number) => void) => unknown, clock: 
 
 /** Something a face's path can be written to (an SVG element). */
 interface Attr { setAttribute(name: string, value: string): void }
-/** A drawn face's paths: the visor, each eye and each happy eye's arc, and what each last had. */
-export interface BotFaceNodes { visor: Attr; eyes: readonly Attr[]; smiles: readonly Attr[]; last: string[] }
+/**
+ * A drawn face's paths: each eye and each happy eye's arc, the ring under each arc where a light body has one (an eye's
+ * own ring is its stroke), and what each last had.
+ */
+export interface BotFaceNodes { eyes: readonly Attr[]; smiles: readonly Attr[]; rings?: readonly Attr[]; ring?: number; last: string[] }
 
 /** Draw a view of the face into its paths, writing only what changed (the desktop's and the site's SVG). */
 export function botFaceDraw(f: BotFaceNodes, view: BotFaceView): void {
   const n3 = (v: number) => String(+v.toFixed(3));
   const vals = [
-    botBoxPath(view.visor), botBoxPath(view.eyes[0]), botBoxPath(view.eyes[1]), n3(view.open),
+    '', botBoxPath(view.eyes[0]), botBoxPath(view.eyes[1]), n3(view.open),
     botSmilePath(view.smiles[0]), botSmilePath(view.smiles[1]), n3(view.smiles[0].w), n3(view.smiles[1].w), n3(view.smiles[0].o),
   ];
   const set = (i: number, el: Attr | undefined, name: string) => {
     if (el && f.last[i] !== vals[i]) el.setAttribute(name, vals[i]!);
   };
-  set(0, f.visor, 'd');
   set(1, f.eyes[0], 'd');
   set(2, f.eyes[1], 'd');
   if (f.last[3] !== vals[3]) for (const e of f.eyes) e.setAttribute('opacity', vals[3]!);
@@ -526,5 +530,13 @@ export function botFaceDraw(f: BotFaceNodes, view: BotFaceView): void {
   set(6, f.smiles[0], 'stroke-width');
   set(7, f.smiles[1], 'stroke-width');
   if (f.last[8] !== vals[8]) for (const s of f.smiles) s.setAttribute('opacity', vals[8]!);
+  if (f.rings?.length) {
+    const wide = (i: number) => n3(view.smiles[i]!.w + (f.ring ?? 0));
+    set(4, f.rings[0], 'd');
+    set(5, f.rings[1], 'd');
+    if (f.last[6] !== vals[6]) f.rings[0]?.setAttribute('stroke-width', wide(0));
+    if (f.last[7] !== vals[7]) f.rings[1]?.setAttribute('stroke-width', wide(1));
+    if (f.last[8] !== vals[8]) for (const r of f.rings) r.setAttribute('opacity', vals[8]!);
+  }
   f.last = vals;
 }
