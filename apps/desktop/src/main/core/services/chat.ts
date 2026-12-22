@@ -1413,6 +1413,8 @@ export class ChatService {
     const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}`;
     // macOS, Windows and Linux (computerUseSupported): elsewhere the bridge offers no computer tools
     const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
+    /** Quick turns (Settings › Computer use): a bot with computer use starts its chats at low effort, in fast mode */
+    const quick = computerUse && this.ctx.s.settings.get().computer.quick;
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
     const profileKey = createHash('sha256').update(`${computerUse}\n${scope}\n${renderAgentInstructions(bot, this.ctx.s.bots.instructionsOptions(bot))}`).digest('hex');
     // what the model's switches set in the agent's own settings (Claude Code's Thinking): it reads them when its
@@ -1479,8 +1481,8 @@ export class ChatService {
       modelId: isRetiredModel(thread.modelId) || !thread.modelId ? undefined : this.route(thread.providerId, thread.modelId),
       // a member answering a group that picks an effort for everyone starts on that one
       // on a backup model: the backup's own effort, and no fast mode
-      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.fallback ? thread.effortId : bot.effort),
-      fast: thread.fallback ? false : bot.fast,
+      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.fallback ? thread.effortId : quick ? 'low' : bot.effort),
+      fast: thread.fallback ? false : quick || bot.fast,
       ...(Object.keys(pickStart.settings).length ? { sessionSettings: pickStart.settings } : {}),
     };
     let info: SessionInfo | undefined;

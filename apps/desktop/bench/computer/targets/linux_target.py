@@ -77,7 +77,8 @@ if role == 'target':
     rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     for i in range(200):
         row = Gtk.Button(label=f'Row {i}')
-        row.connect('clicked', lambda _b, n=i: log('row', n=n))
+        # the row that was pressed shows: a bot can tell that its press did something
+        row.connect('clicked', lambda _b, n=i: (count.set_text(f'Pressed {clicks[0]}, last row pressed: Row {n}'), log('row', n=n)))
         rows.pack_start(row, False, False, 0)
     scroller.add(rows)
     # with how much of the list shows and how long it is: where a row is can be worked out from them

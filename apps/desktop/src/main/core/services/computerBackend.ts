@@ -24,7 +24,11 @@ export interface WindowGeometry {
 export interface ElementRow { index: number; token: string; role: string; label: string; value: string }
 /** A window's element list in parts (the `text` of a snapshot is made of them): what a later look is compared with. */
 export interface WindowList { title: string; app: string; rows: ElementRow[]; /** the text the window shows */ shown: string }
-export interface WindowSnapshot { shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList }
+export interface WindowSnapshot {
+  shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList;
+  /** the window has more elements than this snapshot lists (the read was cut short: at the number asked for, or by its time) */
+  capped?: boolean;
+}
 
 export interface ActOptions {
   /** the user taking over (no bot): whole-screen coordinates are allowed, and they do move the real pointer */
@@ -57,6 +61,11 @@ export interface ActOptions {
    * keep working beside them.
    */
   real?: boolean;
+  /**
+   * A wheel turn whose caller watches the window come to rest itself (a scroll to a row): where the pointer has to
+   * stay where the turn was sent for it to arrive whole (Linux), it stays until this settles, or the next input.
+   */
+  rested?: Promise<unknown>;
 }
 
 /** Sends input that needs the window in front without getting in the user's way (see ActOptions.borrow). */
@@ -76,9 +85,13 @@ export interface ComputerBackend {
   screenSize(): Promise<ScreenInfo>;
   /** Screenshot whose pixel space is the coordinate space for subsequent actions. */
   screenshot(o: { maxWidth: number; quality: number }): Promise<Shot>;
-  act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened }>;
+  /**
+   * `lines`: a scroll that went by other units than the wheel lines asked for (Windows: a list's own pages), as the
+   * lines of a wheel it came to.
+   */
+  act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened; lines?: number }>;
   /** App window snapshot for the agent: screenshot + element tokens (replaces that window's previous tokens). */
-  windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot>;
+  windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot>;
   /** Picture of an app window for the live view; leaves the agent's element tokens alone. */
   windowShot?(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }>;
   /** Bring an app window to the front (so the user can watch the bot work in it). */
@@ -91,12 +104,24 @@ export interface ComputerBackend {
    */
   visibleAt?(pid: number, windowId: number, pt?: { x: number; y: number }): Promise<boolean>;
   /**
+   * Windows: a page that is behind other windows keeps its list of elements as it was when it last showed, so what a
+   * wheel turn moved is in the list only once the window has shown again. This shows it for a moment, the way a wheel
+   * turn to it does (in background mode through `o.borrow`, which gives the user's window the front back). False:
+   * nothing was done (the window is in front, or the system's lists follow a covered window by themselves).
+   */
+  showAgain?(pid: number, windowId: number, o: ActOptions): Promise<boolean>;
+  /**
    * A step is starting: which window is in front is read again for it, not taken from the step or look before (the
    * user may have brought another window forward since, and real input goes to whatever is on top).
    */
   restacked?(): void;
   /** Note where the user is (pointer, app in front) before a borrowed step, to put them back after it. */
   userPlace?(): Promise<UserPlace>;
+  /**
+   * A window on screen by its name: its title, or its app's name (a bot names the window it was asked to work in,
+   * instead of listing the windows first). The frontmost of the best matches; undefined when none matches.
+   */
+  findWindow?(name: string): Promise<{ pid: number; windowId: number; app?: string; title?: string } | undefined>;
   /** The topmost window at a global screen point, named (teach mode says where a click landed). */
   windowAtPoint?(pt: { x: number; y: number }): Promise<{ app?: string; title?: string } | undefined>;
   /**
@@ -110,6 +135,12 @@ export interface ComputerBackend {
    * picture has changed.
    */
   glance?(o: { pid: number; windowId: number; maxWidth: number }): Promise<string>;
+  /**
+   * Is the window still as it was in this picture of it (taken at `maxWidth`), in the same place on the screen? One
+   * picture of the window, as a glance: whatever could have moved its elements (a scroll, a resize, a move, new
+   * content) shows in one or the other.
+   */
+  unchanged?(o: { pid: number; windowId: number; maxWidth: number; picture: string; bounds: { x: number; y: number; width: number; height: number } }): Promise<boolean>;
   /** Let go of any key or button still held down and stop input that is still going out (macOS: the native helper). */
   release?(): Promise<void>;
   shutdown(): Promise<void>;

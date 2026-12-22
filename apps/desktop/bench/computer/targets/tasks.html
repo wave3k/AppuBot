@@ -19,6 +19,16 @@
   #results button { align-self: stretch; text-align: left; }
   #files { width: 230px; flex: none; overflow-y: scroll; border-left: 1px solid #999; }
   #files button { display: block; width: 100%; height: 28px; box-sizing: border-box; font: inherit; text-align: left; margin: 0; }
+  /* the folder: a page of its own kind, shown in place of the rest for its task (see "folder" below) */
+  #folder { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #folder[hidden], #work[hidden] { display: none; }
+  #folder header { padding: 8px 16px; border-bottom: 1px solid #ccc; }
+  #folder h1 { margin: 0; font-size: 18px; }
+  #folder p { margin: 2px 0 0; color: #666; }
+  #cols, #rows button { display: grid; grid-template-columns: 1fr 120px 80px; gap: 12px; padding: 0 16px; align-items: center; }
+  #cols { height: 28px; flex: none; color: #666; border-bottom: 1px solid #ccc; }
+  #rows { flex: 1; min-height: 0; overflow-y: scroll; }
+  #rows button { width: 100%; height: 36px; box-sizing: border-box; border: 0; border-bottom: 1px solid #eee; background: #fff; font: inherit; text-align: left; margin: 0; }
 </style>
 </head>
 <body>
@@ -35,6 +45,13 @@
   </div>
   <div id="files"></div>
 </div>
+<!-- a folder of 400 files as file pages show one: a list in a box of its own under a heading, each row a file's name,
+     date and size (so a row's label is more than its name, and the list is longer than a look at the window lists) -->
+<div id="folder" hidden>
+  <header><h1>Reports</h1><p>Team files · 400 items</p><p id="opened" role="status"></p></header>
+  <div id="cols"><span>Name</span><span>Modified</span><span>Size</span></div>
+  <div id="rows"></div>
+</div>
 <script>
   const say = (ev, more = {}) => fetch('/ev', { method: 'POST', keepalive: true, body: JSON.stringify({ t: performance.timeOrigin + performance.now(), ev, ...more }) });
   const $ = (id) => document.getElementById(id);
@@ -43,10 +60,20 @@
   for (let i = 0; i < 150; i++) {
     const b = document.createElement('button');
     b.textContent = name(i);
-    b.addEventListener('click', (e) => say('open', { n: i, trusted: e.isTrusted }));
+    // what was opened shows, as it does in an app: a bot can tell that its click did something
+    b.addEventListener('click', (e) => { $('status').textContent = 'Opened ' + name(i); say('open', { n: i, trusted: e.isTrusted }); });
     files.append(b);
   }
   files.addEventListener('scroll', () => say('scroll', { pos: Math.round(files.scrollTop), view: files.clientHeight }));
+
+  const rows = $('rows');
+  for (let i = 0; i < 400; i++) {
+    const b = document.createElement('button');
+    for (const text of [name(i), 'Nov ' + (1 + ((i * 7) % 28)) + ', 2026', (120 + ((i * 53) % 880)) + ' KB']) b.append(Object.assign(document.createElement('span'), { textContent: text }));
+    b.addEventListener('click', (e) => { $('opened').textContent = 'Opened ' + name(i); say('opened', { n: i, trusted: e.isTrusted }); });
+    rows.append(b);
+  }
+  rows.addEventListener('scroll', () => say('rolled', { pos: Math.round(rows.scrollTop), view: rows.clientHeight }));
 
   // the form: saved a moment after Submit, as a page that asks its server is
   const SAVE_MS = 450;
@@ -69,7 +96,7 @@
       for (let n = 1; n <= 4; n++) {
         const b = document.createElement('button');
         b.textContent = 'Result ' + n + ' for ' + query;
-        b.addEventListener('click', (ev) => say('result', { n, query, trusted: ev.isTrusted }));
+        b.addEventListener('click', (ev) => { $('status').textContent = 'Opened ' + b.textContent; say('result', { n, query, trusted: ev.isTrusted }); });
         $('results').append(b);
       }
       say('results', { query });
@@ -77,7 +104,13 @@
   });
 
   new EventSource('/cmd').addEventListener('message', (m) => {
+    // the folder in place of the rest of the page, for the task that is about to start
+    if (m.data === 'folder') { $('work').hidden = true; $('folder').hidden = false; rows.scrollTop = 0; setTimeout(() => say('folder'), 30); return; }
     if (m.data !== 'reset') return;
+    $('folder').hidden = true;
+    $('work').hidden = false;
+    $('opened').textContent = '';
+    rows.scrollTop = 0;
     for (const id of ['name', 'email', 'city', 'search']) $(id).value = '';
     $('status').textContent = '';
     $('results').textContent = '';
@@ -86,7 +119,9 @@
     // after the scroll event of the scroll back up, if there was one
     setTimeout(() => say('reset'), 30);
   });
-  say('ready', { row: 28, view: files.clientHeight });
+  // whether the browser counts the page as shown: a page it counts as covered is not drawn
+  document.addEventListener('visibilitychange', () => say('vis', { state: document.visibilityState }));
+  say('ready', { row: 28, view: files.clientHeight, vis: document.visibilityState });
 </script>
 </body>
 </html>

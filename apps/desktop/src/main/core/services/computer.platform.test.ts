@@ -232,6 +232,32 @@ describe('Cua backend on Windows and Linux', () => {
     expect(isWeb(snap.geometry, { x: 50, y: 500 })).toBe(true);
   });
 
+  it("Linux: a wheel turn's pointer stays until the window has taken it in, and the picture it came to rest on is the step's", async () => {
+    // the window's picture: as the bot last saw it, as it is before the turn, then moving, then at rest
+    const pictures = ['before', 'moving', 'rest', 'rest'];
+    const state = (data: string): Res => ({ ...ok({ app_name: 'gtk', snapshot_id: 's1', window_bounds: { x: 0, y: 0, width: 1000, height: 800 }, screenshot_width: 1000, screenshot_height: 800, elements: [] }), images: [{ mimeType: 'image/png', dataBase64: data }] });
+    const { backend, calls } = fakeCua('linux', {
+      list_windows: () => ok({ windows: [win(42, 7, 50)] }),
+      get_cursor_position: () => ok({ x: 5, y: 6 }),
+      get_window_state: (args) => state(args.display_only ? pictures.shift() ?? 'rest' : 'looked'),
+    });
+    await backend.init();
+    await backend.windowSnapshot({ pid: 42, windowId: 7, maxElements: 50, maxWidth: 2048 });
+    calls.length = 0;
+    await backend.act({ type: 'scroll', pid: 42, windowId: 7, x: 10, y: 10, detail: JSON.stringify({ direction: 'down', amount: 50 }) }, { desktop: false, pt: { x: 10, y: 10 } });
+    const names = (): string[] => calls.filter((c) => c.name !== 'list_windows').map((c) => (c.name === 'get_window_state' ? 'picture' : c.name));
+    // the picture before the turn is taken before it goes out
+    expect(names().slice(0, 3)).toEqual(['get_cursor_position', 'picture', 'scroll']);
+    expect(names()).not.toContain('move_cursor');
+    expect(await backend.settle({ pid: 42, windowId: 7, capMs: 1000 })).toBe(true);
+    await new Promise((done) => setTimeout(done, 10));
+    expect(names()).toEqual(['get_cursor_position', 'picture', 'scroll', 'picture', 'picture', 'picture', 'move_cursor']);
+    expect(calls.at(-1)!.args).toMatchObject({ x: 5, y: 6, scope: 'desktop' });
+    const shot = await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
+    expect(shot.shot.data).toBe('rest');
+    expect(names()).toHaveLength(7);
+  });
+
   it('scrolls a page with foreground delivery, anything else in the background', async () => {
     const { backend, calls } = fakeCua('linux');
     await backend.init();

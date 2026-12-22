@@ -802,4 +802,7 @@ export default {
   'prefs.api.useHere.body': "Os bots deste servidor nos clientes MCP deste computador (Claude Code, Claude Desktop, Cursor…), via Tailscale. Cole a configuração nas configurações MCP deles.",
   'prefs.api.useHere.needsTailscale': "Ative abaixo o acesso pelo Tailscale para usar os bots deste servidor neste computador.",
   'prefs.api.useHere.copy': "Copiar a configuração",
+  "prefs.computer.quick": "Turnos rápidos",
+  "prefs.kw.quickTurns": "Turnos rápidos quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "Os bots pensam menos e usam o modo rápido quando o modelo tem.",
 } satisfies Translation<typeof en>;

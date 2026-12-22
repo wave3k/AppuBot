@@ -99,6 +99,71 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
   });
 
+  it('sends a wheel turn to a page a few lines at a time (a browser takes many at once as one page, now and then), and to an app at once', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 0;
+    d.routes.wheelGapMs = 0;
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 10 }) });
+    await d.routes.act(turn, { ...d.onScreen, web: true, pt: { x: 200, y: 250 } });
+    const sent = (): unknown[] => d.calls.filter((c) => c.name === 'scroll').map((c) => c.args.amount);
+    expect(sent()).toEqual([3, 3, 3, 1]);
+    // (one pointer for the whole turn: read before its first part, put back after its last)
+    expect(d.names().filter((n) => n !== 'scroll desktop')).toEqual(['get_cursor_position', 'move_cursor desktop']);
+    d.calls.length = 0;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(sent()).toEqual([10]);
+  });
+
+  it('puts the pointer back once the window has taken a wheel turn in, read from the window before the turn', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    let taken = (): void => undefined;
+    const stops: (() => boolean)[] = [];
+    (d.routes as unknown as { host: RouteHost }).host.turnWatch = async () => {
+      d.calls.push({ name: 'picture', args: {} });
+      return (stopped) => { stops.push(stopped); return new Promise<void>((done) => { taken = done; }); };
+    };
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop']);
+    await sleep(150);
+    expect(d.names()).toHaveLength(3);
+    taken();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+    // a turn that follows at once takes the pointer over: the watch before it stops, and only the newest one puts it back
+    d.calls.length = 0;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    const first = taken;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(stops.map((s) => s())).toEqual([true, true, false]);
+    first();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'picture', 'scroll desktop']);
+    taken();
+    await sleep(5);
+    expect(d.names().at(-1)).toBe('move_cursor desktop');
+    expect(d.calls.at(-1)!.args).toMatchObject({ x: 5, y: 6 });
+  });
+
+  it('leaves the pointer on the list until a caller that watches the window itself has seen it at rest', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    let watched = false;
+    (d.routes as unknown as { host: RouteHost }).host.turnWatch = async () => { watched = true; return () => Promise.resolve(); };
+    let rest = (): void => undefined;
+    const rested = new Promise<void>((done) => { rest = done; });
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) }), { ...d.onScreen, pt: { x: 200, y: 250 }, rested });
+    await sleep(120);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    expect(watched).toBe(false);
+    rest();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
+  });
+
   it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
     const d = desk({ front: true });
     d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
@@ -157,6 +222,35 @@ describe('a window in front (on-screen mode)', () => {
     d.calls.length = 0;
     expect(await d.routes.act(act({ type: 'key', key: 'tab' }), d.onScreen)).toBeUndefined();
     expect(d.calls).toEqual([]);
+  });
+
+  it('types where a click went after typing into another field by name: a page, or another field of an app', async () => {
+    const d = desk({ front: true });
+    const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };
+    const name: SeenElement = { token: 's1:5', role: 'entry', label: 'Name', box: { x: 100, y: 100, w: 200, h: 30 } };
+    const email: SeenElement = { token: 's1:6', role: 'entry', label: 'Email', box: { x: 100, y: 200, w: 200, h: 30 } };
+    d.routes.looked(KEY, [page, name, email]);
+    await d.routes.act(act({ type: 'type', element: 's1:5', text: 'Ada' }), d.onScreen);
+    expect(await d.routes.act(act({ type: 'click', ...at(email) }), { ...d.onScreen, web: true, pt: pt(email) })).toEqual({ text: 'Clicked.' });
+    d.calls.length = 0;
+    // the keyboard is in Email: the text is the backend's own real keystrokes, with no click back on Name
+    expect(await d.routes.act(act({ type: 'type', text: 'ada@example.com' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+
+    const other: SeenElement = { ...FIELD, token: 's1:3', label: 'City', box: { x: 40, y: 90, w: 200, h: 20 } };
+    const app = desk({ front: true });
+    app.routes.looked(KEY, [BUTTON, FIELD, other]);
+    await app.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), app.onScreen);
+    await app.routes.act(act({ type: 'click', ...at(other) }), { ...app.onScreen, pt: pt(other) });
+    app.calls.length = 0;
+    expect(await app.routes.act(act({ type: 'type', text: 'Pune' }), app.onScreen)).toBeUndefined();
+    expect(app.calls).toEqual([]);
+    // a click on a button beside the field leaves the field the bot's: its click comes back before the next key
+    await app.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), app.onScreen);
+    await app.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...app.onScreen, pt: pt(BUTTON) });
+    app.calls.length = 0;
+    expect(await app.routes.act(act({ type: 'key', key: 'enter' }), app.onScreen)).toEqual({ text: 'ok' });
+    expect(app.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
   });
 
   it('knows a page field it typed into has the keyboard: the keys that follow go out as they are', async () => {

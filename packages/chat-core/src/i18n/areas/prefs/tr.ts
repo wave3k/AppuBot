@@ -802,4 +802,7 @@ export default {
   'prefs.api.useHere.body': "Bu sunucunun botları, bu bilgisayarın MCP istemcilerinde (Claude Code, Claude Desktop, Cursor…), Tailscale üzerinden. Yapılandırmayı MCP ayarlarına yapıştır.",
   'prefs.api.useHere.needsTailscale': "Bu sunucunun botlarını bu bilgisayardan kullanmak için aşağıdan Tailscale erişimini aç.",
   'prefs.api.useHere.copy': "Yapılandırmayı kopyala",
+  "prefs.computer.quick": "Hızlı turlar",
+  "prefs.kw.quickTurns": "Hızlı turlar quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "Botlar daha az düşünür ve modelleri destekliyorsa hızlı modu kullanır.",
 } satisfies Translation<typeof en>;

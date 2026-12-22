@@ -1352,8 +1352,10 @@ export const SettingsSchema = z.object({
   //   that needs its window in front waits until they pause, then borrows the screen for a moment (off: the window
   //   comes forward so you can watch)
   // liveView: show the bot's screenshots live in this window while it uses the computer
+  // quick: bots with computer use start their chats at low reasoning effort and in fast mode (where their model has
+  //   them), so each turn answers sooner. Off by default
   // (frameQuality, maxFrameWidth and requireApprovalForFirstAction are unused now, kept so saved settings still parse)
-  computer: z.object({ enabled: z.boolean().default(true), liveView: z.boolean().default(true), agentCursor: z.boolean().default(true), background: z.boolean().default(false), frameQuality: z.number().min(0.2).max(1).default(0.6), maxFrameWidth: z.number().default(1280), requireApprovalForFirstAction: z.boolean().default(true), liveQuality: LiveQuality.default('auto') }).default({ enabled: true, liveView: true, agentCursor: true, background: false, frameQuality: 0.6, maxFrameWidth: 1280, requireApprovalForFirstAction: true, liveQuality: 'auto' }),
+  computer: z.object({ enabled: z.boolean().default(true), liveView: z.boolean().default(true), agentCursor: z.boolean().default(true), background: z.boolean().default(false), frameQuality: z.number().min(0.2).max(1).default(0.6), maxFrameWidth: z.number().default(1280), requireApprovalForFirstAction: z.boolean().default(true), liveQuality: LiveQuality.default('auto'), quick: z.boolean().default(false) }).default({ enabled: true, liveView: true, agentCursor: true, background: false, frameQuality: 0.6, maxFrameWidth: 1280, requireApprovalForFirstAction: true, liveQuality: 'auto', quick: false }),
   /** unused for now, like Bot.autoApprove: every permission the agent asks for waits for the user */
   approvals: z.object({ policy: z.enum(['ask', 'safe_auto', 'auto']).default('safe_auto'), fallback: z.enum(['deny', 'allow']).default('deny'), timeoutSec: z.number().default(600) }).default({ policy: 'safe_auto', fallback: 'deny', timeoutSec: 600 }),
   /** `digest`: one notification each morning with what the bots did and what waits on you (absent: off) */

@@ -8,8 +8,11 @@ import App from './App';
 import './index.css';
 import { markOnce } from './lib/perfMarks';
 import { applyLanguage, i18nReady } from './lib/i18n';
+import { watchWithin } from './lib/withinMarks';
 
 markOnce('appubot:bundle-evaluated');
+// rows and bars that show while a menu inside is open or a control inside has keyboard focus (lib/withinMarks.ts)
+watchWithin();
 
 // the menu bar's call window only: the main window never loads the call bar
 const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((m) => ({ default: m.VoiceBarApp })));

@@ -53,6 +53,9 @@ export function ComputerUseSection() {
             <Switch label={t('prefs.computer.cursor')} checked={c.agentCursor} disabled={!c.enabled} onChange={(agentCursor) => updateComputer(c, { agentCursor })} />
           </SettingRow>
         )}
+        <SettingRow title={t('prefs.computer.quick')} description={t('prefs.computer.quick.desc')}>
+          <Switch label={t('prefs.computer.quick')} checked={c.quick} disabled={!c.enabled} onChange={(quick) => updateComputer(c, { quick })} />
+        </SettingRow>
       </SettingsGroup>
 
       {/* both only show while something needs fixing: a missing permission (granted in About), or no backend */}

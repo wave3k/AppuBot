@@ -882,4 +882,7 @@ export const en = {
   'prefs.api.loadFailed': 'Couldn’t load the API settings',
   'prefs.kw.apiKeys': 'api key token script http curl automation integration',
   'prefs.kw.mcp': 'mcp server claude desktop cursor codex model context protocol tools',
+  "prefs.computer.quick": "Quick turns",
+  "prefs.kw.quickTurns": "quick turns effort fast mode speed thinking",
+  "prefs.computer.quick.desc": "Bots think less and use fast mode where their model has it.",
 } as const;

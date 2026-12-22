@@ -781,4 +781,7 @@ export default {
   'prefs.api.useHere.body': "このサーバーの bot を、このコンピュータの MCP クライアント（Claude Code、Claude Desktop、Cursor など）で Tailscale 経由で使えます。設定を各アプリの MCP 設定に貼り付けてください。",
   'prefs.api.useHere.needsTailscale': "このコンピュータからこのサーバーの bot を使うには、下で Tailscale 経由のアクセスをオンにしてください。",
   'prefs.api.useHere.copy': "設定をコピー",
+  "prefs.computer.quick": "クイックターン",
+  "prefs.kw.quickTurns": "クイックターン quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "ボットは考える量を減らし、モデルが対応していれば高速モードを使います。",
 } satisfies Translation<typeof en>;

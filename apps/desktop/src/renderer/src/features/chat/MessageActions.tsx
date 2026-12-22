@@ -17,7 +17,7 @@ import { getState, ui } from '../../lib/store';
 import { authorOf, replyTo } from './replyEvents';
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
-export const HOVER_ACTIONS = 'opacity-0 translate-y-1 scale-95 transition-[opacity,translate,scale] duration-200 ease-out group-hover/msg:opacity-100 group-hover/msg:translate-y-0 group-hover/msg:scale-100 focus-within:opacity-100 focus-within:translate-y-0 focus-within:scale-100 has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:translate-y-0 has-[[aria-expanded=true]]:scale-100 motion-reduce:translate-y-0 motion-reduce:scale-100';
+export const HOVER_ACTIONS = 'opacity-0 translate-y-1 scale-95 transition-[opacity,translate,scale] duration-200 ease-out group-hover/msg:opacity-100 group-hover/msg:translate-y-0 group-hover/msg:scale-100 focus-within:opacity-100 focus-within:translate-y-0 focus-within:scale-100 ab-within data-expanded:opacity-100 data-expanded:translate-y-0 data-expanded:scale-100 motion-reduce:translate-y-0 motion-reduce:scale-100';
 
 const fullTime = (t: number) =>
   new Date(t).toLocaleString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });

@@ -781,4 +781,7 @@ export default {
   'prefs.api.useHere.body': "Bot server ini di klien MCP komputer ini (Claude Code, Claude Desktop, Cursor…), lewat Tailscale. Tempel konfigurasinya di pengaturan MCP mereka.",
   'prefs.api.useHere.needsTailscale': "Aktifkan akses lewat Tailscale di bawah untuk memakai bot server ini dari komputer ini.",
   'prefs.api.useHere.copy': "Salin konfigurasi",
+  "prefs.computer.quick": "Giliran cepat",
+  "prefs.kw.quickTurns": "Giliran cepat quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "Bot berpikir lebih sedikit dan memakai mode cepat jika modelnya punya.",
 } satisfies Translation<typeof en>;

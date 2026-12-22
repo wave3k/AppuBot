@@ -781,4 +781,7 @@ export default {
   'prefs.api.useHere.body': "通过 Tailscale，在这台电脑的 MCP 客户端（Claude Code、Claude Desktop、Cursor…）中使用这台服务器的机器人。把配置粘贴到它们的 MCP 设置里。",
   'prefs.api.useHere.needsTailscale': "在下方开启 Tailscale 访问，即可在这台电脑上使用这台服务器的机器人。",
   'prefs.api.useHere.copy': "复制配置",
+  "prefs.computer.quick": "快速回合",
+  "prefs.kw.quickTurns": "快速回合 quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "机器人减少思考，并在模型支持时使用快速模式。",
 } satisfies Translation<typeof en>;

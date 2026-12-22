@@ -68,7 +68,7 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             press.frame = NSRect(x: 16, y: 38, width: 120, height: 30)
             content.addSubview(press)
             // the count shows: a window that reacts to a click changes, as real ones do
-            count.frame = NSRect(x: 150, y: 44, width: 160, height: 18)
+            count.frame = NSRect(x: 150, y: 44, width: 300, height: 18)
             content.addSubview(count)
             let rows = TopDown(frame: NSRect(x: 0, y: 0, width: width - 48, height: 200 * 28))
             for index in 0..<200 {
@@ -149,6 +149,19 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             scroller.contentView.scroll(to: .zero)
             scroller.reflectScrolledClipView(scroller.contentView)
             say("reset")
+        case "buttons":
+            // whether the window server holds the left button down (one a click left pressed stays so for every app)
+            say("buttons", ["hid": CGEventSource.buttonState(.hidSystemState, button: .left), "session": CGEventSource.buttonState(.combinedSessionState, button: .left), "pressed": NSEvent.pressedMouseButtons])
+        case "hid":
+            // a click as a mouse makes it, through the window server's own event stream: "hid X Y"
+            if words.count >= 3, let x = Double(words[1]), let y = Double(words[2]) {
+                let at = CGPoint(x: x, y: y)
+                for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+                    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+                    usleep(30_000)
+                }
+                say("hid")
+            }
         case "front":
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
@@ -169,6 +182,8 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     }
 
     @objc func rowPressed(_ sender: NSButton) {
+        // the row that was pressed shows: a bot can tell that its press did something
+        count.stringValue = "Pressed \(clicks), last row pressed: Row \(sender.tag)"
         say("row", ["n": sender.tag])
     }
 

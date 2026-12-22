@@ -1,0 +1,109 @@
+Windows: list_windows walks the window manager's own list of top-level windows (EnumWindows, then FindWindowEx for
+the immersive windows EnumWindows leaves out, kept while visible, titled, not minimized and not cloaked) instead of
+the UI Automation desktop, which waits on every app's accessibility provider (15-30 ms; up to its deadline when one
+hangs). The stacking order still comes from EnumWindows, and the extra windows are still appended after it. Cua 0.73
+lists windows the same way.
+
+diff --git a/libs/cua-driver/rust/crates/platform-windows/src/win32/windows.rs b/libs/cua-driver/rust/crates/platform-windows/src/win32/windows.rs
+index b13588d..da65f2e 100644
+--- a/libs/cua-driver/rust/crates/platform-windows/src/win32/windows.rs
++++ b/libs/cua-driver/rust/crates/platform-windows/src/win32/windows.rs
+@@ -21,10 +21,13 @@
+ 
+ use std::collections::HashSet;
+ use std::sync::Mutex;
++use windows::core::PCWSTR;
+ use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, TRUE};
+-use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
++use windows::Win32::Graphics::Dwm::{
++    DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
++};
+ use windows::Win32::UI::WindowsAndMessaging::{
+-    EnumChildWindows, EnumWindows, GetClassNameW, GetWindow, GetWindowRect, GetWindowTextLengthW,
++    EnumChildWindows, EnumWindows, FindWindowExW, GetClassNameW, GetWindow, GetWindowRect, GetWindowTextLengthW,
+     GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, GW_OWNER,
+ };
+ 
+@@ -56,31 +59,65 @@ struct EnumState {
+ /// EnumWindows already reported). The pid filter is applied to the merged
+ /// list.
+ pub fn list_windows(filter_pid: Option<u32>) -> Vec<WindowInfo> {
++    // EnumWindows first — canonical Win32 z-order. Then the top-level HWNDs
++    // it leaves out (immersive windows), from the window manager's own list
++    // rather than the UIA desktop: walking the UIA desktop costs 15-30 ms and
++    // waits on every app's provider; the Win32 walk takes a few milliseconds.
+     let win32_windows = list_windows_via_win32(None);
+-    let uia_windows = crate::uia::enumerate_top_level_windows();
++    let seen: HashSet<u64> = win32_windows.iter().map(|w| w.hwnd).collect();
++    let mut merged = win32_windows;
++    merged.extend(
++        top_level_handles()
++            .into_iter()
++            .filter(|hwnd| !seen.contains(hwnd))
++            .filter_map(immersive_window_info),
++    );
+ 
+-    let mut seen: HashSet<u64> = HashSet::with_capacity(uia_windows.len() + win32_windows.len());
+-    let mut merged: Vec<WindowInfo> = Vec::with_capacity(uia_windows.len() + win32_windows.len());
++    if let Some(fp) = filter_pid {
++        merged.retain(|w| w.pid == fp);
++    }
++    merged
++}
+ 
+-    // EnumWindows first — canonical Win32 z-order.
+-    for w in win32_windows {
+-        if seen.insert(w.hwnd) {
+-            merged.push(w);
++/// Every top-level HWND on this desktop, including the immersive windows
++/// `EnumWindows` leaves out.
++fn top_level_handles() -> Vec<u64> {
++    let mut handles = Vec::new();
++    let mut after = HWND::default();
++    while let Ok(next) =
++        unsafe { FindWindowExW(HWND::default(), after, PCWSTR::null(), PCWSTR::null()) }
++    {
++        if next.0.is_null() {
++            break;
+         }
++        handles.push(next.0 as u64);
++        after = next;
+     }
+-    // Then any UIA-only HWND that EnumWindows didn't surface (modern
+-    // containers, WebView2 hosts, etc.). These get appended (no claim on
+-    // z-order priority relative to the Win32 list).
+-    for w in uia_windows {
+-        if seen.insert(w.hwnd) {
+-            merged.push(w);
+-        }
++    handles
++}
++
++/// A window `EnumWindows` skipped, kept only while it is actually shown:
++/// visible, titled, not minimized and not cloaked.
++fn immersive_window_info(hwnd: u64) -> Option<WindowInfo> {
++    let native = HWND(hwnd as *mut _);
++    if unsafe { IsIconic(native) }.as_bool() || window_is_cloaked(native) {
++        return None;
+     }
++    window_info_by_handle(hwnd)
++}
+ 
+-    if let Some(fp) = filter_pid {
+-        merged.retain(|w| w.pid == fp);
++fn window_is_cloaked(hwnd: HWND) -> bool {
++    let mut cloaked = 0u32;
++    unsafe {
++        DwmGetWindowAttribute(
++            hwnd,
++            DWMWA_CLOAKED,
++            &mut cloaked as *mut u32 as *mut _,
++            std::mem::size_of::<u32>() as u32,
++        )
++        .is_err()
++            || cloaked != 0
+     }
+-    merged
+ }
+ 
+ /// Resolve one exact Win32 window without entering the global UIA tree.

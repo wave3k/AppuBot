@@ -886,4 +886,7 @@ export default {
   'prefs.api.useHere.body': "بوتات هذا الخادم في عملاء MCP على هذا الكمبيوتر (Claude Code وClaude Desktop وCursor…) عبر Tailscale. الصق الإعداد في إعدادات MCP لديها.",
   'prefs.api.useHere.needsTailscale': "فعّل الوصول عبر Tailscale أدناه لاستخدام بوتات هذا الخادم من هذا الكمبيوتر.",
   'prefs.api.useHere.copy': "نسخ الإعداد",
+  "prefs.computer.quick": "أدوار سريعة",
+  "prefs.kw.quickTurns": "أدوار سريعة quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "تفكر الروبوتات أقل وتستخدم الوضع السريع حيث يتوفر في نموذجها.",
 } satisfies Translation<typeof en>;

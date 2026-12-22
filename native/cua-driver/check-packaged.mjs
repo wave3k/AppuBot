@@ -44,7 +44,37 @@ const want = expect === 'source' ? builtLib : npmLib;
 if (!existsSync(want)) throw new Error('no ' + expect + ' library at ' + want);
 console.log('packaged ' + packaged + '\n  sha256 ' + sha(packaged));
 console.log(expect + ' ' + want + '\n  sha256 ' + sha(want));
-if (sha(packaged) !== sha(want)) throw new Error('the packaged library is not the ' + expect + ' one');
+// A signed Mac app's library carries the app's signature in place of the one the linker gave it (arm64), or of none
+// (x86-64). On macOS the two are compared on the code a signature covers: every byte before the signature, without the
+// signature's load command, with the size of the __LINKEDIT segment that holds the signature set to 0, and without the
+// zero bytes that pad the end.
+const signed = (file) => {
+  const b = readFileSync(file);
+  if (b.readUInt32LE(0) !== 0xfeedfacf) throw new Error(file + ' is not a thin 64-bit Mach-O library');
+  let end = b.length;
+  for (let i = 0, at = 32, n = b.readUInt32LE(16); i < n; i++) {
+    const cmd = b.readUInt32LE(at), size = b.readUInt32LE(at + 4);
+    if (cmd === 0x1d) {
+      end = b.readUInt32LE(at + 8);
+      b.fill(0, at, at + size);
+      b.writeUInt32LE(b.readUInt32LE(16) - 1, 16);
+      b.writeUInt32LE(b.readUInt32LE(20) - size, 20);
+    }
+    if (cmd === 0x19 && b.toString('latin1', at + 8, at + 24).replace(/\0+$/, '') === '__LINKEDIT') {
+      b.writeBigUInt64LE(0n, at + 32);
+      b.writeBigUInt64LE(0n, at + 48);
+    }
+    at += size;
+  }
+  while (end > 0 && b[end - 1] === 0) end--;
+  return createHash('sha256').update(b.subarray(0, end)).digest('hex');
+};
+if (sha(packaged) !== sha(want)) {
+  if (process.platform !== 'darwin') throw new Error('the packaged library is not the ' + expect + ' one');
+  const [a, b] = [signed(packaged), signed(want)];
+  console.log('what the signatures cover: packaged ' + a + ', ' + expect + ' ' + b);
+  if (a !== b) throw new Error('the packaged library is not the ' + expect + ' one');
+}
 if (expect === 'source' && sha(builtLib) === sha(npmLib)) throw new Error('the source build is byte-identical to the npm library');
 
 // the packaged Electron executable

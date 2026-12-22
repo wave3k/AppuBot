@@ -781,4 +781,7 @@ export default {
   'prefs.api.useHere.body': "บอทของเซิร์ฟเวอร์นี้ในไคลเอนต์ MCP ของเครื่องนี้ (Claude Code, Claude Desktop, Cursor…) ผ่าน Tailscale วางการตั้งค่าในหน้าตั้งค่า MCP ของแอปนั้น",
   'prefs.api.useHere.needsTailscale': "เปิดการเข้าถึงผ่าน Tailscale ด้านล่าง เพื่อใช้บอทของเซิร์ฟเวอร์นี้จากเครื่องนี้",
   'prefs.api.useHere.copy': "คัดลอกการตั้งค่า",
+  "prefs.computer.quick": "เทิร์นด่วน",
+  "prefs.kw.quickTurns": "เทิร์นด่วน quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "บอตคิดน้อยลงและใช้โหมดเร็วเมื่อโมเดลรองรับ",
 } satisfies Translation<typeof en>;

@@ -802,4 +802,7 @@ export default {
   'prefs.api.useHere.body': "इस सर्वर के बॉट इस कंप्यूटर के MCP क्लाइंट में (Claude Code, Claude Desktop, Cursor…), Tailscale के ज़रिए। कॉन्फ़िग उनकी MCP सेटिंग में पेस्ट करें।",
   'prefs.api.useHere.needsTailscale': "इस कंप्यूटर से इस सर्वर के बॉट उपयोग करने के लिए नीचे Tailscale पहुँच चालू करें।",
   'prefs.api.useHere.copy': "कॉन्फ़िग कॉपी करें",
+  "prefs.computer.quick": "तेज़ बारी",
+  "prefs.kw.quickTurns": "तेज़ बारी quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "बॉट कम सोचते हैं और जहाँ उनके मॉडल में हो, तेज़ मोड इस्तेमाल करते हैं।",
 } satisfies Translation<typeof en>;

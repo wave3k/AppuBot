@@ -16,7 +16,7 @@ const model = at >= 0 ? args[at + 1] : process.env.ANTHROPIC_MODEL ?? 'claude-so
 const files = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
 const key = process.env.ANTHROPIC_API_KEY;
 if (!files.length || !key) { console.error('usage: ANTHROPIC_API_KEY=... tokens.mjs <transcripts.json> [...] [--model id]'); process.exit(1); }
-const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch', looks: 'one call per action, looking again after each scroll' };
 
 async function count(content) {
   for (let attempt = 0; ; attempt++) {

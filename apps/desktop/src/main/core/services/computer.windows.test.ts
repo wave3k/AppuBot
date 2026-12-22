@@ -104,9 +104,10 @@ describe('what a look at a window stands for (Windows)', () => {
 
   it('turns a wheel scroll of some lines into pages of the list under the point, at least one and never more than a wheel would', () => {
     const w = looked();
-    expect(w.scrollAt({ x: 100, y: 150 }, 5)).toEqual({ token: 's1:1', pages: 2 });
-    expect(w.scrollAt({ x: 100, y: 150 }, 1)).toEqual({ token: 's1:1', pages: 1 });
-    expect(w.scrollAt({ x: 100, y: 150 }, 50)).toEqual({ token: 's1:1', pages: 21 });
+    // (and how many lines of a wheel those pages come to: a page is the list's height, 292 here)
+    expect(w.scrollAt({ x: 100, y: 150 }, 5)).toEqual({ token: 's1:1', pages: 2, moved: (2 * 292) / 120 });
+    expect(w.scrollAt({ x: 100, y: 150 }, 1)).toEqual({ token: 's1:1', pages: 1, moved: 292 / 120 });
+    expect(w.scrollAt({ x: 100, y: 150 }, 50)).toEqual({ token: 's1:1', pages: 21, moved: (21 * 292) / 120 });
     expect(w.scrollAt({ x: 20, y: 70 }, 5)).toBeUndefined();
   });
 
@@ -204,9 +205,9 @@ describe('a step right after a look goes to the element under its point (Windows
 describe('scrolling on Windows', () => {
   it("scrolls the list under the point through its own element, by pages, and keeps doing so scroll after scroll", async () => {
     const { backend, sent } = await windows(NATIVE);
-    expect(await backend.act(scroll(124, 239), { desktop: false })).toEqual({ text: 'Scrolled down 2 pages.' });
+    expect(await backend.act(scroll(124, 239), { desktop: false })).toEqual({ text: 'Scrolled down 2 pages.', lines: (2 * 292) / 120 });
     await backend.windowShot({ ...AT, maxWidth: 2048 });
-    expect(await backend.act(scroll(124, 239, 1), { desktop: false })).toEqual({ text: 'Scrolled down 1 page.' });
+    expect(await backend.act(scroll(124, 239, 1), { desktop: false })).toEqual({ text: 'Scrolled down 1 page.', lines: 292 / 120 });
     expect(sent('scroll').map((c) => c.args)).toEqual([
       { element_token: 's1:1', direction: 'down', amount: 2, by: 'page', delivery_mode: 'background' },
       { element_token: 's1:1', direction: 'down', amount: 1, by: 'page', delivery_mode: 'background' },

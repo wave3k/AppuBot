@@ -31,9 +31,21 @@ export const newView = (): WindowView => ({ rows: null, tokens: new Map(), shown
 const line = (r: { id: string; role: string; label: string; value: string }): string =>
   `[${r.id}] ${r.role.replace(/^AX/, '')}${r.label ? ` "${truncate(r.label, 80)}"` : ''}${r.value ? ` = "${truncate(r.value, 60)}"` : ''}`;
 
-/** The whole list, as a first look gives it: each row under the number the driver gave it. */
-export function listText(list: WindowList): string {
-  return list.rows.map((r) => line({ ...r, id: String(r.index) })).join('\n');
+/** containers a window is built of, which a bot never aims at when they have no name of their own */
+const HOLDERS = new Set(['panel', 'section', 'filler', 'landmark', 'grouping', 'generic', 'redundant object', 'group', 'unknown', 'layout area', 'split group', 'pane', 'custom', 'div', 'form']);
+
+/** A row that only holds others: a container with no name (or only the marks a page puts for what it holds) and no value. */
+export function bareHolder(r: { role: string; label: string; value: string }): boolean {
+  const role = r.role.replace(/^AX/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return HOLDERS.has(role) && !r.label.replace(/[\ufffc\s]/g, '') && !r.value.trim();
+}
+
+/**
+ * The whole list, as a first look gives it: each row under the number the driver gave it, the containers with no
+ * name of their own left out (`all` keeps them).
+ */
+export function listText(list: WindowList, all = false): string {
+  return list.rows.filter((r) => all || !bareHolder(r)).map((r) => line({ ...r, id: String(r.index) })).join('\n');
 }
 
 /** Rows that can't be told apart by what the bot reads of them (same role and label), in the walk's order. */
@@ -93,19 +105,19 @@ export function readChanges(view: WindowView, list: WindowList): string[] | null
       same.forEach((r, i) => {
         const row = { ...r, id: known[i]!.id };
         rows.push(row);
-        if (r.value !== known[i]!.value) changed.push(`~ ${line(row)}`);
+        if (r.value !== known[i]!.value && !bareHolder(row)) changed.push(`~ ${line(row)}`);
       });
       continue;
     }
     for (const r of same) {
       const row = { ...r, id: String(next++) };
       rows.push(row);
-      added.push(`+ ${line(row)}`);
+      if (!bareHolder(row)) added.push(`+ ${line(row)}`);
     }
   }
   for (const [key, known] of before) {
     if (now.get(key)?.length === known.length) continue;
-    for (const r of known) gone.push(`- ${line(r)}`);
+    for (const r of known) if (!bareHolder(r)) gone.push(`- ${line(r)}`);
   }
   const lines = [...added, ...changed, ...gone];
   if (lines.length > Math.max(20, list.rows.length / 2)) return null;
@@ -120,6 +132,17 @@ export function readChanges(view: WindowView, list: WindowList): string[] | null
 }
 
 /** Does the window show this text anywhere (an element's label or value, or its static text)? Case aside. */
+/** What a window shows in its element list, to tell whether it changed: its rows and its text, not their numbers. */
+export function listShows(list: WindowList): string {
+  return list.rows.map((r) => `${r.role}\t${r.label}\t${r.value}`).join('\n') + '\n' + list.shown;
+}
+
+/** The window's list is still exactly as the bot last read it: every row, and the text it shows. */
+export function asRead(view: WindowView, list: WindowList): boolean {
+  const rows = view.rows;
+  return !!rows && rows.length === list.rows.length && list.shown === view.shown && list.rows.every((r, i) => r.role === rows[i]!.role && r.label === rows[i]!.label && r.value === rows[i]!.value);
+}
+
 export function showsText(list: WindowList, text: string): boolean {
   const want = text.trim().toLowerCase();
   if (!want) return false;

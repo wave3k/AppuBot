@@ -781,4 +781,7 @@ export default {
   'prefs.api.useHere.body': "Bot của máy chủ này trong các ứng dụng MCP trên máy này (Claude Code, Claude Desktop, Cursor…), qua Tailscale. Dán cấu hình vào phần cài đặt MCP của chúng.",
   'prefs.api.useHere.needsTailscale': "Bật truy cập qua Tailscale bên dưới để dùng bot của máy chủ này từ máy này.",
   'prefs.api.useHere.copy': "Sao chép cấu hình",
+  "prefs.computer.quick": "Lượt nhanh",
+  "prefs.kw.quickTurns": "Lượt nhanh quick turns effort fast mode speed",
+  "prefs.computer.quick.desc": "Bot suy nghĩ ít hơn và dùng chế độ nhanh khi mô hình có.",
 } satisfies Translation<typeof en>;

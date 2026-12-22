@@ -125,12 +125,15 @@ export class WindowsWindow {
   /**
    * The scrolling area a point is in (the innermost one), and how many of its pages make up a wheel scroll of
    * `lines`: UI Automation scrolls an area by whole pages, never past what a wheel turn of that many lines would.
+   * `moved`: how many lines of a wheel those pages come to (a page is the area's height).
    */
-  scrollAt(px: { x: number; y: number }, lines: number): { token: string; pages: number } | undefined {
+  scrollAt(px: { x: number; y: number }, lines: number): { token: string; pages: number; moved: number } | undefined {
     if (!this.scrollFresh) return undefined;
     const area = this.at(px).find((e) => e.actions.includes('scroll'));
     if (!area || area.web) return undefined;
-    return { token: area.token, pages: Math.max(1, Math.min(lines, Math.round((lines * LINE_PX) / Math.max(1, area.height)))) };
+    const height = Math.max(1, area.height);
+    const pages = Math.max(1, Math.min(lines, Math.round((lines * LINE_PX) / height)));
+    return { token: area.token, pages, moved: (pages * height) / LINE_PX };
   }
 }
 

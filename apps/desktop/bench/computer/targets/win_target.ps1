@@ -127,7 +127,7 @@ if ($Role -eq 'target') {
   $count = New-Object System.Windows.Forms.Label
   $count.Text = 'Pressed 0'
   $count.Location = New-Object System.Drawing.Point(150, 45)
-  $count.Size = New-Object System.Drawing.Size(160, 18)
+  $count.Size = New-Object System.Drawing.Size(300, 18)
   $form.Controls.Add($count)
   $press.Add_Click({ $script:clicks++; $count.Text = "Pressed $($script:clicks)"; Say 'click' @{ n = $script:clicks } })
   $form.Controls.Add($press)
@@ -147,7 +147,8 @@ if ($Role -eq 'target') {
     $row.Location = New-Object System.Drawing.Point(8, ($i * 28))
     $row.Size = New-Object System.Drawing.Size(200, 26)
     $row.Tag = $i
-    $row.Add_Click({ param($sender, $e) Say 'row' @{ n = $sender.Tag } })
+    # the row that was pressed shows: a bot can tell that its press did something
+    $row.Add_Click({ param($sender, $e) $count.Text = "Pressed $($script:clicks), last row pressed: Row $($sender.Tag)"; Say 'row' @{ n = $sender.Tag } })
     $rows.Controls.Add($row)
   }
   $form.Controls.Add($rows)

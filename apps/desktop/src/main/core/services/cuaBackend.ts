@@ -4,7 +4,7 @@ import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
-import { LinuxRoutes, frontPastPanels } from './cuaLinux';
+import { LinuxRoutes, WHEEL_REST_MS, frontPastPanels } from './cuaLinux';
 import { MacRoutes } from './cuaMac';
 import { listText } from './computerView';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
@@ -20,6 +20,8 @@ interface CuaWindowState {
   window_bounds?: { x: number; y: number; width: number; height: number };
   screenshot_width?: number; screenshot_height?: number;
   elements?: CuaElement[];
+  /** the walk stopped before the window's last element: at `max_elements` nodes, or when its time ran out */
+  truncated?: boolean;
 }
 
 /**
@@ -157,7 +159,11 @@ export function isWeb(g: WindowGeometry | undefined, px?: { x: number; y: number
 }
 
 /** Is this element on the window's picture (not a closed menu's item, which has no place on screen)? */
-const inPicture = (g: WindowGeometry, px: { x: number; y: number }) => px.x >= 0 && px.y >= 0 && px.x <= g.shotWidth && px.y <= g.shotHeight;
+/**
+ * On the window's picture, inside its edge: an app lists a row that is out of sight where its list or window ends
+ * (macOS puts it on the picture's corner), and an element with no place at the origin. Neither can be pointed at.
+ */
+const inPicture = (g: WindowGeometry, px: { x: number; y: number }) => px.x > 0.5 && px.y > 0.5 && px.x < g.shotWidth - 0.5 && px.y < g.shotHeight - 0.5;
 const norm = (s: string) => s.replace(/[\u200e\u200f]/g, '').trim().toLowerCase();
 
 /**
@@ -175,6 +181,49 @@ export function findLabel(g: WindowGeometry, label: string, os = 'darwin'): { to
   return hit ? { token: hit[0], px: hit[1].px } : null;
 }
 
+/** A label's last number, and the text around it: the rows of one numbered list have the same text ("Row 150", "report-137.pdf"). */
+export const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
+
+/**
+ * The number a label has where `like` has its last one, when it starts the way `like` does: the rows of a numbered
+ * list, whose labels may go on after the name ("report-136.pdf Nov 3, 2026 801 KB" beside "report-137.pdf").
+ */
+export const numberedLike = (like: string): ((label: string) => number | undefined) | undefined => {
+  const k = numbered(like);
+  if (!k) return undefined;
+  const [before, after] = k.around.split('\u0000') as [string, string];
+  return (label) => {
+    if (!label.startsWith(before)) return undefined;
+    const digits = /^\d+/.exec(label.slice(before.length))?.[0];
+    return digits && label.slice(before.length + digits.length).startsWith(after) ? Number(digits) : undefined;
+  };
+};
+
+/**
+ * A window whose app lists nothing of what it shows: the window itself is its only element, or it has none. On Linux
+ * that is a browser that was already running when accessibility was first switched on (it looks at the switch only
+ * as it starts), and any app that gives assistive tools no tree. Nothing in it can be found by label or number.
+ */
+export const listsNothing = (g: WindowGeometry): boolean => g.elements.size <= 1;
+
+/** What a bot is told about such a window, in place of a hunt for a label that cannot be there. */
+export const NOTHING_LISTED = 'This window lists nothing of what it shows, so nothing in it can be found by label or element number. Go by its picture: aim with x/y pixels of it, scroll and look, and use keys (the app\'s own find brings a word into view).';
+
+/**
+ * Whether a label that is not on a window's picture is known to be further along something that scrolls: the app
+ * lists an element with it out of sight, or (unless `listed` only) it is one of a numbered run whose other numbers
+ * are in the window.
+ */
+export function labelBeyond(g: WindowGeometry, label: string, listed = false): boolean {
+  const want = norm(label);
+  if (!want) return false;
+  const labels = [...g.elements.values()].flatMap((e) => (e.label ? [{ label: norm(e.label), seen: inPicture(g, e.px) }] : []));
+  if (labels.some((e) => !e.seen && e.label === want)) return true;
+  const k = numbered(want);
+  const like = numberedLike(want);
+  return !listed && !!k && !!like && labels.some((e) => { const n = like(e.label); return n !== undefined && n !== k.n; });
+}
+
 /** Labels to suggest when one wasn't found. */
 export function someLabels(g: WindowGeometry, label: string): string {
   const want = norm(label);
@@ -183,9 +232,23 @@ export function someLabels(g: WindowGeometry, label: string): string {
   return [...near, ...labels.filter((l) => !near.includes(l))].slice(0, 25).map((l) => `"${truncate(l, 40)}"`).join(', ');
 }
 
-interface CuaWindowInfo { pid?: number; window_id?: number; layer?: number; z_index?: number | null; is_on_screen?: boolean; title?: string; bounds?: { x: number; y: number; width: number; height: number } }
+interface CuaWindowInfo { pid?: number; window_id?: number; layer?: number; z_index?: number | null; is_on_screen?: boolean; title?: string; app_name?: string; owner_name?: string; bundle_id?: string; bounds?: { x: number; y: number; width: number; height: number } }
 interface CuaToolResult { text: string; images: { mimeType: string; dataBase64: string }[]; isError: boolean; structuredJson?: string; errorCode?: string }
 interface CuaDriverLike { callTool(name: string, args: string): Promise<CuaToolResult>; shutdown(): Promise<void> }
+
+/**
+ * The window a name means: its whole title, else its app's whole name, else a title or app name that has the name in
+ * it (on Windows and Linux an app is named by its process, "google-chrome", "msedge.exe": the name is also matched
+ * with spaces and dashes alike and without ".exe"). Among equals, the frontmost.
+ */
+export function pickWindow<T extends { title?: string; app?: string; z_index?: number | null }>(windows: T[], name: string): T | undefined {
+  const norm = (s: string | undefined): string => (s ?? '').toLowerCase().replace(/\.exe$/, '').replace(/[\s_-]+/g, ' ').trim();
+  const n = norm(name);
+  if (!n) return undefined;
+  const front = [...windows].sort((a, b) => (b.z_index ?? 0) - (a.z_index ?? 0));
+  return front.find((w) => norm(w.title) === n) ?? front.find((w) => norm(w.app) === n)
+    ?? front.find((w) => norm(w.title).includes(n)) ?? front.find((w) => norm(w.app).includes(n));
+}
 
 /** Input that changes what a window shows (Windows: it ends what the bot's last look at the window stands for). */
 const WINDOW_INPUT = new Set<ComputerAction['type']>(['click', 'double_click', 'right_click', 'drag', 'type', 'key', 'hotkey', 'scroll']);
@@ -233,6 +296,8 @@ export class CuaBackend implements ComputerBackend {
     restorePointer?: boolean;
     /** the OS (default: this one) */
     os?: string;
+    /** each driver call as it ends: its name and how long it took (ms) */
+    onCall?: (name: string, ms: number) => void;
   }) {
     this.os = opts.os ?? process.platform;
     // X11 only: on Wayland (where the pointer can't be put back either) Cua's own ladder stays
@@ -250,6 +315,7 @@ export class CuaBackend implements ComputerBackend {
         return b && last.width && last.height ? { x: b.x + (px.x * b.width) / last.width, y: b.y + (px.y * b.height) / last.height } : null;
       },
       typeAll: (text, at) => this.typeAll(text, at),
+      turnWatch: (pid, windowId) => this.turnWatch(pid, windowId),
       log: opts.log,
     }) : null;
     this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, shows: (pid, windowId, pt) => this.visibleAt(pid, windowId, pt), log: opts.log }) : null;
@@ -266,6 +332,8 @@ export class CuaBackend implements ComputerBackend {
 
   /** Linux: the newest picture of each window that went to the bot, and the one a wait for it to settle ended on (Windows keeps them in its WindowsWindow) */
   private readonly pictured = new Map<string, { picture?: { data: string; maxWidth: number }; settled?: { at: number; maxWidth: number; shot: unknown } }>();
+  /** Linux: a real wheel turn's watch for its window to take it in (see turnWatch), until the next input to that window */
+  private readonly turning = new Map<string, Promise<unknown>>();
 
   /** where each window was and how big its picture was at Cua's last look (stream frames reuse it: see windowShot) */
   private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number; /** the long edge that picture was asked for at most */ cap?: number }>();
@@ -295,7 +363,12 @@ export class CuaBackend implements ComputerBackend {
     if (this.os !== 'darwin' && Date.now() - this.lastCall > 60_000) await this.hideCuaCursor();
     this.lastCall = Date.now();
     const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-    const r = await this.driver.callTool(name, JSON.stringify(clean));
+    const t = performance.now();
+    const r = await this.driver.callTool(name, JSON.stringify(clean)).finally(() => {
+      const ms = performance.now() - t;
+      this.opts.onCall?.(name, ms);
+      this.opts.log.debug(`cua ${name}${clean.include_accessibility_tree === false ? ' (picture only)' : ''} ${Math.round(ms)} ms`);
+    });
     if (r.isError) throw Object.assign(new Error(r.text || `${name} failed`), { code: r.errorCode });
     return r;
   }
@@ -409,6 +482,15 @@ export class CuaBackend implements ComputerBackend {
     this.listed = null;
   }
 
+  async findWindow(name: string): Promise<{ pid: number; windowId: number; app?: string; title?: string } | undefined> {
+    const r = await this.call('list_windows', { on_screen_only: true });
+    const windows = (this.structured<{ windows?: CuaWindowInfo[] }>(r)?.windows ?? [])
+      .filter((w) => w.pid !== undefined && w.window_id !== undefined && (w.layer ?? 0) === 0 && w.is_on_screen !== false && (w.bounds?.width ?? 0) > 1 && (w.bounds?.height ?? 0) > 1)
+      .filter((w) => !(w.pid === process.pid && w.title === AGENT_CURSOR_TITLE));
+    const hit = pickWindow(windows.map((w) => ({ ...w, app: w.app_name ?? w.owner_name ?? w.bundle_id })), name);
+    return hit ? { pid: hit.pid!, windowId: hit.window_id!, ...(hit.app ? { app: hit.app } : {}), ...(hit.title ? { title: hit.title } : {}) } : undefined;
+  }
+
   async isFront(pid: number, windowId: number): Promise<boolean> {
     // macOS: the app itself says (see MacRoutes.isFront); the window list only where the helper can't
     const front = await this.mac?.isFront(pid, windowId);
@@ -435,8 +517,7 @@ export class CuaBackend implements ComputerBackend {
   async windowAtPoint(pt: { x: number; y: number }): Promise<{ app?: string; title?: string } | undefined> {
     const w = await this.windowAt(pt).catch(() => undefined);
     if (!w) return undefined;
-    const named = w as CuaWindowInfo & { app_name?: string; owner_name?: string; bundle_id?: string };
-    const app = named.app_name ?? named.owner_name ?? named.bundle_id;
+    const app = w.app_name ?? w.owner_name ?? w.bundle_id;
     return { ...(app ? { app } : {}), ...(w.title ? { title: w.title } : {}) };
   }
 
@@ -511,6 +592,15 @@ export class CuaBackend implements ComputerBackend {
     this.listed = null;
     this.onScreen = null;
     await sleep(WAKE_MS);
+  }
+
+  async showAgain(pid: number, windowId: number, o: ActOptions): Promise<boolean> {
+    if (this.os !== 'win32') return false;
+    this.restacked();
+    if (await this.isFront(pid, windowId)) return false;
+    // (as long in front as a wheel turn leaves it: the page's list was current right after one)
+    await this.inFront(o, async () => { await this.forward(pid, windowId); await sleep(WAKE_MS); });
+    return true;
   }
 
   /** Windows: the window on top in a list read within the last quarter second, if there is one. */
@@ -719,10 +809,10 @@ export class CuaBackend implements ComputerBackend {
    * The picture is part of every walk, also one whose picture the bot is not sent: Cua places a step's x/y in the
    * picture of its newest walk of the window, and refuses them after a walk without one.
    */
-  async windowSnapshot(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot> {
+  async windowSnapshot(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot> {
     const key = `${o.pid}:${o.windowId}`;
     // full_output: Cua 0.35+ returns only the markdown tree otherwise, without the elements we place and aim by
-    const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, max_elements: o.maxElements, max_image_dimension: o.maxWidth, full_output: true });
+    const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, max_elements: o.maxElements, max_image_dimension: o.maxWidth, full_output: true, ...(o.timeoutMs ? { timeout_ms: o.timeoutMs } : {}) });
     const st = this.structured<CuaWindowState>(r) ?? {};
     const img = r.images[0];
     if (!img) throw new Error(this.os === 'darwin' ? 'get_window_state returned no screenshot (is the window minimised or on another Space?)' : noWindowPicture(this.os, r.text));
@@ -749,6 +839,9 @@ export class CuaBackend implements ComputerBackend {
       shot: { data: img.dataBase64, mimeType: img.mimeType || 'image/png', width: geometry.shotWidth, height: geometry.shotHeight },
       geometry,
       text: clampText(`${head}\n${snap}${listed || st.tree_markdown || r.text || ''}${said ? `\nText shown: ${said}` : ''}`),
+      // (the driver says when its walk stopped short. It counts every node it walks, so a list that was cut short
+      // has fewer elements than were asked for)
+      capped: st.truncated === true || (st.elements ?? []).length >= o.maxElements,
       // a walk that gave no elements (only Cua's own tree as text) has no list to compare a later one with
       ...(listed ? { list } : {}),
     };
@@ -808,6 +901,12 @@ export class CuaBackend implements ComputerBackend {
     return (await this.pictureOf(o)).shot.data;
   }
 
+  async unchanged(o: { pid: number; windowId: number; maxWidth: number; picture: string; bounds: { x: number; y: number; width: number; height: number } }): Promise<boolean> {
+    const { shot, target } = await this.pictureOf(o);
+    const b = target.bounds;
+    return shot.data === o.picture && !!b && b.x === o.bounds.x && b.y === o.bounds.y && b.width === o.bounds.width && b.height === o.bounds.height;
+  }
+
   private async pictureOf(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }> {
     const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, include_accessibility_tree: false, display_only: true, max_image_dimension: o.maxWidth });
     const st = this.structured<CuaWindowState>(r) ?? {};
@@ -832,8 +931,18 @@ export class CuaBackend implements ComputerBackend {
    */
   async settle(o: { pid: number; windowId: number; capMs: number }): Promise<boolean> {
     if (this.os === 'darwin') return (await this.mac?.settle(o)) ?? false;
-    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(`${o.pid}:${o.windowId}`) : undefined;
+    const key = `${o.pid}:${o.windowId}`;
+    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(key) : undefined;
     if (!win?.picture) return false;
+    // a wheel turn's own watch already waits for the window to come to rest (its picture is the step's)
+    const turn = this.turning.get(key);
+    if (turn) {
+      win.settled = undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([turn, new Promise<void>((done) => { timer = setTimeout(done, o.capMs); })]).finally(() => clearTimeout(timer));
+      if (this.turning.get(key) === turn) this.turning.delete(key);
+      return true;
+    }
     const { data, maxWidth } = win.picture;
     win.settled = undefined;
     const done = await watchSettle({ before: data, ms: o.capMs, sleep, shoot: async () => { const p = await this.pictureOf({ ...o, maxWidth }); return { data: p.shot.data, p }; } });
@@ -841,12 +950,33 @@ export class CuaBackend implements ComputerBackend {
     return true;
   }
 
+  /**
+   * Linux, before a real wheel turn (see RouteHost.turnWatch): the window's picture now, at the size of the bot's
+   * newest one, and the watch that ends when the window has taken the turn in: its picture changed from that one and
+   * then stayed the same (see watchSettle), at most WHEEL_REST_MS. The picture it ends on is the step's picture.
+   */
+  private async turnWatch(pid: number, windowId: number): Promise<((stopped: () => boolean) => Promise<unknown>) | undefined> {
+    const key = `${pid}:${windowId}`;
+    const win = this.pictured.get(key);
+    if (!win?.picture) return undefined;
+    const { maxWidth } = win.picture;
+    const shoot = async (): Promise<{ data: string; p: { shot: Shot; target: ComputerTarget } }> => { const p = await this.pictureOf({ pid, windowId, maxWidth }); return { data: p.shot.data, p }; };
+    const before = (await shoot()).data;
+    return (stopped) => {
+      const watch = watchSettle({ before, ms: WHEEL_REST_MS, sleep, shoot: () => (stopped() ? Promise.reject(new Error('the pointer was taken over')) : shoot()) })
+        // (no input went to the window since: the picture is still its newest)
+        .then((done) => { if (done && this.turning.get(key) === watch) win.settled = { at: Date.now(), maxWidth, shot: done.p }; });
+      this.turning.set(key, watch);
+      return watch;
+    };
+  }
+
   private async pidForApp(name: string): Promise<number | undefined> {
     const s = this.structured<{ apps?: { name?: string; pid?: number; running?: boolean; bundle_id?: string }[] }>(await this.call('list_apps'));
     return findRunningApp(s?.apps ?? [], name, this.os)?.pid || undefined;
   }
 
-  async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened }> {
+  async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened; lines?: number }> {
     const d = parseDetail(a.detail);
     const out = (r: CuaToolResult) => ({ text: clampText(r.text || r.structuredJson || '') });
     // say plainly how a click went out, so the bot knows what to check
@@ -866,6 +996,8 @@ export class CuaBackend implements ComputerBackend {
       return onWindow ? { ...where, delivery_mode: bg ? 'background' : 'foreground' } : where;
     };
     if (this.linux && onWindow) {
+      // input to the window: a wheel turn's watch before it says nothing of the window after it
+      if (a.pid !== undefined && a.windowId !== undefined) this.turning.delete(`${a.pid}:${a.windowId}`);
       const done = await this.linux.act(a, o);
       if (done) return done;
     }
@@ -952,10 +1084,10 @@ export class CuaBackend implements ComputerBackend {
           const turn = { direction: (d.direction as string) ?? 'down', amount: Number(d.amount ?? 5) || 5 };
           // the list's own scroll through UI Automation, by whole pages: no pointer, no focus
           if (quick?.scroll) {
-            const { token, pages } = quick.scroll;
+            const { token, pages, moved } = quick.scroll;
             try {
               await this.call('scroll', { element_token: token, direction: turn.direction, amount: pages, by: 'page', delivery_mode: 'background' });
-              return { text: `Scrolled ${turn.direction} ${pages} page${pages === 1 ? '' : 's'}.` };
+              return { text: `Scrolled ${turn.direction} ${pages} page${pages === 1 ? '' : 's'}.`, lines: moved };
             } catch (e) {
               win?.stale();
               if (!staleToken(e)) throw e;

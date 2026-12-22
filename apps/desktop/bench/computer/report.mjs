@@ -7,7 +7,7 @@
  * Whole tasks get a line per way of going about them, and one that compares the quickest way there was before with
  * the quickest there is after. A task's time from start to end is its time in tools plus the model's time for every
  * tool call; the model's is not measured here, so that column is worked out, for a model that takes --turn seconds a
- * call (default 3).
+ * call (default 3). Tasks a real model played (run.mts --model) have their own tables, with the model's time measured.
  */
 import { readFileSync } from 'node:fs';
 
@@ -17,7 +17,7 @@ const TURN = at >= 0 ? Number(args[at + 1]) : 3;
 const files = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
 if (!files.length) { console.error('usage: report.mjs <results.json> [<after.json>] [--turn seconds]'); process.exit(1); }
 const [a, b] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
-const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch', looks: 'one call per action, looking again after each scroll' };
 const pc = (x, n) => (n ? Math.round((100 * x) / n) + '%' : '-');
 const times = (x, y) => (x && y ? ' (' + (x / y).toFixed(1) + 'x)' : '');
 const secs = (ms) => (ms / 1000).toFixed(1) + ' s';
@@ -87,4 +87,30 @@ if (tasks(a).length || (b && tasks(b).length)) {
   }
   const errors = (b ? [['before', a], ['after', b]] : [['', a]]).flatMap(([name, r]) => [...r.rows.map((x) => ({ ...x, what: x.action })), ...tasks(r).map((x) => ({ ...x, what: x.task + ' (' + (WAYS[x.way] ?? x.way) + ')' }))].filter((x) => x.errors?.length).map((x) => [name, x.target, x.mode, x.what, pc(x.failed, x.n), x.errors.join(' / ').replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, 300)]));
   if (errors.length) { console.log('### What failed\n'); table(['', 'target', 'mode', 'what', 'failed', 'why'], errors); }
+}
+
+/* ---- whole tasks, played by a real model ---- */
+const played = (r) => r?.model?.rows ?? [];
+if (played(a).length || played(b).length) {
+  const of = b && played(b).length ? b : a;
+  console.log('### Whole tasks, played by a real model (' + of.model.id + ', ' + of.model.turnLimit + ' requests at most)\n');
+  const A = new Map(played(a).map((t) => [taskKey(t), t]));
+  const two = !!b && played(a).length > 0 && played(b).length > 0;
+  const rows = two ? played(b) : played(of);
+  /** one number alone, or before → after */
+  const cell = (t, f) => { const x = two ? A.get(taskKey(t)) : undefined; return x ? f(x) + ' → ' + f(t) : String(f(t)); };
+  const used = (t) => Object.entries(t.tools).sort((x, y) => y[1] - x[1]).map(([name, k]) => name.replace('computer_', '') + ' ' + k).join(', ');
+  table(['target', 'mode', 'task', 'model requests', 'tool calls', 'start to the model\'s last word', 'start to done', 'in the model', 'in tools', 'tokens read', 'tokens written', 'failed'], rows.map((t) => [
+    t.target, t.mode, t.task,
+    cell(t, (x) => x.requests + (x.requestsMost > x.requests ? ' (up to ' + x.requestsMost + ')' : '')), cell(t, (x) => x.toolCalls),
+    cell(t, (x) => secs(x.wallMs.median)), cell(t, (x) => (x.doneMs ? secs(x.doneMs) : '-')), cell(t, (x) => secs(x.modelMs)), cell(t, (x) => secs(x.toolMs)),
+    cell(t, (x) => x.read), cell(t, (x) => x.wrote), cell(t, (x) => pc(x.failed, x.n)),
+  ]));
+  console.log('### What the model chose\n');
+  table(['target', 'mode', 'task', 'runs with a batch', 'steps a batch', 'runs that waited in a batch (wait_for)', 'runs that scrolled to a row in a batch (scroll_to)', 'tool calls a run, by tool'], rows.map((t) => [
+    t.target, t.mode, t.task, cell(t, (x) => pc(x.batched, x.n)), cell(t, (x) => x.stepsPerBatch), cell(t, (x) => pc(x.waited, x.n)), cell(t, (x) => pc(x.scrolledTo, x.n)),
+    two && A.get(taskKey(t)) ? used(A.get(taskKey(t))) + ' → ' + used(t) : used(t),
+  ]));
+  const bad = (two ? [['before', a], ['after', b]] : [['', of]]).flatMap(([name, r]) => played(r).filter((t) => t.errors?.length).map((t) => [name, t.target, t.mode, t.task, pc(t.failed, t.n), t.errors.join(' / ').replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, 300)]));
+  if (bad.length) { console.log('### What failed with the model\n'); table(['', 'target', 'mode', 'task', 'failed', 'why'], bad); }
 }

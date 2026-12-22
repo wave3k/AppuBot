@@ -47,7 +47,9 @@
     // after the scroll event of the scroll back up, if there was one
     setTimeout(() => say('reset'), 30);
   });
-  say('ready');
+  // whether the browser counts the page as shown: a page it counts as covered is not drawn
+  document.addEventListener('visibilitychange', () => say('vis', { state: document.visibilityState }));
+  say('ready', { vis: document.visibilityState });
 </script>
 </body>
 </html>

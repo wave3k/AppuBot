@@ -19,7 +19,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=$(mkdir -p "${1:-$here/.build/out}" && cd "${1:-$here/.build/out}" && pwd)
 src=$here/.build/cua
 
-case "$(uname -s)-$(uname -m)" in
+machine=$(uname -m)
+# Git for Windows' shell runs as x64 on Windows on Arm too: there the arch is the one Node (and so the app) runs as
+case "$(uname -s)" in MINGW* | MSYS*) [ "$(node -p process.arch 2>/dev/null)" = arm64 ] && machine=aarch64 ;; esac
+case "$(uname -s)-$machine" in
   Linux-x86_64) triple=linux-x64-gnu; target=x86_64-unknown-linux-gnu; lib=libcua_driver_sdk.so ;;
   Linux-aarch64) triple=linux-arm64-gnu; target=aarch64-unknown-linux-gnu; lib=libcua_driver_sdk.so ;;
   Darwin-arm64) triple=darwin-arm64; target=aarch64-apple-darwin; lib=libcua_driver_sdk.dylib ;;
