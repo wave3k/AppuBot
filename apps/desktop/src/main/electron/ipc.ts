@@ -291,7 +291,8 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
     swept.set(computer, Date.now());
     files.sweep(Date.now(), copyBytes(capMb()), undefined, computer);
   };
-  ipcMain.handle('appubot:remoteFile', async (_e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string }) => {
+  ipcMain.handle('appubot:remoteFile', async (e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string }) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing files to a page that is not AppuBot’s own');
     const ref = req?.ref as RemoteFileRef;
     switch (req?.op) {
       case 'cached': return files.cached(ref);

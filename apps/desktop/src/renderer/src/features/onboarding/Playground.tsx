@@ -194,7 +194,7 @@ export function Playground({ onGrab }: {
         if (!el || o + BODY > s.length) return;
         const off = w.offs[i] ?? { x: 0, y: 0 };
         el.style.opacity = '1';
-        el.style.zIndex = s[o + HELD] ? '20' : '1';
+        el.style.zIndex = s[o + HELD] ? '20' : '0';
         el.style.transform = `translate3d(${s[o + X]! - off.x}px, ${s[o + Y]! - off.y}px, 0) rotate(${s[o + LEAN]!}deg)`;
       });
     };

@@ -42,7 +42,8 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
     });
 
   const last = timeAgo(r.lastRunAt, now);
-  const lastLabel = last ? (last === 'now' ? t('routines.row.justNow') : /^\d+[mhd]$/.test(last) ? t('routines.row.ago', { time: last }) : last) : t('routines.row.never');
+  // a time under a week old reads « 3h ago »; older ones are a date (the units are translated, so ask by age, not by shape)
+  const lastLabel = !last ? t('routines.row.never') : last === t('shared.time.now') ? t('routines.row.justNow') : now - r.lastRunAt! < 6.5 * 86_400_000 ? t('routines.row.ago', { time: last }) : last;
 
   return (
     <div className={cn('group/row flex items-start gap-2.5 rounded-row px-2 py-2', ROW_HOVER)}>

@@ -147,7 +147,7 @@ interface ThreadRun {
    */
   needsInstructions?: { changed: boolean };
   /** a hidden turn is running (AppuBot asking what to remember): its reply collects here and nothing reaches the chat */
-  hidden?: { text: string; part: number; /** the bot reacted back during it (the `react` tool) */ reacted?: boolean; /** the latest text part alone (a proactive wake's message: not what it said along the way) */ last?: string; /** a proactive wake the bot ended with `stay_quiet` */ quiet?: boolean; quietReason?: string; /** AppuBot's tools went missing during it */ toolsLost?: boolean };
+  hidden?: { text: string; part: number; /** the bot reacted back during it (the `react` tool) */ reacted?: boolean; /** the latest text part alone (a proactive wake's message: not what it said along the way) */ last?: string; /** a proactive wake the bot ended with `stay_quiet` */ quiet?: boolean; quietReason?: string; /** AppuBot's tools went missing during it */ toolsLost?: boolean; /** a proactive wake: it may look and prepare (wakeRules.ts) */ wake?: boolean };
   /** turns with a user message answered since the session started or last said what to remember */
   userTurns: number;
   /** the user left this thread while it was busy: ask what to remember once it is idle */
@@ -251,6 +251,8 @@ const BRIDGE_GRACE_MS = 60_000;
 const IDLE_RESTART_MS = 45 * 60_000;
 /** …unless its tools bridge is still linked: then only this much idle (far past any eviction) restarts it */
 const IDLE_RESTART_LINKED_MS = 8 * 3600_000;
+/** an agent other than Claude Code idle this long is closed: it holds a few hundred MB, and resumes at the next message */
+const IDLE_CLOSE_MS = 2 * 3600_000;
 /** a bridge that went away may come back on its own this soon (its link to AppuBot dropped a moment) */
 const BRIDGE_REJOIN_MS = 15_000;
 /** how often idle agents are looked at for a bridge that went away (`watchBridges`) */
@@ -342,7 +344,7 @@ export class ChatService {
   private bridgeWatch: ReturnType<typeof setInterval> | null = null;
 
   constructor(private ctx: CoreCtx) {
-    this.bridgeWatch = setInterval(() => this.watchBridges(), BRIDGE_WATCH_MS);
+    this.bridgeWatch = setInterval(() => { this.closeIdleAgents(); this.watchBridges(); }, BRIDGE_WATCH_MS);
     this.bridgeWatch.unref?.();
     this.sentIds = new SentIds(join(systemDirOf(ctx.paths), 'sent-ids.json'), ctx.log);
     this.backups = new Backups(ctx);
@@ -415,6 +417,9 @@ export class ChatService {
   }
   /** The thread's agent is in a hidden turn (AppuBot asking what to remember): nothing of it may reach the chat. */
   isHiddenTurn(threadId: string): boolean { return !!this.runs.get(threadId)?.hidden; }
+
+  /** The hidden turn is a proactive wake, which has tools (wakeRules.ts). */
+  isWakeTurn(threadId: string): boolean { return !!this.runs.get(threadId)?.hidden?.wake; }
   currentAgentMessage(threadId: string): Message | undefined { return this.runs.get(threadId)?.agentMsg; }
 
   /* ------------------------------------------------------------------ send */
@@ -1461,6 +1466,8 @@ export class ChatService {
       botName: bot.name,
       computerUse,
       apps,
+      // (the instructions say so too: switching it restarts the agent)
+      proactive: !!bot.proactive?.on,
       connectors: !!connectorsKey,
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
@@ -1731,6 +1738,23 @@ export class ChatService {
       const thread = this.ctx.s.threads.get(run.threadId);
       const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
       if (thread && bot) void this.ensureSession(run, thread, bot).catch((e) => this.ctx.log.info(`restarting ${bot.name}'s agent failed`, errMsg(e)));
+    }
+  }
+
+  /**
+   * Lets go of the agents left idle `IDLE_CLOSE_MS`. Not Claude Code's: the shells it runs in the background live in
+   * its process.
+   */
+  closeIdleAgents(now = Date.now()): void {
+    if (this.closing) return;
+    for (const run of this.runs.values()) {
+      const sid = run.sessionId;
+      if (!sid || run.inflight || run.queue.length || run.opening || run.leaving || run.hidden) continue;
+      if (now - (run.usedAt ?? run.openedAt ?? now) < IDLE_CLOSE_MS) continue;
+      const info = this.ctx.runtime.getSession(sid);
+      if (!info || info.providerId.startsWith('claude-code')) continue;
+      this.dropSession(run);
+      void this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
     }
   }
 
@@ -2206,7 +2230,7 @@ export class ChatService {
     if (run.inflight || run.queue.length || this.closing) return null;
     this.markMemoryTurns(thread);
     run.inflight = true;
-    run.hidden = { text: '', part: -1 };
+    run.hidden = { text: '', part: -1, wake: true };
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), timeoutMs);
     let failed: string | undefined;
     try {
@@ -2362,6 +2386,15 @@ export class ChatService {
     await Promise.all(busy.map((id) => this.cancel(id).catch((e) => this.ctx.log.warn(`cancelling ${id} failed`, errMsg(e)))));
   }
 
+  /** A turn still waiting in the queue ends before it starts. False: it is not waiting. */
+  dropQueued(threadId: string, agentMessageId: string): boolean {
+    const run = this.runs.get(threadId);
+    const i = run?.queue.findIndex((j) => j.agentMessageId === agentMessageId) ?? -1;
+    if (!run || i < 0) return false;
+    this.endQueued(threadId, run.queue.splice(i, 1)[0]!);
+    return true;
+  }
+
   /**
    * Stop (`chat.cancel`): the running turn ends, and every turn waiting behind it with it. `keepQueued`: only the
    * running turn ends, so a message waiting behind it is read now ("Stop and read now"); nothing happens when none waits.
@@ -2377,20 +2410,23 @@ export class ChatService {
     this.ctx.s.agentBridge.stopDelegated(threadId);
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };
-    for (const job of run.queue.splice(0)) {
-      const now = Date.now();
-      const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason: 'cancelled', via: job.via, createdAt: now, updatedAt: now };
-      this.ctx.s.threads.addMessage(msg);
-      this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason: 'cancelled' });
-      // a queued turn someone waits on (a group's, a bot's message) ends here too
-      this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
-    }
+    for (const job of run.queue.splice(0)) this.endQueued(threadId, job);
     if (!run.inflight) return { ok: true };
     run.cancelled = true;
     for (const [id, p] of this.pending) if (p.req.threadId === threadId) this.resolvePermission(id, null, 'cancelled');
     this.ctx.s.agentBridge.cancelQuestions(threadId);
     if (run.sessionId) await this.ctx.runtime.cancel(run.sessionId).catch((e) => this.ctx.log.warn('runtime.cancel failed', errMsg(e)));
     return { ok: true };
+  }
+
+  /** the message of a turn that never ran, ended as cancelled */
+  private endQueued(threadId: string, job: Job): void {
+    const now = Date.now();
+    const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason: 'cancelled', via: job.via, createdAt: now, updatedAt: now };
+    this.ctx.s.threads.addMessage(msg);
+    this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason: 'cancelled' });
+    // a queued turn someone waits on (a group's, a bot's message) ends here too
+    this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
   }
 
   /** End the running turn (the queue stays and runs next). */
@@ -2610,8 +2646,11 @@ export class ChatService {
       this.ctx.log.warn(`permission request for unknown session ${ask.sessionId}; rejecting`);
       return Promise.resolve(pickReject(ask.options) ?? null);
     }
-    // a hidden turn was told to use no tools: refused without asking anyone (it never grants anything)
-    if (this.runs.get(thread.id)?.hidden) return Promise.resolve(pickReject(ask.options) ?? null);
+    // a proactive wake's AppuBot tools run: what each may do then is the gateway's to say (wakeRules.ts)
+    const hidden = this.runs.get(thread.id)?.hidden;
+    if (hidden?.wake && !ask.question && (isOwnTool(ask.bridgeTool ?? ask.title) || actsInAccounts(ask.bridgeTool ?? ask.title))) return Promise.resolve(pickAllowOnce(ask.options) ?? null);
+    // any other hidden turn was told to use no tools: refused without asking anyone (it never grants anything)
+    if (hidden) return Promise.resolve(pickReject(ask.options) ?? null);
     // a question in a permission request (Antigravity's): asked as one, never answered for the user
     if (ask.question) return this.askAsQuestion(thread, ask);
     // AppuBot's own tools (asking, reacting, memory, bots) need no approval, nor a new bot's setup (policy.ts)

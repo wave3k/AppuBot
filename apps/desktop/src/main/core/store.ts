@@ -8,7 +8,7 @@
  * immutable chunk (threads/<id>.archive/<n>.json, listed in `archive` with its time range), read back lazily and
  * only for the pages that need it (`page`). Files from older versions simply have no archive yet.
  */
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
@@ -99,6 +99,8 @@ export class JsonFile<T> {
   constructor(
     public readonly path: string, defaults: () => T, private debounceMs = 150, private log: Logger = silentLogger,
     normalize?: (raw: unknown) => T, private mode?: number,
+    /** no indentation: a file rewritten often and read by the app only */
+    private compact = false,
   ) {
     let v: T | undefined;
     try {
@@ -127,7 +129,7 @@ export class JsonFile<T> {
   }
   private writeNow(): void {
     try {
-      writeFileAtomic(this.path, JSON.stringify(this.value, null, 2), this.mode);
+      writeFileAtomic(this.path, JSON.stringify(this.value, null, this.compact ? 0 : 2), this.mode);
       if (this.failing) this.log.info(`store: ${this.path} written again`);
       this.failing = false;
     } catch (e) {
@@ -280,31 +282,42 @@ export class ThreadStore {
     this.dir = join(dataDir, 'threads');
     mkdirSync(this.dir, { recursive: true });
     const indexPath = join(dataDir, 'threads.json');
-    const hadIndex = existsSync(indexPath);
-    this.index = new JsonFile<Thread[]>(indexPath, () => [], 150, log);
+    // every chat's status and title, hundreds of KB, written whole: at most once a second (a chat the index misses
+    // after a crash is put back from its own file)
+    this.index = new JsonFile<Thread[]>(indexPath, () => [], 1000, log, undefined, undefined, true);
     for (const t of this.index.get()) {
       const p = ThreadSchema.safeParse(t);
       if (p.success) this.byId.set(p.data.id, withOfferedModes(p.data));
     }
-    if (!hadIndex) this.rebuildIndex();
-    this.sweepOrphans();
+    this.adoptUnlisted();
   }
 
   /**
-   * Thread files (and archives) the index doesn't know — a deletion interrupted between removing them and
-   * persisting the index — are removed, so a deleted chat's messages don't linger on disk forever.
+   * Thread files the index doesn't list go back into it: no index yet, one that couldn't be read (set aside, and
+   * this one starts empty), an entry a newer version wrote, or a crash before the index landed. Nothing is ever removed
+   * here — `delete` takes a chat's files away before its index entry, so an unlisted file is never a deleted chat.
+   * One that can't be read or understood stays where it is, for a later version or a person.
    */
-  private sweepOrphans(): void {
+  private adoptUnlisted(): void {
     let names: string[];
     try { names = readdirSync(this.dir); } catch { return; }
+    let adopted = 0;
     for (const n of names) {
-      const id = n.endsWith('.json') ? n.slice(0, -5) : n.endsWith('.archive') ? n.slice(0, -8) : undefined;
-      if (!id || this.byId.has(id)) continue;
+      if (!n.endsWith('.json')) continue;
+      const id = n.slice(0, -5);
+      if (this.byId.has(id)) continue;
+      let thread: Thread | undefined;
       try {
-        rmSync(join(this.dir, n), { recursive: true, force: true });
-        this.log.info(`store: removed orphaned thread file ${n} (not in the index)`);
-      } catch { /* in use */ }
+        const p = ThreadSchema.safeParse(readJson<ThreadFile>(join(this.dir, n))?.thread);
+        if (p.success && p.data.id === id) thread = p.data;
+      } catch { /* logged below */ }
+      if (!thread) { this.log.warn(`store: thread file ${n} is not in the index and could not be read; left as it is`); continue; }
+      this.byId.set(id, withOfferedModes(thread));
+      adopted++;
     }
+    if (!adopted) return;
+    this.log.info(`store: put ${adopted} chat(s) missing from the index back into it`);
+    this.persistIndex();
   }
 
   /** a file that couldn't be read is set aside (never overwritten by the next save), its place logged */
@@ -313,18 +326,6 @@ export class ThreadStore {
       renameSync(path, `${path}.corrupt-${Date.now()}`);
       this.log.error(`store: ${path} could not be read; set aside as ${path}.corrupt-* (kept for recovery)`);
     } catch { /* gone or locked: nothing to preserve */ }
-  }
-
-  private rebuildIndex(): void {
-    for (const f of readdirSync(this.dir)) {
-      if (!f.endsWith('.json')) continue;
-      try {
-        const tf = readJson<ThreadFile>(join(this.dir, f));
-        const p = ThreadSchema.safeParse(tf?.thread);
-        if (p.success) this.byId.set(p.data.id, withOfferedModes(p.data));
-      } catch { /* ignore */ }
-    }
-    this.persistIndex();
   }
 
   private persistIndex(): void { this.index.set([...this.byId.values()]); }
@@ -376,6 +377,8 @@ export class ThreadStore {
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
       const messages = parseMessages(tf.messages);
+      // messages this version can't read (written by a newer one) are lost at the next save: the file is kept first
+      if (Array.isArray(tf.messages) && messages.length < tf.messages.length) this.keepCopy(id);
       const kept = withoutMemoryLines(messages);
       // pictures older versions kept in the thread go to files once (`offloadToolImages`)
       let offloaded = false;
@@ -388,6 +391,14 @@ export class ThreadStore {
       this.quarantine(join(this.dir, `${id}.json`));
       return [];
     }
+  }
+
+  private keepCopy(id: string): void {
+    const to = join(this.dir, `${id}.json.unread-${Date.now()}`);
+    try {
+      copyFileSync(join(this.dir, `${id}.json`), to);
+      this.log.warn(`store: thread ${id} holds messages this version can't read; a copy is kept as ${to}`);
+    } catch (e) { this.log.warn(`store: keeping a copy of thread ${id} failed`, String(e)); }
   }
 
   private archiveDir(id: string): string { return join(this.dir, `${id}.archive`); }
@@ -540,10 +551,12 @@ export class ThreadStore {
     if (retry) clearTimeout(retry);
     this.retryTimers.delete(id);
     this.writeFailing.delete(id);
-    // the files go first (a crash before the index lands leaves at most a phantom index entry, swept at
-    // startup if it ever strands files — never the deleted messages themselves left behind)
+    // the files go first: a crash before the index lands leaves at most an empty chat in it, never the deleted
+    // messages on disk (which `adoptUnlisted` would bring back)
     rmSync(join(this.dir, `${id}.json`), { force: true });
     rmSync(this.archiveDir(id), { recursive: true, force: true });
+    // the copies set aside too: a deleted chat leaves nothing
+    for (const f of readdirSync(this.dir)) if (f.startsWith(`${id}.json.`)) rmSync(join(this.dir, f), { force: true });
     this.byId.delete(id);
     this.messages.delete(id);
     this.refs.delete(id);

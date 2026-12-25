@@ -29,6 +29,7 @@ import { TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANSFER_VAULT_TITLE } from '
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
 import { t, tn, useT } from '../../lib/i18n';
+import { getLocale } from '@appubot/chat-core';
 
 const isOld = (e: unknown): boolean => /unknown[_ ]method/i.test(errorMessage(e));
 const needsUpdateHere = (): string => t('transfer.needsRestart');
@@ -331,7 +332,7 @@ export function MacFilesGroup() {
       {error ? <Note tone="warn">{error}</Note> : null}
       {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.files.checking')}</div>) : (
         <>
-          <SettingRow title={tr('transfer.files.allow', { mac: macName })} description={on ? tr('transfer.files.on', { read: link?.lastUsedAt ? tr('transfer.files.lastRead', { when: new Date(link.lastUsedAt).toLocaleString() }) : tr('transfer.files.nothingRead'), saved: link?.lastSavedAt ? ` ${tr('transfer.files.lastSaved', { name: link.lastSavedName ?? tr('transfer.files.aFile'), when: new Date(link.lastSavedAt).toLocaleString() })}` : '' }) : tr('transfer.files.off')}>
+          <SettingRow title={tr('transfer.files.allow', { mac: macName })} description={on ? tr('transfer.files.on', { read: link?.lastUsedAt ? tr('transfer.files.lastRead', { when: new Date(link.lastUsedAt).toLocaleString(getLocale()) }) : tr('transfer.files.nothingRead'), saved: link?.lastSavedAt ? ` ${tr('transfer.files.lastSaved', { name: link.lastSavedName ?? tr('transfer.files.aFile'), when: new Date(link.lastSavedAt).toLocaleString(getLocale()) })}` : '' }) : tr('transfer.files.off')}>
             <Switch checked={on} disabled={busy} onChange={(v) => void (v ? turnOn() : turnOff())} label={tr('transfer.files.allow', { mac: macName })} />
           </SettingRow>
           {mac.folders.length ? mac.folders.map((f) => (
@@ -358,7 +359,7 @@ export function MacFilesGroup() {
           {checked ? <Note tone={checked.ok ? 'ok' : 'warn'}>{checked.text}</Note> : null}
           {others.map((l) => (
             <div key={l.id} className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
-              <span className="min-w-0 text-ui text-muted">{tr('transfer.files.alsoLent', { name: l.name, date: new Date(l.createdAt).toLocaleDateString() })}</span>
+              <span className="min-w-0 text-ui text-muted">{tr('transfer.files.alsoLent', { name: l.name, date: new Date(l.createdAt).toLocaleDateString(getLocale()) })}</span>
               <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>{tr('transfer.files.remove')}</Button>
             </div>
           ))}

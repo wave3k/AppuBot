@@ -249,7 +249,7 @@ export function PlanningView() {
 
 function Chip({ bot, label, time, faded }: { bot: Bot | undefined; label: string; time: string; faded?: boolean }) {
   return (
-    <span className={cn('flex min-w-0 items-center gap-1.5 rounded-[7px] px-1.5 py-[3px] text-[11.5px] leading-tight', faded && 'opacity-55')} style={{ background: `color-mix(in srgb, ${bot?.color ?? 'var(--ab-fg)'} 16%, transparent)` }}>
+    <span title={`${time} ${label}`} className={cn('flex min-w-0 items-center gap-1.5 rounded-[7px] px-1.5 py-[3px] text-[11.5px] leading-tight', faded && 'opacity-55')} style={{ background: `color-mix(in srgb, ${bot?.color ?? 'var(--ab-fg)'} 16%, transparent)` }}>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: bot?.color ?? 'var(--ab-fg)' }} />
       <span className="shrink-0 font-semibold text-fg-2 tabular-nums">{time}</span>
       <span className="min-w-0 truncate text-fg">{label}</span>
@@ -281,7 +281,7 @@ function DayCell({ day, runs, bots, today, past, outside, picked, tall, i, onPic
         'focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
       )}
     >
-      <span className={cn('grid size-7 place-items-center rounded-full text-ui font-semibold tabular-nums transition-transform group-hover/day:scale-110', today ? 'ab-pop-up bg-[var(--ab-primary)] text-white' : past ? 'text-muted' : 'text-fg-2')}>
+      <span className={cn('grid size-7 place-items-center rounded-full text-ui font-semibold tabular-nums transition-transform group-hover/day:scale-110', today ? 'ab-pop-up bg-[var(--ab-primary)] text-[var(--ab-primary-fg)]' : past ? 'text-muted' : 'text-fg-2')}>
         {new Date(day).getDate()}
       </span>
       {all.slice(0, max).map((c) => <Chip key={c.key} bot={c.bot} label={c.label} time={c.time} faded={past && !today} />)}

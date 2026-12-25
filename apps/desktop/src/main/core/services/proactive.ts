@@ -17,7 +17,10 @@ import { isQuietReply, renderProactivePrompt, splitProactiveReply } from '@appub
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, isPersonMessage, notFound, RpcError } from '../util';
+import { isReadTool } from './wakeRules';
 import { t } from '../i18n';
+
+export { isReadTool };
 
 const FILE = 'proactive.json';
 /** how often the computer looks for a bot to wake */
@@ -32,6 +35,8 @@ const LIMIT_PERCENT = 80;
 const UNANSWERED_MAX = 2;
 /** …and how long it waits (unless the person reads its chat or writes) before it may try once more */
 const UNANSWERED_RETRY_MS = 36 * 3600_000;
+/** looking around by itself never waits longer than this, however often it found nothing */
+const EXPLORE_MAX_MS = 48 * 3600_000;
 /** the days the person's hours are learned from when there is no count yet, and how fast older days fade */
 const HOURS_LOOKBACK_DAYS = 28;
 const HOURS_DAILY_FADE = 0.97;
@@ -40,14 +45,17 @@ interface BotState {
   day: string; count: number; lastWakeAt?: number; lastPostAt?: number; unanswered: number;
   /** its last wake that looked around by itself (nothing due) */
   lastExploreAt?: number;
+  /** such wakes in a row that found nothing: each one doubles the wait before the next */
+  silentLooks?: number;
   /** after a "not useful", no wake before this */
   coolUntil?: number;
   /** the person's last words on its messages of its own accord, newest first (read with each wake) */
   feedback?: string[];
   /** wakes today for something a watch saw (their own cap, `WATCH_WAKES_PER_DAY`) */
   events?: number;
-  /** the day its summary of the day was written */
+  /** the day its summary of the day was written, and how often it was tried today */
   digestDay?: string;
+  digestTries?: number;
 }
 /** what a watch saw that is new, waiting for the bot's next wake */
 interface PendingEvent { watchId: string; what: string; why?: string; items: string; at: number }
@@ -64,6 +72,10 @@ const SCHEDULED_GAP_MS = 10 * 60_000;
 const FEEDBACK_KEPT = 5;
 /** wakes a day for what its watches saw (apart from its level's wakes) */
 const WATCH_WAKES_PER_DAY = 6;
+/** tries a day at its summary of the day */
+const DIGEST_TRIES = 3;
+/** how long a self-set time waits after a wake that didn't run */
+const FAILED_RETRY_MS = 30 * 60_000;
 /** watches run in one tick at most (the others wait for the next) */
 const WATCH_RUNS_PER_TICK = 4;
 /** a watch that failed this many times in a row stops */
@@ -72,11 +84,6 @@ const WATCH_FAILURES_MAX = 3;
 const WATCH_SEEN_KEPT = 400;
 /** news waiting per bot */
 const PENDING_KEPT = 10;
-
-/** an app tool that only reads (what a watch may run): FETCH, LIST, GET, SEARCH… and no word that changes anything */
-export const isReadTool = (slug: string): boolean =>
-  /(^|_)(FETCH|LIST|GET|SEARCH|FIND|READ|QUERY|RETRIEVE|LOOKUP|VIEW)(_|$)/i.test(slug)
-  && !/(^|_)(SEND|DELETE|CREATE|UPDATE|REMOVE|POST|PATCH|MOVE|ARCHIVE|TRASH|REPLY|FORWARD|INSERT|ADD|SET|MODIFY|EXECUTE|RUN|PUT|UPLOAD|STAR|MARK|APPROVE|PAY|CANCEL|INVITE|SHARE)(_|$)/i.test(slug);
 
 const ID_KEYS = ['id', 'messageId', 'message_id', 'threadId', 'thread_id', 'eventId', 'event_id', 'uid', 'uuid', 'sha', 'key', 'number', 'url', 'link'];
 const SHOW_KEYS = ['subject', 'from', 'sender', 'title', 'summary', 'name', 'snippet', 'preview', 'messageText', 'body', 'start', 'date', 'due', 'status', 'amount', 'total', 'html_url', 'url'];
@@ -129,6 +136,12 @@ export function fingerprint(text: string): string {
 
 const dayOf = (now: number): string => new Date(now).toDateString();
 
+/** what a watch remembers: the ids of past answers, and all of this one's however many they are */
+const keepSeen = (before: string[], now: string[]): string[] => {
+  const current = new Set(now);
+  return [...before.filter((id) => !current.has(id)), ...current].slice(-Math.max(WATCH_SEEN_KEPT, current.size));
+};
+
 
 /** whether `now` is within the bot's waking hours (from..to, this computer's clock; to < from runs over midnight) */
 export function inHours(from: number, to: number, now: number): boolean {
@@ -138,6 +151,9 @@ export function inHours(from: number, to: number, now: number): boolean {
 
 /** how long a loop waits after a look that didn't close it */
 export const backoffMs = (attempts: number): number => Math.min(72 * 3600_000, 6 * 3600_000 * 2 ** Math.max(0, attempts - 1));
+
+/** the looks in a row that found nothing, forgotten once the person has written since the last one */
+const silentSince = (st: BotState, lastUser: number): number => (lastUser > (st.lastExploreAt ?? 0) ? 0 : st.silentLooks ?? 0);
 
 export class ProactiveService {
   private file: JsonFile<ProactiveFile>;
@@ -218,7 +234,7 @@ export class ProactiveService {
     const st = this.state(bot.id, now);
     const word = p.verdict === 'useful' ? 'useful' : p.verdict === 'not_useful' ? 'not useful' : 'stop following this up';
     const feedback = [`${word}: "${said}"`, ...(st.feedback ?? [])].slice(0, FEEDBACK_KEPT);
-    if (p.verdict === 'useful') this.setState(bot.id, { ...st, unanswered: 0, coolUntil: undefined, feedback });
+    if (p.verdict === 'useful') this.setState(bot.id, { ...st, unanswered: 0, silentLooks: 0, coolUntil: undefined, feedback });
     else if (p.verdict === 'not_useful') this.setState(bot.id, { ...st, coolUntil: now + 2 * level.idleMs, feedback });
     else {
       this.setState(bot.id, { ...st, unanswered: 0, feedback });
@@ -282,7 +298,7 @@ export class ProactiveService {
     const watch: Watch = {
       id: newId('watch'), botId: bot.id, threadId: by.threadId, what: p.what.trim().slice(0, 300), ...(p.why?.trim() ? { why: p.why.trim().slice(0, 400) } : {}),
       tool, arguments: p.arguments, ...(p.account ? { account: p.account } : {}), everyMin: Math.max(15, Math.min(24 * 60, Math.round(p.everyMinutes))),
-      seen: items.length ? items.map((i) => i.id).slice(-WATCH_SEEN_KEPT) : [fingerprint(text)],
+      seen: items.length ? keepSeen([], items.map((i) => i.id)) : [fingerprint(text)],
       nextCheckAt: now + p.everyMinutes * 60_000, lastCheckAt: now, fired: 0, status: 'on', createdAt: now,
     };
     this.edit((f) => ({ ...f, watches: [...(f.watches ?? []).filter((w) => w.status === 'on' || now - w.createdAt < 7 * 86400_000), watch] }));
@@ -309,6 +325,8 @@ export class ProactiveService {
     for (const w of due) {
       const bot = this.ctx.s.bots.get(w.botId);
       if (!bot?.proactive?.on) { this.patchWatch(w.id, { nextCheckAt: now + w.everyMin * 60_000 }); continue; }
+      // set up before the list of words that change something grew
+      if (!isReadTool(w.tool)) { this.patchWatch(w.id, { status: 'stopped', error: `${w.tool} doesn't only read` }); continue; }
       let text: string;
       try { text = await this.runTool(bot, w); } catch (e) {
         const failures = (w.failures ?? 0) + 1;
@@ -318,8 +336,10 @@ export class ProactiveService {
       }
       const items = watchItems(text);
       const seen = new Set(w.seen);
-      const fresh = items.length ? items.filter((i) => !seen.has(i.id)) : seen.has(fingerprint(text)) ? [] : [{ id: fingerprint(text), line: text.replace(/\s+/g, ' ').slice(0, 1200) }];
-      const nextSeen = items.length ? [...w.seen, ...fresh.map((i) => i.id)].slice(-WATCH_SEEN_KEPT) : [fingerprint(text)];
+      // a watch over a list that answers with none of its items has nothing new, and forgets nothing
+      const emptied = !items.length && w.seen.some((id) => !id.startsWith('#'));
+      const fresh = items.length ? items.filter((i) => !seen.has(i.id)) : emptied || seen.has(fingerprint(text)) ? [] : [{ id: fingerprint(text), line: text.replace(/\s+/g, ' ').slice(0, 1200) }];
+      const nextSeen = items.length ? keepSeen(w.seen, items.map((i) => i.id)) : emptied ? w.seen : [fingerprint(text)];
       this.patchWatch(w.id, { seen: nextSeen, lastCheckAt: now, nextCheckAt: now + w.everyMin * 60_000, error: undefined, failures: 0, ...(fresh.length ? { fired: w.fired + 1, lastFiredAt: now } : {}) });
       if (!fresh.length) continue;
       const lines = fresh.slice(0, 8).map((i) => `  • ${i.line}`).join('\n') + (fresh.length > 8 ? `\n  …and ${fresh.length - 8} more` : '');
@@ -340,7 +360,7 @@ export class ProactiveService {
     const s = this.file.get().bots[botId];
     // a new day: its count starts again, everything else carries over (its wait after a "not useful", what it was told)
     if (!s) return { day: dayOf(now), count: 0, unanswered: 0 };
-    if (s.day !== dayOf(now)) return { ...s, day: dayOf(now), count: 0, events: 0 };
+    if (s.day !== dayOf(now)) return { ...s, day: dayOf(now), count: 0, events: 0, digestTries: 0 };
     return s;
   }
 
@@ -435,40 +455,43 @@ export class ProactiveService {
     const p = bot.proactive;
     if (!p?.on) return null;
     const level = PROACTIVE_LEVELS[p.level] ?? PROACTIVE_LEVELS.normal;
-    const digestDue = p.digest !== undefined && new Date(now).getHours() >= p.digest && this.state(bot.id, now).digestDay !== dayOf(now);
+    const today = this.state(bot.id, now);
+    const digestDue = p.digest !== undefined && new Date(now).getHours() >= p.digest && today.digestDay !== dayOf(now) && (today.digestTries ?? 0) < DIGEST_TRIES;
     if (!digestDue && !this.awake(p, now)) return null;
     const thread = currentChat(this.ctx.s.threads.conversationThreads(bot.id), bot.id);
     if (!thread || thread.status === 'error') return null;
     const chat = this.ctx.s.chat;
     if (chat.hasWork(thread.id) || chat.isHiddenTurn(thread.id)) return null;
     const st = this.state(bot.id, now);
-    // its summary of the day and what its watches saw come when they are due, the chat quiet for a moment at least
-    // (not its level's wakes; news waits for its waking hours, within its own cap)
-    const lastAt = this.ctx.s.threads.messages(thread.id, { limit: 1 }).at(-1)?.createdAt ?? 0;
-    if (!lastAt || now - lastAt >= SCHEDULED_GAP_MS) {
-      if (digestDue) return { threadId: thread.id, kind: 'digest' };
-      if (this.file.get().pending?.[bot.id]?.length && this.awake(p, now) && (st.events ?? 0) < WATCH_WAKES_PER_DAY && !this.planNearlyUsed(bot)) return { threadId: thread.id, kind: 'watch' };
-    }
-    if (!this.awake(p, now)) return null;
-    if (st.count >= level.perDay) return null;
-    if (st.coolUntil && now < st.coolUntil) return null;
     const recent = this.ctx.s.threads.messages(thread.id, { limit: 40 });
-    const last = recent.at(-1)?.createdAt ?? 0;
-    // a time the bot set itself (`schedule_wake`) wakes it then, the chat quiet for a moment at least
-    const scheduled = this.loops(bot.id).some((l) => l.status === 'open' && l.scheduled && l.nextCheckAt <= now);
-    if (scheduled ? last && now - last < SCHEDULED_GAP_MS : (st.lastWakeAt && now - st.lastWakeAt < level.idleMs) || (last && now - last < level.idleMs)) return null;
     // the person wrote after its last message: it may speak again
     const lastUser = [...recent].reverse().find((m) => m.role === 'user' && m.via !== 'routine')?.createdAt ?? 0;
     if (st.unanswered && st.lastPostAt && lastUser > st.lastPostAt) { st.unanswered = 0; this.setState(bot.id, st); }
     // it has waited long enough for an answer: one more try, then it waits again
     if (st.unanswered >= UNANSWERED_MAX && st.lastPostAt && now - st.lastPostAt >= UNANSWERED_RETRY_MS) { st.unanswered = UNANSWERED_MAX - 1; this.setState(bot.id, st); }
-    if (st.unanswered >= UNANSWERED_MAX) return null;
-    if (this.planNearlyUsed(bot) || ecoActive(bot, now).on) return null;
+    // no wake of any kind while it waits for an answer, its plan is nearly used up or it is in eco mode
+    if (st.unanswered >= UNANSWERED_MAX || this.planNearlyUsed(bot) || ecoActive(bot, now).on) return null;
+    // its summary of the day and what its watches saw come when they are due, the chat quiet for a moment at least
+    // (not its level's wakes; news waits for its waking hours, within its own cap)
+    const lastAt = this.ctx.s.threads.messages(thread.id, { limit: 1 }).at(-1)?.createdAt ?? 0;
+    if (!lastAt || now - lastAt >= SCHEDULED_GAP_MS) {
+      if (digestDue) return { threadId: thread.id, kind: 'digest' };
+      if (this.file.get().pending?.[bot.id]?.length && this.awake(p, now) && (st.events ?? 0) < WATCH_WAKES_PER_DAY) return { threadId: thread.id, kind: 'watch' };
+    }
+    if (!this.awake(p, now)) return null;
+    if (st.count >= level.perDay) return null;
+    if (st.coolUntil && now < st.coolUntil) return null;
+    const last = recent.at(-1)?.createdAt ?? 0;
+    // a time the bot set itself (`schedule_wake`) wakes it then, the chat quiet for a moment at least
+    const scheduled = this.loops(bot.id).some((l) => l.status === 'open' && l.scheduled && l.nextCheckAt <= now);
+    if (scheduled ? last && now - last < SCHEDULED_GAP_MS : (st.lastWakeAt && now - st.lastWakeAt < level.idleMs) || (last && now - last < level.idleMs)) return null;
     const due = this.loops(bot.id).some((l) => l.status === 'open' && l.nextCheckAt <= now);
     const newTalk = lastUser > (st.lastWakeAt ?? 0);
     if (due || newTalk) return { threadId: thread.id };
-    // nothing to follow up: now and then it looks around by itself (mail, calendar, work) for something worth telling
-    return !st.lastExploreAt || now - st.lastExploreAt >= level.exploreMs ? { threadId: thread.id, explore: true } : null;
+    // nothing to follow up: now and then it looks around by itself (mail, calendar, work) for something worth telling,
+    // less and less often while that finds nothing
+    const wait = Math.min(EXPLORE_MAX_MS, level.exploreMs * 2 ** silentSince(st, lastUser));
+    return !st.lastExploreAt || now - st.lastExploreAt >= wait ? { threadId: thread.id, explore: true } : null;
   }
 
   /** what the bot is told of when the person is about: their usual hours and when they last wrote */
@@ -494,7 +517,6 @@ export class ProactiveService {
     const due = open.filter((l) => l.nextCheckAt <= now).sort((a, b) => a.createdAt - b.createdAt).slice(0, 5);
     // what its watches saw goes with this wake, whatever woke it
     const events = this.file.get().pending?.[bot.id] ?? [];
-    if (events.length) this.edit((f) => ({ ...f, pending: { ...f.pending, [bot.id]: [] } }));
     const kind: WakeKind = how === 'digest' ? 'digest' : how === 'watch' ? 'watch' : explore ? 'explore' : due.some((l) => l.scheduled) ? 'scheduled' : 'followup';
     const watching = this.watches(bot.id).filter((w) => w.status === 'on').map((w) => ({ id: w.id, what: w.what }));
     const lastUser = [...this.ctx.s.threads.messages(threadId, { limit: 40 })].reverse().find((m) => m.role === 'user' && m.via !== 'routine')?.createdAt ?? 0;
@@ -509,8 +531,9 @@ export class ProactiveService {
       about: this.aboutPerson(now, lastUser),
     }, now);
     // a summary of the day and news are not its level's wakes
-    const counts = kind === 'digest' ? { digestDay: dayOf(now) } : kind === 'watch' ? { events: (st.events ?? 0) + 1 } : { count: st.count + 1, lastWakeAt: now };
-    this.setState(bot.id, { ...st, ...counts, ...(explore ? { lastExploreAt: now } : {}) });
+    const counts = kind === 'digest' ? { digestTries: (st.digestTries ?? 0) + 1 } : kind === 'watch' ? { events: (st.events ?? 0) + 1 } : { count: st.count + 1, lastWakeAt: now };
+    const silent = silentSince(st, lastUser);
+    this.setState(bot.id, { ...st, ...counts, ...(explore ? { lastExploreAt: now, silentLooks: silent } : {}) });
     this.ctx.log.info(`proactive: waking ${bot.name} (${kind}, ${due.length} loop(s) due${events.length ? `, ${events.length} watch news` : ''})`);
     let out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
     // its tools went missing: its agent starts again with them and it has its wake once more (2026-12-12)
@@ -518,13 +541,19 @@ export class ProactiveService {
       this.ctx.log.info(`proactive: ${bot.name}'s tools were down; trying again with them`);
       out = await this.ctx.s.chat.proactiveTurn(threadId, prompt, WAKE_MS);
     }
-    // the loops it looked at and left open wait longer; too many looks and they go (not when its tools were down: that
-    // look didn't count)
+    // only a wake that ran settles what it was given: else the news waits for the next one, the summary of the day is
+    // tried again, and the loops keep their looks
+    const ran = !!out && !out.toolsLost;
+    if (ran && events.length) this.edit((f) => ({ ...f, pending: { ...f.pending, [bot.id]: (f.pending?.[bot.id] ?? []).filter((e) => !events.includes(e)) } }));
+    if (ran && kind === 'digest') this.setState(bot.id, { ...this.state(bot.id, now), digestDay: dayOf(now) });
+    // the loops it looked at and left open wait longer; too many looks and they go
     const later = Date.now();
-    const looked = new Set(out?.toolsLost ? [] : due.map((l) => l.id));
+    const looked = new Set(ran ? due.map((l) => l.id) : []);
+    const missed = new Set(ran ? [] : due.filter((l) => l.scheduled).map((l) => l.id));
     this.edit((f) => ({
       ...f,
       loops: f.loops.map((l) => {
+        if (missed.has(l.id) && l.status === 'open') return { ...l, nextCheckAt: later + FAILED_RETRY_MS };
         if (!looked.has(l.id) || l.status !== 'open') return l;
         const attempts = l.attempts + 1;
         return attempts >= OPEN_LOOP_MAX_ATTEMPTS
@@ -539,11 +568,14 @@ export class ProactiveService {
     const found = out.quiet ? [] : splitProactiveReply(out.text, PROACTIVE_MESSAGES_MAX);
     if (!found.length || isQuietReply(out.text)) {
       this.record(bot.id, { ...base, outcome: 'quiet', ...(out.quietReason ? { note: out.quietReason.slice(0, 400) } : {}) });
+      if (explore) this.setState(bot.id, { ...this.state(bot.id, now), silentLooks: silent + 1 });
       this.ctx.log.info(`proactive: ${bot.name} stayed quiet`);
       return;
     }
     this.record(bot.id, { ...base, outcome: 'posted', note: found.map((x) => x.replace(/\s+/g, ' ')).join(' · ').slice(0, 400) });
     this.post(bot, threadId, kind === 'digest' ? found.slice(0, 1) : found, events[0]?.what ?? due[0]?.what, due.map((l) => l.id));
+    // it had something to say: it looks around at its usual pace again (a summary asked for says nothing of that)
+    if (kind !== 'digest') this.setState(bot.id, { ...this.state(bot.id, now), silentLooks: 0 });
   }
 
   /** its message in the chat, marked as its own initiative, unread and notified like a reply */

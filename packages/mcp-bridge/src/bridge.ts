@@ -5,7 +5,8 @@
  *   APPUBOT_TOKEN        per-session agent token (role 'agent')
  *   APPUBOT_THREAD_ID, APPUBOT_BOT_ID, APPUBOT_BOT_NAME, APPUBOT_COMPUTER_USE=1|0, APPUBOT_APPS=1|0, APPUBOT_CLOUD=1 (an AppuBot Cloud computer),
  *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files),
- *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools)
+ *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools),
+ *   APPUBOT_PROACTIVE=0 (a bot that doesn't wake by itself: no tools for it)
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -28,6 +29,7 @@ const computerUse = (process.env.APPUBOT_COMPUTER_USE ?? '1') !== '0';
 /** the bot's own browser (every bot has one; `APPUBOT_BROWSER=0` leaves its tools out) */
 const browser = (process.env.APPUBOT_BROWSER ?? '1') !== '0';
 const apps = process.env.APPUBOT_APPS === '1';
+const proactive = (process.env.APPUBOT_PROACTIVE ?? '1') !== '0';
 const connectors = process.env.APPUBOT_CONNECTORS === '1';
 /** one of the user's own computers lends this one its files: its name */
 const macFiles = (process.env.APPUBOT_MAC_FILES ?? '').trim();
@@ -156,30 +158,33 @@ server.registerTool('set_plan', { description: U.set_plan.description, inputSche
 server.registerTool('save_progress', { description: U.save_progress.description, inputSchema: U.save_progress.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try { await waitConnected(); await client.call('agent.goal.progress', a); return text(a.notify ? 'Saved, and the user was told.' : 'Saved: the goal carries on from here.'); } catch (e) { return err(e); }
 });
-server.registerTool('note_open_loop', { description: U.note_open_loop.description, inputSchema: U.note_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
-  try { await waitConnected(); const r = await client.call('agent.loop.note', a); return text(`Noted (${r.id}). You will look at it again by yourself.`); } catch (e) { return err(e); }
-});
-server.registerTool('close_open_loop', { description: U.close_open_loop.description, inputSchema: U.close_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
-  try { await waitConnected(); await client.call('agent.loop.close', { id: a.id, status: a.status ?? 'done', ...(a.outcome ? { outcome: a.outcome } : {}) }); return text('Closed.'); } catch (e) { return err(e); }
-});
-server.registerTool('schedule_wake', { description: U.schedule_wake.description, inputSchema: U.schedule_wake.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
-  try { await waitConnected(); const r = await client.call('agent.proactive.schedule', a); return text(`You will be woken at ${new Date(r.at).toISOString().slice(0, 16).replace('T', ' ')} UTC to look at it (${r.id}).`); } catch (e) { return err(e); }
-});
-if (apps) {
-  server.registerTool('watch_app', { description: U.watch_app.description, inputSchema: U.watch_app.input.shape }, async (a) => {
-    try {
-      await waitConnected();
-      const r = await client.call('agent.watch.add', { ...a, everyMinutes: a.everyMinutes ?? 60 });
-      return text(`Watching (${r.id}): ${r.items} item(s) there now. AppuBot looks every ${a.everyMinutes ?? 60} min and wakes you with only what is new.`);
-    } catch (e) { return err(e); }
+// waking by itself: nothing to offer a bot that does not (each tool costs its description on every call)
+if (proactive) {
+  server.registerTool('note_open_loop', { description: U.note_open_loop.description, inputSchema: U.note_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+    try { await waitConnected(); const r = await client.call('agent.loop.note', a); return text(`Noted (${r.id}). You will look at it again by yourself.`); } catch (e) { return err(e); }
   });
-  server.registerTool('stop_watch', { description: U.stop_watch.description, inputSchema: U.stop_watch.input.shape }, async (a) => {
-    try { await waitConnected(); await client.call('agent.watch.stop', a); return text('Stopped.'); } catch (e) { return err(e); }
+  server.registerTool('close_open_loop', { description: U.close_open_loop.description, inputSchema: U.close_open_loop.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+    try { await waitConnected(); await client.call('agent.loop.close', { id: a.id, status: a.status ?? 'done', ...(a.outcome ? { outcome: a.outcome } : {}) }); return text('Closed.'); } catch (e) { return err(e); }
+  });
+  server.registerTool('schedule_wake', { description: U.schedule_wake.description, inputSchema: U.schedule_wake.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+    try { await waitConnected(); const r = await client.call('agent.proactive.schedule', a); return text(`You will be woken at ${new Date(r.at).toISOString().slice(0, 16).replace('T', ' ')} UTC to look at it (${r.id}).`); } catch (e) { return err(e); }
+  });
+  if (apps) {
+    server.registerTool('watch_app', { description: U.watch_app.description, inputSchema: U.watch_app.input.shape }, async (a) => {
+      try {
+        await waitConnected();
+        const r = await client.call('agent.watch.add', { ...a, everyMinutes: a.everyMinutes ?? 60 });
+        return text(`Watching (${r.id}): ${r.items} item(s) there now. AppuBot looks every ${a.everyMinutes ?? 60} min and wakes you with only what is new.`);
+      } catch (e) { return err(e); }
+    });
+    server.registerTool('stop_watch', { description: U.stop_watch.description, inputSchema: U.stop_watch.input.shape }, async (a) => {
+      try { await waitConnected(); await client.call('agent.watch.stop', a); return text('Stopped.'); } catch (e) { return err(e); }
+    });
+  }
+  server.registerTool('stay_quiet', { description: U.stay_quiet.description, inputSchema: U.stay_quiet.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
+    try { await waitConnected(); await client.call('agent.proactive.quiet', { reason: a.reason ?? '' }); return text('Staying quiet: nothing reaches the user. End your turn now.'); } catch (e) { return err(e); }
   });
 }
-server.registerTool('stay_quiet', { description: U.stay_quiet.description, inputSchema: U.stay_quiet.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
-  try { await waitConnected(); await client.call('agent.proactive.quiet', { reason: a.reason ?? '' }); return text('Staying quiet: nothing reaches the user. End your turn now.'); } catch (e) { return err(e); }
-});
 server.registerTool('send_message', { description: U.send_message.description, inputSchema: U.send_message.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async (a) => {
   try {
     await waitConnected();

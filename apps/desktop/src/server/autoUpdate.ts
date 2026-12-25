@@ -3,7 +3,8 @@
  * branch's upstream now and then, and when there are some (and no bot is at work, and nobody edited the checkout by
  * hand) it pulls them, installs, builds the MCP bridge and exits with UPDATE_EXIT_CODE, so its service manager
  * (systemd's `Restart=on-failure` or `always`) starts the new version. A step that fails leaves the running version
- * as it is and tries again at the next check.
+ * as it is and tries again at the next check. What is being installed is noted first (`update-state.json`), so the
+ * next start finishes a setup cut short, and goes back when the new version doesn't run (updateGuard.ts).
  *
  *   APPUBOT_AUTO_UPDATE=0            never (the app's switch can't turn it back on)
  *   APPUBOT_UPDATE_EVERY_MIN=30      how often it looks (minutes, at least 5), until the app picks another
@@ -16,9 +17,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ServerStatus } from '@appubot/protocol';
 import type { Logger } from '../main/core/util';
+import { SETUP_STEPS, UPDATE_EXIT_CODE, pnpm, readState, writeState } from './updateGuard';
 
-/** the exit code that asks the service manager for a restart (EX_TEMPFAIL) */
-export const UPDATE_EXIT_CODE = 75;
+export { UPDATE_EXIT_CODE };
 
 const run = (cmd: string, args: string[], cwd: string, timeoutMs = 10 * 60_000): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -27,13 +28,6 @@ const run = (cmd: string, args: string[], cwd: string, timeoutMs = 10 * 60_000):
       else resolve(stdout.trim());
     });
   });
-
-/** pnpm as this server was started with it (`pnpm server` sets npm_execpath), else from the PATH */
-function pnpm(): [string, string[]] {
-  const exec = process.env.npm_execpath;
-  if (exec && /pnpm/.test(exec)) return /\.(c?js|mjs)$/.test(exec) ? [process.execPath, [exec]] : [exec, []];
-  return ['pnpm', []];
-}
 
 export interface AutoUpdateDeps {
   repoRoot: string;
@@ -83,7 +77,8 @@ export function startAutoUpdate(d: AutoUpdateDeps): ServerControl {
     return next;
   };
 
-  const look = async (apply: boolean): Promise<number> => {
+  /** `asked`: someone pressed the button, so a version that failed before is tried again */
+  const look = async (apply: boolean, asked: boolean): Promise<number> => {
     lastCheckAt = Date.now();
     try {
       const upstream = await git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}').catch(() => '');
@@ -98,28 +93,50 @@ export function startAutoUpdate(d: AutoUpdateDeps): ServerControl {
       const ahead = Number(await git('rev-list', '--count', '@{u}..HEAD')) || 0;
       if (ahead) { d.log.warn(`auto-update: the checkout has ${ahead} commit(s) of its own ahead of ${upstream}; update it by hand`); return done('ahead'); }
       if (d.busy()) { d.log.info(`auto-update: ${behind} new commit(s) on ${upstream}, waiting for the bots to finish`); return done('busy', undefined, 2 * 60_000); }
-      const from = await git('rev-parse', '--short', 'HEAD');
-      d.log.info(`auto-update: ${behind} new commit(s) on ${upstream}, updating from ${from}`);
-      await git('merge', '--ff-only', '@{u}');
-      const [cmd, pre] = pnpm();
+      // the version running now is not proven yet: it must be, to be the one to come back to
+      if (readState(d.dataDir).pending) return done('busy', undefined, 2 * 60_000);
+      const from = await git('rev-parse', 'HEAD');
+      const to = await git('rev-parse', '@{u}');
+      const { bad } = readState(d.dataDir);
+      if (to === bad && !asked) return done('failed', `${to.slice(0, 7)} did not start: waiting for a newer commit`);
+      d.log.info(`auto-update: ${behind} new commit(s) on ${upstream}, updating from ${from.slice(0, 7)}`);
+      const note = (pending?: { back: string; to: string; installed: boolean }) => writeState(d.dataDir, { ...(bad ? { bad } : {}), ...(pending ? { pending: { ...pending, tries: 0 } } : {}) });
+      note({ back: from, to, installed: false });
       try {
-        await run(cmd, [...pre, 'install', '--frozen-lockfile'], d.repoRoot);
-        await run(cmd, [...pre, '-C', 'packages/mcp-bridge', 'build'], d.repoRoot);
+        await git('merge', '--ff-only', to);
+      } catch (e) { note(); throw e; }
+      const [cmd, pre] = pnpm();
+      const setUp = async () => { for (const step of SETUP_STEPS) await run(cmd, [...pre, ...step], d.repoRoot); };
+      try {
+        await setUp();
       } catch (e) {
         // the new code can't be set up: go back to what runs, so a restart doesn't start a half-installed version
         const why = e instanceof Error ? e.message : String(e);
-        d.log.error(`auto-update: setting up the new version failed, back to ${from}: ${why}`);
-        await git('reset', '--hard', from).catch(() => undefined);
-        await run(cmd, [...pre, 'install', '--frozen-lockfile'], d.repoRoot).catch(() => undefined);
+        d.log.error(`auto-update: setting up the new version failed, back to ${from.slice(0, 7)}: ${why}`);
+        try {
+          await git('reset', '--hard', from);
+          // noted until it lands: the next start finishes it
+          note({ back: from, to: from, installed: false });
+          await setUp();
+          note();
+        } catch (again) {
+          d.log.error(`auto-update: going back failed, the next start tries again: ${again instanceof Error ? again.message : String(again)}`);
+        }
         return done('failed', why);
       }
-      const to = await git('rev-parse', '--short', 'HEAD');
-      d.log.info(`auto-update: updated ${from} → ${to}, restarting`);
+      note({ back: from, to, installed: true });
+      d.log.info(`auto-update: updated ${from.slice(0, 7)} → ${to.slice(0, 7)}, restarting`);
       behind = 0;
       restarting = true;
-      done('updated', `${from} → ${to}`);
+      done('updated', `${from.slice(0, 7)} → ${to.slice(0, 7)}`);
       // a moment for the answer to reach whoever asked
-      setTimeout(d.restart, 1500);
+      // a bot may have started working while the new version was set up
+      const restartWhenIdle = () => {
+        if (stopped) return;
+        if (d.busy()) { setTimeout(restartWhenIdle, 30_000).unref?.(); return; }
+        d.restart();
+      };
+      setTimeout(restartWhenIdle, 1500);
       return everyMin() * 60_000;
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
@@ -129,10 +146,10 @@ export function startAutoUpdate(d: AutoUpdateDeps): ServerControl {
   };
 
   /** one look at a time */
-  const check = async (apply: boolean): Promise<number> => {
+  const check = async (apply: boolean, asked = false): Promise<number> => {
     while (running) await running;
     if (restarting) return everyMin() * 60_000;
-    running = look(apply).finally(() => { running = null; });
+    running = look(apply, asked).finally(() => { running = null; });
     return running;
   };
 
@@ -186,7 +203,7 @@ export function startAutoUpdate(d: AutoUpdateDeps): ServerControl {
       return status();
     },
     async check(apply) {
-      if (checkout) await check(apply);
+      if (checkout) await check(apply, true);
       return status();
     },
     stop() { stopped = true; if (timer) clearTimeout(timer); },

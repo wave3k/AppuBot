@@ -26,6 +26,9 @@ const STEER_MAX = { job: 300, instructions: 4000 } as const;
 const BOT_REPLY_LATER_MS = 3 * 60 * 60_000;
 /** how many times a chat's bot may hand work to other bots between two messages of the user's */
 const DELEGATIONS_MAX = 8;
+const DELEGATIONS_WINDOW_MS = 6 * 60 * 60_000;
+/** how long answers that are in wait for the slower ones before the caller hears them */
+const PARTIAL_WAKE_MS = 5 * 60_000;
 /** the biggest file `transcribe_audio` reads (a video's sound included) */
 const HEAR_MAX_BYTES = 100 * 1024 * 1024;
 const OGG_EXT = new Set(['ogg', 'oga', 'opus']);
@@ -65,9 +68,9 @@ export class AgentBridgeService {
   /** work a bot handed another (`message_bot`), by the reply that will carry it: whose chat asked, and where it runs */
   private delegated = new Map<string, { callerThreadId: string; targetThreadId: string }>();
   /** a chat whose bot waits on others' answers: those still to come (by reply id, the bot's name) and those in */
-  private awaiting = new Map<string, { pending: Map<string, string>; answers: { name: string; reply: string }[] }>();
+  private awaiting = new Map<string, { pending: Map<string, string>; answers: { name: string; reply: string }[]; timer?: NodeJS.Timeout }>();
   /** how many times a chat's bot handed work to other bots since the user's last message there */
-  private handedSince = new Map<string, { userMessageId: string; count: number }>();
+  private handedSince = new Map<string, { userMessageId: string; count: number; since: number }>();
 
   constructor(private ctx: CoreCtx) {
     ctx.s.chat.onTurnCompleted((e) => {
@@ -404,9 +407,11 @@ export class AgentBridgeService {
     const lastUser = [...this.ctx.s.threads.messages(threadId, { limit: 60 })].reverse().find((m) => m.role === 'user' && m.via !== 'bot');
     const key = lastUser?.id ?? '';
     const cur = this.handedSince.get(threadId);
-    const count = cur && cur.userMessageId === key ? cur.count + 1 : 1;
+    // a bot the user never writes to starts counting again after a while
+    const same = cur && cur.userMessageId === key && Date.now() - cur.since < DELEGATIONS_WINDOW_MS;
+    const count = same ? cur.count + 1 : 1;
     if (count > DELEGATIONS_MAX) throw new RpcError('forbidden', `You have handed work to other bots ${count - 1} times since the user's last message: stop here and tell the user where things stand (what is done, what is missing) instead of messaging ${toName}.`);
-    this.handedSince.set(threadId, { userMessageId: key, count });
+    this.handedSince.set(threadId, { userMessageId: key, count, since: same ? cur.since : Date.now() });
   }
 
   /** Whether the chat's bot is waiting on answers from bots it handed work to (its turn ending now isn't its last word). */
@@ -426,13 +431,26 @@ export class AgentBridgeService {
       b.pending.delete(replyId);
       const reply = !done ? '(no answer in time)' : done.status === 'cancelled' ? '(stopped before answering)' : replyTextOf(done.message) || '(no answer)';
       b.answers.push({ name, reply: reply.slice(0, 20000) });
-      if (b.pending.size) return;
+      if (b.pending.size) {
+        // the others are slow (one may wait for an approval): what is in goes to the caller after a while
+        if (!b.timer) { b.timer = setTimeout(() => this.tellAnswers(callerThreadId, b), PARTIAL_WAKE_MS); b.timer.unref?.(); }
+        return;
+      }
       this.awaiting.delete(callerThreadId);
-      if (!this.ctx.s.threads.get(callerThreadId)) return;
-      try {
-        this.ctx.s.chat.ownTurn(callerThreadId, renderDelegatedAnswers(b.answers), { notify: true });
-      } catch (e) { this.ctx.log.warn('telling a bot of a reply failed', String(e)); }
+      this.tellAnswers(callerThreadId, b);
     });
+  }
+
+  private tellAnswers(callerThreadId: string, box: { pending: Map<string, string>; answers: { name: string; reply: string }[]; timer?: NodeJS.Timeout }): void {
+    if (box.timer) clearTimeout(box.timer);
+    delete box.timer;
+    // stopped since (`stopDelegated`), or told already
+    if ((box.pending.size && this.awaiting.get(callerThreadId) !== box) || !box.answers.length || !this.ctx.s.threads.get(callerThreadId)) return;
+    const answers = box.answers.splice(0);
+    const still = [...box.pending.values()];
+    try {
+      this.ctx.s.chat.ownTurn(callerThreadId, renderDelegatedAnswers(answers) + (still.length ? `\n\nStill to answer: ${still.join(', ')}. You will be woken with their answers.` : ''), { notify: true });
+    } catch (e) { this.ctx.log.warn('telling a bot of a reply failed', String(e)); }
   }
 
   /**
@@ -444,6 +462,7 @@ export class AgentBridgeService {
     for (const [replyId, d] of this.delegated) {
       if (d.callerThreadId !== callerThreadId) continue;
       this.delegated.delete(replyId);
+      if (this.ctx.s.chat.dropQueued(d.targetThreadId, replyId)) continue;
       if (this.ctx.s.chat.runningJob(d.targetThreadId)?.agentMessageId !== replyId) continue;
       this.ctx.s.chat.cancel(d.targetThreadId).catch((e) => this.ctx.log.warn('stopping handed work failed', String(e)));
     }

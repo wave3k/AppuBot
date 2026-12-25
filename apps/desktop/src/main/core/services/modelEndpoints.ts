@@ -165,7 +165,10 @@ export class ModelEndpointsService {
       return { ...e, models: r.models };
     }));
     if (changedCount) {
-      this.write(next);
+      // asking the servers takes a while: only their models go into the list as it is now, so a server added or
+      // removed meanwhile stays so
+      const found = new Map(next.filter((e, i) => e !== all[i]).map((e) => [e.id, e.models]));
+      this.write(this.read().map((e) => (found.has(e.id) ? { ...e, models: found.get(e.id)! } : e)));
       await this.changed();
     }
     return changedCount;

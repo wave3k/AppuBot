@@ -11,7 +11,7 @@ import { Icon, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { getLocale } from '@appubot/chat-core';
+import { bytes, getLocale } from '@appubot/chat-core';
 import { UsageSection } from '../settings/sections/Usage';
 import '../settings/settings.css';
 import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
@@ -19,12 +19,6 @@ import { PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 const EVERY_MS = 2000;
 const KEEP = 60;
 
-const bytes = (n: number): string => {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
-  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
-};
 const pct = (used: number, total: number) => (total > 0 ? Math.round((used / total) * 100) : 0);
 /** "3 d 4 h", "2 h 5 min" in the interface's language (Intl's narrow units) */
 const unit = (n: number, u: 'day' | 'hour' | 'minute') => new Intl.NumberFormat(getLocale(), { style: 'unit', unit: u, unitDisplay: 'narrow' }).format(n);
@@ -53,9 +47,10 @@ function Meter({ icon, label, value, sub, percent, history, tone }: {
   return (
     <div className="settings-card flex min-w-0 flex-col gap-2 px-4 py-3.5">
       <div className="flex items-center gap-2 text-note text-muted"><Icon icon={icon} size={15} />{label}</div>
-      <div className="flex min-w-0 items-baseline gap-2">
+      {/* the detail takes its own line when it doesn't fit beside the figure */}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="shrink-0 text-[26px] leading-none font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums text-fg">{value}</span>
-        <span className="truncate text-note text-muted">{sub}</span>
+        <span className="min-w-0 text-note text-muted">{sub}</span>
       </div>
       {percent !== undefined ? (
         <div className="h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)]">

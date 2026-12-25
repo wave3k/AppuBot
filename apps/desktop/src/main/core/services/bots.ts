@@ -520,6 +520,7 @@ export class BotsService {
     this.ctx.s.proactive?.forgetBot(id);
     this.ctx.store.bots.update((l) => l.filter((b) => b.id !== id));
     this.ctx.s.memory?.forget(id);
+    this.ctx.s.vault?.forgetBot(id);
     if (deleteWorkspace && bot.workspace.startsWith(this.ctx.paths.botsRoot)) rmSync(bot.workspace, { recursive: true, force: true });
     this.ctx.bus.emit('bot.deleted', { id });
     return { ok: true };

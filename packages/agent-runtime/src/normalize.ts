@@ -390,6 +390,16 @@ export function mapCommands(cmds: { name: string; description?: string | null; i
  * replayed user message resets the assembler, i.e. agent content following a
  * `user_echo` op belongs to a new agent message starting at partIndex 0.
  */
+/**
+ * A call that went well and shows its output in `content` does not also keep it as `rawOutput`: the same text twice,
+ * about half of a long chat's history on disk and over the link. Kept for a failed call (its details show it) and for
+ * one whose content has no text of its own.
+ */
+function dropRepeatedOutput(part: ToolCallPart): void {
+  if (part.status !== 'completed' || part.rawOutput === undefined) return;
+  if (part.content.some((c) => (c.type === 'text' && c.text.trim()) || (c.type === 'terminal' && c.output))) delete part.rawOutput;
+}
+
 export class TurnAssembler {
   private parts: Part[] = [];
   private toolIndex = new Map<string, number>();
@@ -607,6 +617,7 @@ export class TurnAssembler {
       ...(status === 'completed' || status === 'failed' ? { endedAt: now } : {}),
     };
     this.fillTerminals(part);
+    dropRepeatedOutput(part);
     const partIndex = this.parts.length;
     this.parts.push(part);
     this.toolIndex.set(update.toolCallId, partIndex);
@@ -656,6 +667,7 @@ export class TurnAssembler {
       part.locations = update.locations.map((l) => ({ path: l.path, ...(typeof l.line === 'number' ? { line: l.line } : {}) }));
     }
     this.fillTerminals(part);
+    dropRepeatedOutput(part);
     return [{ op: 'part', partIndex: idx, part: structuredClone(part) }];
   }
 }

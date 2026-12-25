@@ -140,7 +140,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <div className="no-drag flex min-w-0 shrink items-center justify-end gap-1">
         {thread ? <ThreadActivity threadId={thread.id} /> : null}
         {/* the chat's model, at hand: a pick here is the bot's own from then on */}
-        {thread ? <span className="hidden min-w-0 shrink @[480px]:flex"><ThreadModelPicker thread={thread} side="bottom" align="end" className="no-drag min-w-0 shrink" onModel={(modelId) => void updateBot(bot, { modelId })} /></span> : null}
+        {thread ? <span className="hidden min-w-0 shrink @[400px]:flex"><ThreadModelPicker thread={thread} side="bottom" align="end" className="no-drag min-w-0 shrink" onModel={(modelId) => void updateBot(bot, { modelId })} /></span> : null}
         {browsing ? (
           <Tooltip label={t('nav.panel.browser')}>
             <Button size="icon-sm" variant="ghost" icon={GlobeSimple} aria-label={t('nav.panel.browser')} className="no-drag relative shrink-0" onClick={() => ui.openRight('browser')}>

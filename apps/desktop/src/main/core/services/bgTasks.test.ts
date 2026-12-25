@@ -34,4 +34,14 @@ describe('a bot\'s background tasks', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(ownTurn).toHaveBeenCalledTimes(1);
   });
+
+  it('gives up on a pattern that would freeze everything, and still says when the command ends', async () => {
+    const { svc, ownTurn, a } = setup();
+    const t0 = Date.now();
+    const id = await svc.start(a, { command: 'echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!', notifyOn: '(a+)+$' });
+    await until(() => ownTurn.mock.calls.length > 0);
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(ownTurn).toHaveBeenCalledTimes(1);
+    expect(svc.output(a, id)).toContain('takes too long');
+  });
 });

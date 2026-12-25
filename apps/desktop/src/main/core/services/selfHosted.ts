@@ -9,7 +9,7 @@
  * Kept in `<dataDir>/self-hosted.json` (0600), each device token sealed with the OS keychain where there is one
  * (`deps.secretBox`). The window reads a token only through `connection` (owner only, never in an event).
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { checkHealth, cloudDirectUrl, directSession, relayFetch } from '@appubot/client';
@@ -83,6 +83,8 @@ export class SelfHostedService {
       return Array.isArray(f.computers) ? f.computers.filter((c) => c && typeof c.id === 'string' && typeof c.token === 'string' && typeof c.publicUrl === 'string') : [];
     } catch (e) {
       this.ctx.log.warn('self-hosted: reading the computers failed', errMsg(e));
+      // set aside, so the next save doesn't write over it
+      try { renameSync(this.file, `${this.file}.corrupt-${Date.now()}`); } catch { /* gone or locked */ }
       return [];
     }
   }

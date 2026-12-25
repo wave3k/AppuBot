@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bot, LibraryItem } from '@appubot/protocol';
-import { getLocale } from '@appubot/chat-core';
+import { bytes, getLocale } from '@appubot/chat-core';
 import { Album, Download, FileText, MessageCircle, Music, Play, Search, Upload, User, X } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Spinner, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
@@ -31,7 +31,6 @@ type Kind = 'all' | 'image' | 'video' | 'audio' | 'file';
 
 /** what kind of file it is, for the filter and its tile */
 const kindOf = (mime: string): Exclude<Kind, 'all'> => (mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file');
-const sizeText = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`);
 type When = 'all' | 'today' | 'week' | 'month' | 'year';
 
 const PAGE = 120;
@@ -271,7 +270,7 @@ function FileTile({ item, bot, i }: { item: LibraryItem; bot: Bot | undefined; i
           <span className="line-clamp-2 text-ui font-medium break-words text-fg">{item.caption?.trim() || item.name}</span>
           <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
             {item.from === 'bot' && bot ? <BotAvatar bot={bot} size={16} still /> : <Icon icon={User} size={12} />}
-            <span className="truncate">{sizeText(item.size)} · {time}</span>
+            <span className="truncate">{bytes(item.size)} · {time}</span>
           </span>
         </span>
       </button>

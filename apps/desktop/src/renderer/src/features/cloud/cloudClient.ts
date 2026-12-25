@@ -406,9 +406,10 @@ async function readCopy(team?: string): Promise<RestoredComputer | null> {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let firstPending = 0;
-/** written this long after the last change, or at most this long after the first while changes keep coming */
+/** written this long after the last change, or at most this long after the first while changes keep coming (the whole
+ *  copy, megabytes: it freezes the window for a moment each time) */
 const SAVE_QUIET_MS = 2000;
-const SAVE_MAX_WAIT_MS = 10_000;
+const SAVE_MAX_WAIT_MS = 45_000;
 
 /** Write the on-screen cloud computer's copy now (a switch away, the window hiding), if it holds a good one. */
 function saveCopyNow(): void {

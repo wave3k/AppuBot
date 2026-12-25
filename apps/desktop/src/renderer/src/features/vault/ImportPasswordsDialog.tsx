@@ -8,6 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   PasswordFileError, passwordExportSteps, loginsCount, passwordFileSummary, planLoginImport, readPasswordFile,
   type LoginPlanRow, type PasswordFile,
+  getLocale,
 } from '@appubot/chat-core';
 import type { VaultItem } from '@appubot/protocol';
 import { AlertTriangle, LockKeyhole, Upload } from '../../components/ui/icons';
@@ -143,7 +144,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
           </div>
           {there ? (
             <label className="ab-pill flex cursor-pointer items-center justify-between gap-3 rounded-control-lg border border-[var(--ab-hairline)] px-3.5 py-2.5">
-              <span className="text-copy text-fg">{tr('vault.import.replaceN', { count: there.toLocaleString() })}</span>
+              <span className="text-copy text-fg">{tr('vault.import.replaceN', { count: there.toLocaleString(getLocale()) })}</span>
               <Switch checked={replace} disabled={!!busy} onChange={setReplace} label={tr('vault.import.replace')} />
             </label>
           ) : null}

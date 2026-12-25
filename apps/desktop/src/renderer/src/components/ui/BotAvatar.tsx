@@ -25,7 +25,7 @@ import type { Bot, BotAccessory, BotShape, Character, DotLook, DotState } from '
 import { DotAvatar } from './dots/DotAvatar';
 import { PresenceDot } from './PresenceDot';
 import {
-  BOT_ACTS, BOT_BLINK_MS, BOT_GLANCE_BEATS, BOT_MOMENTS, BOT_MOTION, BOT_REST_ACTS, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker, botFilterDefs, botFinish,
+  BOT_ACTS, BOT_BLINK_MS, BOT_GLANCE_BEATS, BOT_MOMENTS, BOT_MOTION, BOT_REST_ACTS, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botGaze, botHandoff, botMood, botPose, botShown, botTicker, botFilterDefs, botFinish,
   characterKey, chiefBadgeSvg, motionSeed, type BotAct, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood, type BotWork,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
@@ -62,6 +62,8 @@ const sinks = new WeakMap<HTMLElement, BotFaceSink>();
 /* Looking at the pointer: one listener for every resting avatar that can see it. Each frame the pointer moved, every
    one reads where it is (all reads, then all writes) and its rig looks toward it (botGaze) or away. */
 const lookers = new Set<HTMLElement>();
+/** those looking at the pointer now: the others, too far from it, are left asleep */
+const gazing = new WeakSet<HTMLElement>();
 let pointer: { x: number; y: number } | null = null;
 let frame = 0;
 const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
@@ -89,8 +91,11 @@ function look(): void {
     const s = sinks.get(el);
     if (!s) return;
     const r = at[i]!;
-    if (!pointer || calm?.matches) s.rig.setPointer(null, 0, r.width);
-    else s.rig.setPointer(pointer.x - (r.left + r.width / 2), pointer.y - (r.top + r.height / 2), r.width);
+    const to = pointer && !calm?.matches ? { x: pointer.x - (r.left + r.width / 2), y: pointer.y - (r.top + r.height / 2) } : null;
+    const near = !!to && botGaze(to.x, to.y, r.width) !== null;
+    if (!near && !gazing.has(el)) return;
+    if (near) gazing.add(el); else gazing.delete(el);
+    s.rig.setPointer(near ? to!.x : null, near ? to!.y : 0, r.width);
     faces?.wake(s);
   });
 }

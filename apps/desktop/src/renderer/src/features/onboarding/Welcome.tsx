@@ -53,7 +53,7 @@ export function Welcome({ offer, onNext, onSignIn, signingIn }: {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="drag absolute inset-x-0 top-0 h-12" />
-      <div className="relative z-[1] flex flex-col items-center justify-center px-10 text-center" style={{ height: Math.max(380, h - below) }}>
+      <div className="pointer-events-none relative z-[1] flex flex-col items-center justify-center px-10 text-center *:pointer-events-auto" style={{ height: Math.max(380, h - below) }}>
         <motion.div {...rise(0.05, 14)}>
           <Headline className="max-w-[760px] text-[54px] leading-[1.06] [@media(max-height:760px)]:text-[44px]">{t('onboarding.welcome.headline')}</Headline>
         </motion.div>

@@ -82,8 +82,13 @@ export function interpolate(template: string, params?: MessageParams): string {
 
 /** The string `key` in the current language (English when it isn't translated), with its parameters filled. */
 export function t(key: MessageKey | (string & {}), params?: MessageParams): string {
-  return interpolate(dictionary(current)[key] ?? english()[key] ?? key, params);
+  const template = dictionary(current)[key] ?? english()[key] ?? key;
+  return interpolate(current === 'fr' && params ? elide(template, params) : template, params);
 }
+
+/** French elides before a name that starts with a vowel: « d’Appu », « qu’Appu » */
+const elide = (template: string, params: MessageParams): string =>
+  template.replace(/\b([Dd]|[Qq]u)e (?=\{(\w+)\})/g, (m, head: string, k: string) => (/^[aàâeéèêëiîïoôuûù]/i.test(String(params[k] ?? '')) ? `${head}’` : m));
 
 /**
  * `t` for a sentence with parts that aren't plain text (a name in bold, a link): the string split around its

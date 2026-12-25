@@ -107,7 +107,7 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
       </div>
       <LimitMeter left={out ? 0 : left} tone={tone} className="h-1.5 w-full" />
       <span className={cn('text-end text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('agents.limits.billed') : backInText(w.resetsAt, now)) : limitLeftText(left)}</span>
-      <span className="truncate text-end text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
+      <span className="text-end text-note text-balance text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
     </div>
   );
 }

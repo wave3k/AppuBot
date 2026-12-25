@@ -115,3 +115,11 @@ describe('simple commands (Auto runs them)', () => {
     expect(isSimpleCommand(c)).toBe(false);
   });
 });
+
+describe('commands that look like looking', () => {
+  it('asks for options that write, delete or run a program, and for keys', () => {
+    for (const c of ['fd . /home/u -x rm', 'fd -HX rm', 'rg --pre ./x.sh foo', 'git diff --output=/tmp/x', 'git grep -O vim foo', 'yq -i .a=1 f.yml', 'sort --compress-program=sh f', 'tree -o out.txt', 'hostname evil', 'date -s 2020-01-01',
+      'cat ~/.ssh/id_ed25519', 'head /opt/app/.env', 'cat data/secretbox.key', 'git show HEAD:.env']) expect(isSimpleCommand(c), c).toBe(false);
+    for (const c of ['fd -e ts src', 'rg -n TODO src', 'git diff HEAD~1', 'yq .a f.yml', 'sort -u f', 'tree -L 2', 'hostname', 'hostname -f', 'date +%F', 'cat src/env.ts', 'ls ~/project']) expect(isSimpleCommand(c), c).toBe(true);
+  });
+});

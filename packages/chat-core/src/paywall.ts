@@ -648,7 +648,7 @@ ${scheme(o.dark, PAYWALL_TOKENS.dark)}
 .pw-sub{margin-top:6px;font-size:14px}
 .pw-cta{margin-top:20px}
 .pw-cta-stack{display:flex;flex-direction:column;gap:8px}
-.pw .pw-btn{appearance:none;display:inline-flex;width:100%;align-items:center;justify-content:center;gap:8px;height:42px;margin:0;padding:0 18px;border:0;border-radius:9999px;font-size:15px;line-height:20px;font-weight:500;white-space:nowrap;user-select:none;cursor:pointer;text-decoration:none;background:transparent;color:var(--pw-fg);box-shadow:inset 0 0 0 1px var(--pw-btn-ring);transition:background-color .2s,box-shadow .2s}
+.pw .pw-btn{appearance:none;display:inline-flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;padding:6px 18px;border:0;border-radius:9999px;font-size:15px;line-height:20px;font-weight:500;text-align:center;user-select:none;cursor:pointer;text-decoration:none;background:transparent;color:var(--pw-fg);box-shadow:inset 0 0 0 1px var(--pw-btn-ring);transition:background-color .2s,box-shadow .2s}
 .pw .pw-btn:hover{background:var(--pw-btn-hover);text-decoration:none}
 .pw .pw-btn[data-primary]{background:var(--pw-btn-primary);color:var(--pw-btn-primary-fg);box-shadow:none}
 .pw .pw-btn[data-primary]:hover{background:var(--pw-btn-primary-hover)}

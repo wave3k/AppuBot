@@ -14,6 +14,7 @@ import { openThread } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
+import { getLocale } from '@appubot/chat-core';
 import { PAGE_LABEL, PAGE_SUBTITLE, PageBar } from '../../components/layout/PageHeader';
 
 type Outcome = ProactiveWake['outcome'];
@@ -30,7 +31,7 @@ const passes = (f: Filter, o: Outcome) => f === 'all' || (f === 'trouble' ? o ==
 interface Wake extends ProactiveWake { bot: Bot }
 interface Data { wakes: Wake[]; loops: OpenLoop[]; watches: Watch[] }
 
-const hhmm = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const hhmm = (at: number) => new Date(at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
 const dayKey = (at: number) => new Date(at).toDateString();
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
@@ -71,7 +72,7 @@ export function JournalView() {
   const dropLoop = (id: string) => { setData((d) => d && { ...d, loops: d.loops.filter((x) => x.id !== id) }); void rpc('proactive.dropLoop', { id }).catch(() => undefined); };
   const dropWatch = (id: string) => { setData((d) => d && { ...d, watches: d.watches.filter((x) => x.id !== id) }); void rpc('proactive.dropWatch', { id }).catch(() => undefined); };
   const botOf = (id: string) => bots.find((b) => b.id === id);
-  const relative = (at: number) => (dayKey(at) === dayKey(now) ? hhmm(at) : new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  const relative = (at: number) => (dayKey(at) === dayKey(now) ? hhmm(at) : new Date(at).toLocaleString(getLocale(), { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
 
   if (!proactive.length) {
     return (
@@ -92,7 +93,7 @@ export function JournalView() {
   const dayLabel = (at: number) => {
     if (dayKey(at) === dayKey(now)) return t('journal.today');
     if (dayKey(at) === dayKey(now - 86400_000)) return t('journal.yesterday');
-    return new Date(at).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    return new Date(at).toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   };
   const selected = botFilter ? botOf(botFilter) : undefined;
 

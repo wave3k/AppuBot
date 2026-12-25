@@ -1,4 +1,5 @@
 /** RPC method table + role gating + hello snapshot. */
+import { mayOnWake } from './services/wakeRules';
 import { library, market, navigate, overview, planning, updateSettings } from './services/agentLook';
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
@@ -163,9 +164,16 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
  */
 const HIDDEN_ALLOWED = new Set<MethodName>(['agent.remember', 'agent.about.add', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall', 'agent.context', 'agent.react', 'system.ping']);
 
-/** Throws `forbidden` for an agent's call that would act or show in the chat while its thread runs a hidden turn. */
-export function checkHiddenTurn(method: MethodName, cx: CallCtx, isHidden: (threadId: string) => boolean): void {
+/**
+ * Throws `forbidden` for an agent's call that would act or show in the chat while its thread runs a hidden turn. A
+ * proactive wake (`isWake`) is one too, with the tools to look and prepare (services/wakeRules.ts).
+ */
+export function checkHiddenTurn(method: MethodName, cx: CallCtx, isHidden: (threadId: string) => boolean, isWake?: (threadId: string) => boolean, params?: unknown): void {
   if (cx.role !== 'agent' || !cx.agent || HIDDEN_ALLOWED.has(method) || !isHidden(cx.agent.threadId)) return;
+  if (isWake?.(cx.agent.threadId)) {
+    if (mayOnWake(method, params)) return;
+    throw new RpcError('forbidden', 'Not on a proactive wake: nobody is here to agree. Only read and prepare drafts; tell the person what you would do and let them decide.');
+  }
   throw new RpcError('forbidden', 'Not now: no tools in this turn. Reply with text only.');
 }
 

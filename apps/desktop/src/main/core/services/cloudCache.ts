@@ -75,7 +75,8 @@ export class CloudCache {
       else chmodSync(this.dir, 0o700);
       const sealed = this.seal(data);
       const f: CacheFile = { v: VERSION, key, owner, savedAt: Date.now(), sealed: sealed !== null, data: sealed ?? data };
-      writeFileAtomic(this.fileOf(key), JSON.stringify(f), 0o600);
+      // no fsync: megabytes rewritten while a reply streams, and a copy lost to a power cut is read again from the computer
+      writeFileAtomic(this.fileOf(key), JSON.stringify(f), 0o600, false);
     } catch (e) {
       this.ctx.log.warn('cloud cache: saving a copy failed', errMsg(e));
     }

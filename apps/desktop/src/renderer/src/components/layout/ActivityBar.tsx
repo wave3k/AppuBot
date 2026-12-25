@@ -84,7 +84,7 @@ export function ActivityBar() {
     const here = p.id === on;
     const label = t(p.label);
     return (
-      <Tooltip key={p.id} label={label} side="right">
+      <Tooltip key={p.id} label={label} side="right" always>
         <motion.button
           type="button"
           aria-label={label}
@@ -109,7 +109,7 @@ export function ActivityBar() {
         const here = p.id === on;
         const label = t(p.label);
         return (
-          <Tooltip key={p.id} label={label} side="right">
+          <Tooltip key={p.id} label={label} side="right" always>
             <motion.button
               type="button"
               aria-label={label}
@@ -159,7 +159,7 @@ export function ActivityBar() {
           },
         ]}
         trigger={(tp) => (
-          <Tooltip label={moreLabel} side="right">
+          <Tooltip label={moreLabel} side="right" always>
             <button type="button" aria-label={moreLabel} {...tp} className={cn('no-drag squircle relative grid size-10 place-items-center rounded-[12px] outline-none hover:text-fg-2 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', tuckedOn ? 'bg-surface-2 text-fg ab-edge' : 'text-muted')}>
               <Icon icon={MoreHorizontal} size={20} />
             </button>

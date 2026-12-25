@@ -5,6 +5,7 @@
  */
 import { join } from 'node:path';
 import { BrowserWindow, shell } from 'electron';
+import { frameMayNavigate } from './frameGuard';
 import { appIconPath, browserMayOpen, themeBackground } from './window';
 
 let win: BrowserWindow | null = null;
@@ -61,6 +62,10 @@ export function openDashboardWindow(target?: DashboardTarget): void {
       e.preventDefault();
       if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     }
+  });
+  // a card's page in a frame can't send itself anywhere else (frameGuard.ts)
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && !frameMayNavigate(e.frame?.url, e.url)) e.preventDefault();
   });
   win.webContents.on('will-redirect', (e, url) => { if (url !== win?.webContents.getURL()) e.preventDefault(); });
   load(win, q);

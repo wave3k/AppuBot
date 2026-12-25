@@ -93,7 +93,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
       )}
       </div>
 
-      {accessories.length && !worn?.photo && !value.dot ? (
+      {accessories.length && !worn?.photo && !value.dot && tab !== 'dots' ? (
         <div role="radiogroup" aria-label={t('bots.look.wears')} className="grid grid-cols-7 items-center gap-1">
           <LookTile figure={figure} color={value.color} size={30} label={accessoryLabel('')} selected={!value.accessory} onClick={() => onChange({ accessory: '' })} />
           {accessories.map((a) => (

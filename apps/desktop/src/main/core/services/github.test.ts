@@ -18,7 +18,10 @@ import { githubLoginIn, looksLikeToken, parseCredential, runProgram, withGithubC
 const TOKEN = 'gho_abcdefghijklmnopqrstuvwxyz0123456789';
 const cores: Core[] = [];
 const roots: string[] = [];
+const XDG = process.env.XDG_CONFIG_HOME;
 afterEach(async () => {
+  if (XDG === undefined) delete process.env.XDG_CONFIG_HOME;
+  else process.env.XDG_CONFIG_HOME = XDG;
   for (const c of cores.splice(0)) await c.stop();
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
@@ -30,6 +33,8 @@ async function make(io: Partial<GitIo> = {}, github: (auth: string) => Response 
   roots.push(root);
   const home = join(root, 'home');
   mkdirSync(home);
+  // git reads `XDG_CONFIG_HOME/git/config` whatever HOME says: left as it was, the tests wrote into this machine's own
+  process.env.XDG_CONFIG_HOME = join(home, '.config');
   const asked: Made['asked'] = [];
   const core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },

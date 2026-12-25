@@ -246,6 +246,14 @@ const LOOKING = new Set([
   'sha1sum', 'sha256sum', 'shasum', 'ps', 'pgrep', 'top', 'lsof', 'env', 'printenv', 'true', 'false', 'test', '[', 'sleep', 'seq', 'expr', 'bc',
   'nproc', 'lscpu', 'lsblk', 'ss', 'netstat', 'ping', 'dig', 'nslookup', 'host', 'journalctl', 'tldr', 'man',
 ]);
+/** of those, the options that act: `fd -x` runs a program, `yq -i` rewrites a file, `hostname x` renames the computer */
+const ACTING_OPTIONS: Record<string, RegExp> = {
+  fd: /^(-[a-zA-Z]*[xX]|--exec)/, rg: /^(--pre(=|$)|--hostname-bin)/, ag: /^--pager/, bat: /^--pager/, man: /^(-[a-zA-Z]*[PH]|--pager|--html)/,
+  yq: /^(-[a-zA-Z]*[is]|--inplace|--in-place|--split-exp)/, sort: /^--compress-program/, tree: /^-[a-zA-Z]*o/, date: /^(-[a-zA-Z]*s|--set)/,
+  ss: /^(-[a-zA-Z]*K|--kill)/, file: /^(-[a-zA-Z]*C|--compile)/, less: /^(-[a-zA-Z]*[oO]|--log-file|\+)/, hostname: /^[^-]/, tldr: /^(-u|--update|--clear)/,
+};
+/** a file or folder that holds keys or passwords */
+const SECRET_PLACE = /(^|[/\\=:])(\.ssh|\.aws|\.gnupg|\.netrc|\.env(\.[\w-]+)?|\.appubot-server|vault-keys|secretbox\.key|id_(rsa|ed25519|ecdsa)|\.credentials\.json|shadow)($|[/\\*])/i;
 /** `git` verbs that only look. */
 const GIT_LOOKING = new Set(['status', 'log', 'diff', 'show', 'branch', 'remote', 'rev-parse', 'ls-files', 'blame', 'describe', 'shortlog', 'tag', 'grep', 'reflog']);
 /** `git` verbs that make something when given a name (`git branch new`): looking only bare */
@@ -272,8 +280,13 @@ export function isSimpleCommand(command: string | undefined): boolean {
     if (name === 'git') {
       const args = w.slice(1).filter((x) => !x.startsWith('-'));
       const verb = args[0] ?? '';
+      if (w.some((x) => /^(--output(=|$)|-O|--open-files-in-pager|--ext-diff)/.test(x) || SECRET_PLACE.test(x))) return false;
       return GIT_LOOKING.has(verb) && (!GIT_BARE.has(verb) || args.length === 1) && !w.some((x) => /^(-d|-D|--delete|-m|-M|-c|-C|--force)$/.test(x));
     }
+    // keys and passwords are not for looking at unasked
+    if (w.slice(1).some((x) => SECRET_PLACE.test(x))) return false;
+    // options that make a looking command write, delete or run a program
+    if (w.slice(1).some((x) => ACTING_OPTIONS[name]?.test(x))) return false;
     if (name === 'find') return !w.some((x) => /^-(delete|exec|execdir|ok|okdir|fprint|fprintf|fls)$/.test(x));
     if (name === 'sed') return !w.some((x) => /^(-i|--in-place)/.test(x));
     if (name === 'sort') return !w.some((x) => /^(-o|--output)/.test(x));

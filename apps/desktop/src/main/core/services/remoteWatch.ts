@@ -10,6 +10,8 @@ import { GatewayClient, cloudDirectUrl, directSession, pathOfUrl } from '@appubo
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 
+const RETRY_INCOMPATIBLE_MS = 10 * 60_000;
+
 export type RemoteBotState = 'working' | 'needs-you' | null;
 export interface RemoteComputerState {
   id: string;
@@ -21,6 +23,8 @@ export interface RemoteComputerState {
 interface Watched {
   name: string;
   client: GatewayClient;
+  /** what it was connected with: pairing again makes another */
+  sig: string;
   up: boolean;
   bots: Map<string, Bot>;
   threads: Map<string, Thread>;
@@ -92,10 +96,20 @@ export class RemoteWatchService {
     }
     for (const c of paired) {
       const have = this.watched.get(c.id);
-      if (have) { have.name = c.name; continue; }
+      if (have) {
+        have.name = c.name;
+        if (have.sig === this.signature(c.id)) continue;
+        have.client.close();
+        this.watched.delete(c.id);
+      }
       try { this.watch(c.id, c.name); } catch (e) { this.ctx.log.warn(`remote watch: ${c.name} failed`, errMsg(e)); }
     }
     this.changed();
+  }
+
+  private signature(id: string): string {
+    const c = this.ctx.s.selfHosted.connection(id);
+    return c ? `${c.publicUrl}\n${c.key}\n${c.token}` : '';
   }
 
   private watch(id: string, name: string): void {
@@ -111,7 +125,7 @@ export class RemoteWatchService {
       openSocket: (u) => session().openSocket(pathOfUrl(u)),
       log: (...a: unknown[]) => this.ctx.log.debug('remote watch', a.map(String).join(' ')),
     });
-    const w: Watched = { name, client, up: false, bots: new Map(), threads: new Map(), asks: new Map(), unread: 0 };
+    const w: Watched = { name, client, sig: this.signature(id), up: false, bots: new Map(), threads: new Map(), asks: new Map(), unread: 0 };
     this.watched.set(id, w);
     client.onState((state) => {
       const up = state === 'connected';
@@ -120,8 +134,12 @@ export class RemoteWatchService {
         w.threads = new Map(client.snapshot.threads.map((t) => [t.id, t]));
         w.asks = new Map(client.snapshot.pendingPermissions.map((p) => [p.id, p.threadId]));
       }
-      // refused for good (removed there, a version too old): no point trying again until the app restarts
+      // refused (removed there: pairing again reconnects): no point trying again
       if (state === 'unauthorized' || state === 'incompatible') client.close();
+      // a version apart ends with one of the two updating, so it is tried again later
+      if (state === 'incompatible') {
+        setTimeout(() => { if (this.started && this.watched.get(id) === w) { this.watched.delete(id); this.sync(); } }, RETRY_INCOMPATIBLE_MS).unref?.();
+      }
       if (up !== w.up) { w.up = up; this.ctx.log.info(`remote watch: ${w.name} ${up ? 'connected' : `not connected (${state})`}`); this.changed(); }
     });
     client.on('bot.updated', (b: EventPayload<'bot.updated'>) => { w.bots.set(b.id, b); this.changed(); });

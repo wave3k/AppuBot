@@ -70,14 +70,14 @@ function saysNothingNew(el: HTMLElement, label: string): boolean {
 }
 
 /** A tooltip around one control: hover/focus after a short delay, below (or above) the trigger. No `label`, no tooltip. */
-export function Tooltip({ label, children, side = 'bottom' }: { label: ReactNode; children: ReactElement<TriggerProps>; side?: Side }) {
+export function Tooltip({ label, children, side = 'bottom', always }: { label: ReactNode; children: ReactElement<TriggerProps>; side?: Side; /** shown even with tooltips turned off: the only name an icon has */ always?: boolean }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const show = (el: Element) => {
     if (timer.current) clearTimeout(timer.current);
     // off unless the person turned tooltips on (Settings › Appearance)
-    if (label === null || label === undefined || label === '' || !appearanceNow().tooltips) return;
+    if (label === null || label === undefined || label === '' || (!always && !appearanceNow().tooltips)) return;
     timer.current = setTimeout(() => { if (!isOpen(el)) setAnchor(el.getBoundingClientRect()); }, DELAY);
   };
   const hide = () => { if (timer.current) clearTimeout(timer.current); setAnchor(null); };

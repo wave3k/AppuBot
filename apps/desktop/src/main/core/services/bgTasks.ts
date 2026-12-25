@@ -6,6 +6,7 @@
  * `task_output` reads a task, `stop_task` ends one. Tasks live while the app runs.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import { Script } from 'node:vm';
 import { getPathString, withPath } from '@appubot/agent-runtime';
 import { newId, type Part } from '@appubot/protocol';
 import { t } from '../i18n';
@@ -47,12 +48,25 @@ interface Task {
   timer?: NodeJS.Timeout;
 }
 
+/** ended tasks kept to be read */
+const ENDED_KEPT = 50;
+/** how long a task asked to stop has before it is killed outright */
+const KILL_AFTER_MS = 5_000;
+/** the longest line the watched pattern sees */
+const LINE_MAX = 4_000;
+/** what running the pattern over a chunk may take */
+const PATTERN_MS = 100;
+const FIND = new Script('lines.findIndex((l) => re.test(l))');
+
 const tail = (s: string, lines: number) => s.split('\n').slice(-lines).join('\n').trim();
 
 export class BackgroundTasksService {
   private tasks = new Map<string, Task>();
 
   constructor(private ctx: CoreCtx) {}
+
+  /** a command of a bot's is running: a restart would kill it */
+  busy(): boolean { return [...this.tasks.values()].some((t) => t.state === 'running'); }
 
   shutdown(): void {
     for (const t of this.tasks.values()) if (t.state === 'running') this.kill(t);
@@ -84,8 +98,10 @@ export class BackgroundTasksService {
       pending += text;
       const lines = pending.split('\n');
       pending = lines.pop() ?? '';
-      const hit = lines.find((l) => task.watch!.test(l));
-      if (hit) this.watched(task, hit);
+      // output with no line ends: only its end is looked at
+      pending = pending.slice(-LINE_MAX);
+      const hit = this.firstHit(task, lines);
+      if (hit !== undefined) this.watched(task, hit);
     };
     proc.stdout?.on('data', onData);
     proc.stderr?.on('data', onData);
@@ -96,6 +112,23 @@ export class BackgroundTasksService {
     task.timer.unref?.();
     this.ctx.log.info(`task ${task.id} for ${bot.name}: ${p.command.slice(0, 200)}`);
     return task.id;
+  }
+
+  /**
+   * The first line the bot's pattern matches. The pattern is the bot's and runs on the core's thread, so it is given
+   * a moment and no more: one that takes longer (`(a+)+$`) would freeze every chat, and stops being watched.
+   */
+  private firstHit(task: Task, lines: string[]): string | undefined {
+    if (!task.watch || !lines.length) return undefined;
+    try {
+      const i = FIND.runInNewContext({ re: task.watch, lines: lines.map((l) => l.slice(-LINE_MAX)) }, { timeout: PATTERN_MS }) as number;
+      return i < 0 ? undefined : lines[i];
+    } catch (e) {
+      delete task.watch;
+      task.output += '\n[AppuBot stopped watching: the notify_on pattern takes too long to run]';
+      this.ctx.log.warn(`task ${task.id}: notify_on took too long, not watched any more`, errMsg(e));
+      return undefined;
+    }
   }
 
   private watched(task: Task, line: string): void {
@@ -113,12 +146,19 @@ export class BackgroundTasksService {
     task.endedAt = Date.now();
     task.state = task.state === 'running' ? (code === 0 ? 'done' : 'failed') : task.state;
     task.proc = null;
+    this.forgetOld();
     if (!task.wake) return;
     const how = code === 0 ? 'finished' : code === null ? 'stopped' : `failed (exit code ${code})`;
     const secs = Math.round((task.endedAt - task.startedAt) / 1000);
     const state = code === 0 ? 'done' as const : code === null ? 'stopped' as const : 'failed' as const;
     const note = { type: 'system' as const, level: state === 'failed' ? 'warning' as const : 'info' as const, text: t(`main.tasks.${state}`, { name: task.name }), task: { id: task.id, name: task.name, state } };
     this.wakeBot(task, `[From AppuBot, not from the user: your background task "${task.name}" (${task.id}) ${how} after ${secs} s.]\n\nLast output:\n${tail(task.output, 40) || '(nothing)'}\n\nCarry on with what it was for, and give the user the result.`, note);
+  }
+
+  /** the latest ended tasks stay readable; older ones are let go */
+  private forgetOld(): void {
+    const ended = [...this.tasks.values()].filter((t) => t.state !== 'running').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+    for (const t of ended.slice(ENDED_KEPT)) this.tasks.delete(t.id);
   }
 
   private wakeBot(task: Task, text: string, note?: Part): void {
@@ -134,6 +174,13 @@ export class BackgroundTasksService {
       if (process.platform !== 'win32') process.kill(-p.pid, 'SIGTERM');
       else p.kill();
     } catch { try { p.kill(); } catch { /* gone */ } }
+    // one that ignores being asked is made to
+    if (process.platform !== 'win32') {
+      const pid = p.pid;
+      const force = setTimeout(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }, KILL_AFTER_MS);
+      force.unref?.();
+      p.once('close', () => clearTimeout(force));
+    }
   }
 
   private mine(a: AgentContext, id: string): Task {

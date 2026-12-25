@@ -11,6 +11,7 @@ import type { Bot, Message } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { checkHiddenTurn } from '../handlers';
 import { backoffMs, fingerprint, inHours, isReadTool, watchItems } from './proactive';
 
 let core: Core;
@@ -177,6 +178,21 @@ describe('proactive bots', () => {
     expect(pro().wakeFor(ada, at + 8 * H)).toBeNull();
   });
 
+  it('looks around less and less often while it finds nothing', async () => {
+    turnOn();
+    const at = Date.now() + 4 * H;
+    expect(await pro().tick(at)).toBe(ada.id);
+    onWake = () => { core.services.chat.markQuiet(chat); return 'Nothing new.'; };
+    expect(await pro().tick(at + 4 * H)).toBe(ada.id);
+    // one look found nothing: the next one waits twice as long (12 h at normal)
+    expect(pro().wakeFor(ada, at + 11 * H)).toBeNull();
+    expect(pro().wakeFor(ada, at + 17 * H)).toEqual({ threadId: chat, explore: true });
+    expect(await pro().tick(at + 17 * H)).toBe(ada.id);
+    // then four times (24 h)
+    expect(pro().wakeFor(ada, at + 30 * H)).toBeNull();
+    expect(pro().wakeFor(ada, at + 42 * H)).toEqual({ threadId: chat, explore: true });
+  });
+
   it('watches an app by itself and wakes the bot only with what is new', async () => {
     turnOn();
     let inbox = [{ id: 'm1', subject: 'Welcome', from: 'news@x.com' }];
@@ -214,6 +230,55 @@ describe('proactive bots', () => {
     expect(await pro().tick(at)).toBe(ada.id);
     expect(wakes.at(-1)).toContain('summary of the day');
     expect(pro().wakeFor(ada, at + 60_000)?.kind).not.toBe('digest');
+  });
+
+  it('keeps what a watch saw when its wake does not run, and ignores an empty answer', async () => {
+    turnOn();
+    let inbox = [{ id: 'm1', subject: 'Welcome' }];
+    const services = core.services as unknown as { composioFor: unknown };
+    const real = services.composioFor;
+    services.composioFor = () => ({ offersApps: () => false, execute: async () => ({ text: JSON.stringify({ data: { messages: inbox } }), isError: false }) });
+    const proactiveTurn = core.services.chat.proactiveTurn;
+    try {
+      const at = Date.now();
+      await pro().addWatch({ botId: ada.id, threadId: chat }, { what: 'Mail', tool_slug: 'GMAIL_FETCH_EMAILS', arguments: {}, everyMinutes: 30 }, at);
+      inbox = [];
+      await pro().checkWatches(at + 31 * 60_000);
+      inbox = [{ id: 'm1', subject: 'Welcome' }];
+      await pro().checkWatches(at + 62 * 60_000);
+      expect(pro().watches(ada.id)[0]).toMatchObject({ fired: 0 });
+      inbox = [...inbox, { id: 'm2', subject: 'Invoice' }];
+      await pro().checkWatches(at + 93 * 60_000);
+      // the person writes meanwhile, or the agent fails: the wake gives nothing
+      core.services.chat.proactiveTurn = async () => null;
+      expect(await pro().tick(at + 94 * 60_000)).toBe(ada.id);
+      core.services.chat.proactiveTurn = proactiveTurn;
+      onWake = () => 'The invoice is here.';
+      expect(await pro().tick(at + 100 * 60_000)).toBe(ada.id);
+      expect(wakes.at(-1)).toContain('Invoice');
+      expect(pro().wakeFor(ada, at + 200 * 60_000)?.kind).not.toBe('watch');
+    } finally { services.composioFor = real; core.services.chat.proactiveTurn = proactiveTurn; }
+  });
+
+  it('runs a wake as one, with tools to look and prepare only', async () => {
+    turnOn();
+    let during = false;
+    onWake = () => { during = core.services.chat.isWakeTurn(chat) && core.services.chat.isHiddenTurn(chat); return 'QUIET'; };
+    expect(await pro().tick(Date.now() + 4 * H)).toBe(ada.id);
+    expect(during).toBe(true);
+    const cx = { role: 'agent' as const, deviceId: 'd', host: '', agent: { botId: ada.id, threadId: chat } } as unknown as Parameters<typeof checkHiddenTurn>[1];
+    const call = (method: Parameters<typeof checkHiddenTurn>[0], params: unknown, wake: boolean) => () => checkHiddenTurn(method, cx, () => true, () => wake, params);
+    const tools = (...slugs: string[]) => ({ tools: slugs.map((tool_slug) => ({ tool_slug, arguments: {} })) });
+    expect(call('agent.proactive.quiet', {}, true)).not.toThrow();
+    expect(call('agent.apps.execute', tools('GMAIL_FETCH_EMAILS', 'GMAIL_CREATE_EMAIL_DRAFT'), true)).not.toThrow();
+    for (const bad of ['GMAIL_SEND_EMAIL', 'GMAIL_SEND_DRAFT', 'GOOGLESHEETS_FIND_REPLACE', 'GOOGLEDOCS_FIND_AND_REPLACE_TEXT']) expect(call('agent.apps.execute', tools('GMAIL_FETCH_EMAILS', bad), true)).toThrow(/proactive wake/);
+    expect(call('agent.connectors.call', { name: 'listIssues', arguments: {} }, true)).not.toThrow();
+    expect(call('agent.connectors.call', { name: 'createIssue', arguments: {} }, true)).toThrow();
+    expect(call('browser.act', { action: { do: 'snapshot' } }, true)).not.toThrow();
+    expect(call('browser.act', { action: { do: 'click', ref: 'e1' } }, true)).toThrow();
+    expect(call('agent.askForm', {}, true)).toThrow();
+    // any other hidden turn: memory only
+    expect(call('agent.proactive.quiet', {}, false)).toThrow(/no tools in this turn/);
   });
 
   it('reads items out of an app’s answer, and only lets a watch read', () => {

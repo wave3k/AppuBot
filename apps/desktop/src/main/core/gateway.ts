@@ -995,7 +995,7 @@ export class Gateway {
     };
     try {
       checkRole(m, p.data.params, cx);
-      checkHiddenTurn(m, cx, (threadId) => this.ctx.s.chat.isHiddenTurn(threadId));
+      checkHiddenTurn(m, cx, (threadId) => this.ctx.s.chat.isHiddenTurn(threadId), (threadId) => this.ctx.s.chat.isWakeTurn(threadId), p.data.params);
       checkWorking(m, this.ctx.s.appUpdate.stopped);
       // someone is using AppuBot: a downloaded update holds its restart for a while
       if (cx.role !== 'agent' && ACTIVITY_METHODS.has(m)) this.ctx.s.appUpdate.noteActivity();

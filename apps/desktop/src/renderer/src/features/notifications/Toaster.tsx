@@ -107,7 +107,8 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
       animate={{
         opacity: index >= SHOWN && !expanded ? 0 : 1,
         x: 0,
-        y,
+        // the deck grows upwards from its front card
+        y: -y,
         scale: expanded ? 1 : 1 - Math.min(index, SHOWN - 1) * 0.05,
       }}
       exit={{ opacity: 0, x: 'calc(100% + 16px)' }}
@@ -126,9 +127,9 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
       tabIndex={clickable && !behind ? 0 : undefined}
       onClick={open}
       onKeyDown={(e) => { if (clickable && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); open(); } }}
-      style={{ zIndex: 50 - index, height: behind ? frontHeight : undefined, transformOrigin: 'top center' }}
+      style={{ zIndex: 50 - index, height: behind ? frontHeight : undefined, transformOrigin: 'bottom center' }}
       className={cn(
-        'group/toast no-drag absolute inset-x-0 top-0 select-none rounded-[21px] outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        'group/toast no-drag absolute inset-x-0 bottom-0 select-none rounded-[21px] outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
         clickable && 'cursor-pointer',
         behind ? 'pointer-events-none overflow-hidden' : 'pointer-events-auto',
       )}
@@ -176,7 +177,7 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
 // in the dev app and in a mock build (bench/shots.mjs shoots it)
 const PREVIEW = (import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof location !== 'undefined' && new URLSearchParams(location.search).get('toasts') === '1';
 
-/** The in-app notices (notification events, errors, confirmations), top right under the header. */
+/** The in-app notices (notification events, errors, confirmations), bottom right above the composer: out of the way of the pages’ controls, which sit at the top. */
 export function Toaster() {
   const toasts = useStore((s) => s.toasts);
   const [hover, setHover] = useState(false);
@@ -205,7 +206,7 @@ export function Toaster() {
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
       style={{ height: height + (hover ? 12 : 0) }}
-      className="fixed top-16 end-4 z-[90] w-[360px]"
+      className="pointer-events-none fixed bottom-28 end-4 z-[90] w-[360px]"
     >
       <AnimatePresence initial={false}>
         {placed.map(({ t, i, y }) => (

@@ -395,6 +395,13 @@ export class VaultService {
     this.items.set(scope, items);
   }
 
+  /** A deleted bot's copies of keys go. The file stays, empty: a service file may name it. */
+  forgetBot(botId: string): void {
+    const path = this.keysFile(botId);
+    if (!existsSync(path)) return;
+    try { this.writePrivate(path, ''); } catch (e) { this.ctx.log.warn('vault: could not empty a keys file', errMsg(e)); }
+  }
+
   private keysFile(botId: string): string { return join(this.ctx.paths.dataDir, 'vault-keys', `${botId}.env`); }
 
   private readKeysFile(path: string): string[] {

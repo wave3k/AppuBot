@@ -15,7 +15,7 @@
   --st-card: #1f1f1f; --st-card-edge: #2c2c2c; --st-card-hover: #262626;
   --st-selected: #242424; --st-hover: #1b1b1b; --st-divider: #1f1f1f; --st-field-edge: #272727;
   --st-button: #272727; --st-button-hover: #2f2f2f; --st-button-edge: #2f2f2f;
-  --st-label: #989898; --st-on: #326ccb; --st-off: #272727; --st-avatar: #292929;
+  --st-label: #989898; --st-on: #326ccb; --st-off: #666666; --st-avatar: #292929;
 }
 
 /* cards: a lighter fill, a hairline inside, 16px corners, 8px above the first row and under the last; no lines between rows */

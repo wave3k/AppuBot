@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, PROACTIVE_LEVELS, ecoActive, type OpenLoop, type ProactiveLevel, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
-import { botLoginsText } from '@appubot/chat-core';
+import { botLoginsText, getLocale } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
 import { EcoLeaf, Initiative, Radar } from '../../components/ui/icons';
 import { BotHero } from './BotHero';
@@ -254,7 +254,7 @@ function EcoCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof 
     onSave({ eco: { on: choice !== 'off', ...(until ? { until } : {}), ...(auto ? { auto } : {}) } });
   };
   const status = state.why === 'limits' ? t('bots.panel.eco.byLimits')
-    : state.until ? t('bots.panel.eco.until', { time: new Date(state.until).toLocaleString([], new Date(state.until).toDateString() === new Date(now).toDateString() ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+    : state.until ? t('bots.panel.eco.until', { time: new Date(state.until).toLocaleString(getLocale(), new Date(state.until).toDateString() === new Date(now).toDateString() ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
       : state.on ? t('bots.panel.eco.on') : null;
   return (
     <SettingsCard className="shrink-0">

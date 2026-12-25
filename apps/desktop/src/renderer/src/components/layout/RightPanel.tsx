@@ -31,11 +31,13 @@ const PANEL_MAX = 720;
 
 /** the chat keeps this much beside a maximized panel */
 const CHAT_MAXIMIZED = 340;
+/** the pages\u2019 icons, at the window\u2019s left edge (ActivityBar) */
+const ACTIVITY_BAR = 58;
 
 /** How wide the panel can be in a window this wide: what was dragged, less what the chat needs (never under PANEL_MIN). Maximized: all the room but a strip of chat. */
 function panelWidth(wanted: number, windowWidth: number, sidebarWidth: number, maximized = false): number {
-  if (maximized) return Math.max(PANEL_MIN, windowWidth - sidebarWidth - CHAT_MAXIMIZED);
-  const room = Math.max(PANEL_MIN, windowWidth - sidebarWidth - CHAT_MIN);
+  if (maximized) return Math.max(PANEL_MIN, windowWidth - ACTIVITY_BAR - sidebarWidth - CHAT_MAXIMIZED);
+  const room = Math.max(PANEL_MIN, windowWidth - ACTIVITY_BAR - sidebarWidth - CHAT_MIN);
   return Math.min(wanted, room, PANEL_MAX);
 }
 
@@ -99,6 +101,8 @@ export function RightPanel() {
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar, maximized);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
+  // a window too narrow for Maximize to widen anything leaves its button's room to the tabs
+  const canMaximize = maximized || panelWidth(wanted, windowWidth, sidebar, true) > width;
 
   // slides in from the right edge and back out (Reduce motion: it just appears, MotionConfig)
   return (
@@ -128,7 +132,7 @@ export function RightPanel() {
               onAdd={(p) => ui.openRight(p)}
             />
           ) : <span className="flex-1" />}
-          {!inGroup ? (
+          {!inGroup && canMaximize ? (
             <Tooltip label={t(maximized ? 'nav.panel.restore' : 'nav.panel.maximize')}>
               <Button size="icon-sm" variant="ghost" icon={maximized ? Minimize2 : Maximize2} aria-label={t(maximized ? 'nav.panel.restore' : 'nav.panel.maximize')} aria-pressed={maximized} onClick={() => setState({ rightMax: !maximized })} className="no-drag" />
             </Tooltip>

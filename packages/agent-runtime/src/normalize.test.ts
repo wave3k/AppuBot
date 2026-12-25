@@ -90,7 +90,6 @@ describe('TurnAssembler', () => {
       part: {
         status: 'completed',
         rawInput: { path: '/tmp/a.txt' },
-        rawOutput: { ok: true },
         content: [
           { type: 'text', text: 'file body' },
           { type: 'diff', path: '/tmp/a.txt', oldText: null, newText: 'new' },
@@ -101,6 +100,16 @@ describe('TurnAssembler', () => {
     expect((upd2 as { part: { endedAt?: number } }).part.endedAt).toBeTypeOf('number');
     expect(a.terminalPartIndex('term1')).toBe(0);
     expect(a.terminalPartIndex('nope')).toBeUndefined();
+  });
+
+  it('keeps a raw output only when the content does not already show it, or the call failed', () => {
+    const a = new TurnAssembler();
+    const text = [{ type: 'content', content: { type: 'text', text: 'out' } }];
+    const part = (id: string, status: string, content: unknown[]) =>
+      (feed(a, [{ sessionUpdate: 'tool_call', toolCallId: id, title: 'Run', status, content, rawOutput: 'out' } as never])[0] as { part: { rawOutput?: unknown } }).part;
+    expect(part('a', 'completed', text).rawOutput).toBeUndefined();
+    expect(part('b', 'failed', text).rawOutput).toBe('out');
+    expect(part('c', 'completed', []).rawOutput).toBe('out');
   });
 
   it('creates a part for an update with an unknown toolCallId', () => {

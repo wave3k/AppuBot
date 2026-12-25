@@ -13,7 +13,7 @@
  * Everything else about it is changed afterwards in its side panel.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, BOT_TITLE_MAX, botShapesOf, type DotLook } from '@appubot/protocol';
+import { BOT_COLORS, BOT_TITLE_MAX, botAccessoriesOf, botShapesOf, type BotAccessory, type DotLook } from '@appubot/protocol';
 import { randomBotName } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
@@ -21,7 +21,7 @@ import { BotAvatar, Button, Dialog, Icon, cn } from '../../components/ui';
 import { createBot } from '../../lib/actions';
 import { getState, useStore } from '../../lib/store';
 import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicker';
-import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
+import { accessoryLabel, newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
 import { LookTile } from './LookTile';
 import { DOT_FALLBACK, DotsEditor } from './DotsEditor';
@@ -43,6 +43,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [characterId, setCharacterId] = useState('');
   // a dot worn over both (the Dots tab), or none
   const [dot, setDot] = useState<DotLook | null>(null);
+  const [accessory, setAccessory] = useState<BotAccessory | ''>('');
+  const listedAccessories = useStore((s) => s.system?.botAccessories);
+  const accessories = useMemo(() => botAccessoriesOf({ botAccessories: listedAccessories }), [listedAccessories]);
   const [tab, setTab] = useState<LookTab>('bot');
   const characters = useStore((s) => s.characters);
   const charactersOn = useStore((s) => s.charactersSupported);
@@ -58,6 +61,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setLook(randomLook(botShapesOf(getState().system)));
     setCharacterId('');
     setDot(null);
+    setAccessory('');
     setTab('bot');
     setCheer(undefined);
   }, [open]);
@@ -93,7 +97,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     // a name emptied by hand is "New Bot", and the bot asks what to call it in its first chat
     // shows at once (lib/actions.ts takes it back with an error if the computer refuses); the bot greets and sets itself up
     const titled = title.replace(/\s+/g, ' ').trim();
-    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(dot ? { dot } : {}), ...(titled ? { title: titled } : {}), greet: true });
+    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(dot ? { dot } : {}), ...(accessory && !dot && !worn?.photo ? { accessory } : {}), ...(titled ? { title: titled } : {}), greet: true });
     onClose();
   };
 
@@ -114,7 +118,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
         <form onSubmit={create} className="flex flex-col items-center pb-1">
           <div className="flex h-[112px] shrink-0 items-center justify-center">
             {dot ? <BotAvatar dot={dot} color={look.color} size={96} cheerKey={cheer} />
-              : worn ? <BotAvatar figure={worn} color={look.color} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} size={96} cheerKey={cheer} />}
+              : worn ? <BotAvatar figure={worn} color={look.color} accessory={accessory && !worn.photo ? accessory : null} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} accessory={accessory || null} size={96} cheerKey={cheer} />}
           </div>
 
           {/* the name sits under the bot like a caption, a random one to start; the dice picks another */}
@@ -176,6 +180,14 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
             </div>
           )}
           </div>
+
+          {accessories.length && !worn?.photo && !dot && tab !== 'dots' ? (
+            <div role="radiogroup" aria-label={t('bots.look.wears')} className="mt-3 grid shrink-0 grid-cols-7 items-center gap-1">
+              {(['', ...accessories] as const).map((a) => (
+                <LookTile key={a} figure={worn ?? look.shape} color={look.color} {...(a ? { accessory: a } : {})} size={30} label={accessoryLabel(a)} selected={accessory === a} onClick={() => setAccessory(a)} />
+              ))}
+            </div>
+          ) : null}
 
           <div role="radiogroup" aria-label={t('bots.look.colour')} className="mt-4 grid shrink-0 grid-cols-5 gap-2">
             {BOT_COLORS.map((c) => {
