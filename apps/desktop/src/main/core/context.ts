@@ -60,6 +60,7 @@ import type { MacLinkService } from './services/macLink';
 import type { OutsideApiService } from './services/outsideApi';
 import type { MacFilesService } from './services/macFiles';
 import type { StorageService } from './services/storage';
+import type { TrashService } from './services/trash';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BotBundleService } from './services/botBundle';
@@ -427,6 +428,8 @@ export interface Services {
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;
+  /** bots and chats deleted, kept 30 days */
+  trash: TrashService;
   characters: CharactersService;
   /** "Download my bots" on an AppuBot Cloud computer (a zip over the channel) */
   cloudExport: CloudExportService;

@@ -422,7 +422,10 @@ export function deleteThread(threadId: string): void {
   const bot = s.bots.find((b) => b.id === t.botId)?.name;
   confirm({
     title: tr('app.deleteThread.title'),
-    body: bot ? tr('app.deleteThread.body', { name: bot }) : tr('app.deleteThread.bodyNoName'),
+    // a computer from before the trash deletes for good, and says so
+    body: getState().system?.trash
+      ? (bot ? tr('app.deleteThread.bodyTrash', { name: bot }) : tr('app.deleteThread.bodyTrashNoName'))
+      : (bot ? tr('app.deleteThread.body', { name: bot }) : tr('app.deleteThread.bodyNoName')),
     confirmLabel: tr('common.delete'), danger: true,
     onConfirm: () => {
       void optimistic(

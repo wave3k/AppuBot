@@ -1155,6 +1155,16 @@ export const BotImportResultSchema = z.object({
 });
 export type BotImportResult = z.infer<typeof BotImportResultSchema>;
 
+/** A bot or a chat deleted by the person, still to be had back (`trash.list`). */
+export const TrashItemSchema = z.object({
+  id: z.string(), kind: z.enum(['bot', 'thread']),
+  /** the bot's name, or the chat's title */
+  name: z.string(), botName: z.string(), deletedAt: z.number(), expiresAt: z.number(),
+  /** how many chats with messages it holds */
+  chats: z.number(),
+});
+export type TrashItem = z.infer<typeof TrashItemSchema>;
+
 /* ---------- routines ---------- */
 export const RoutineSchema = z.object({
   id: Id, botId: Id, name: z.string(), prompt: z.string(),
@@ -1733,6 +1743,8 @@ export type SystemStats = z.infer<typeof SystemStatsSchema>;
 
 export const SystemInfoSchema = z.object({
   version: z.string(), hostName: z.string(), platform: z.string(), arch: z.string(), homeDir: z.string(), dataDir: z.string(),
+  /** deleted bots and chats are kept there for a while (`trash.*`): absent on a computer that deletes for good */
+  trash: z.boolean().optional(),
   tailscale: z.object({ installed: z.boolean(), running: z.boolean(), ips: z.array(z.string()), dnsName: z.string().optional(), tailnet: z.string().optional(), loginName: z.string().optional() }),
   gateway: z.object({
     port: z.number(), hosts: z.array(z.string()),

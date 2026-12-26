@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BotSchema, BotShape, ChatView, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, SystemStatsSchema, ServerStatusSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, TrashItemSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, SystemStatsSchema, ServerStatusSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, LibraryItemSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
@@ -406,6 +406,11 @@ export const Methods = {
   'threads.read': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'threads.rename': { params: z.object({ id: Id, title: z.string() }), result: ThreadSchema },
   'threads.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  /* the trash: what `bots.delete` and `threads.delete` removed, kept 30 days (full access only) */
+  'trash.list': { params: Empty, result: z.object({ items: z.array(TrashItemSchema) }) },
+  'trash.restore': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), botId: Id, threadId: Id.optional() }) },
+  /** for good: one entry, or without `id` the whole trash */
+  'trash.purge': { params: z.object({ id: Id.optional() }), result: z.object({ ok: z.literal(true) }) },
   'threads.setMode': { params: z.object({ id: Id, modeId: z.string() }), result: ThreadSchema },
   'threads.setModel': { params: z.object({ id: Id, modelId: z.string() }), result: ThreadSchema },
   /** Also becomes the bot's own `effort` (its next chats start with it). */

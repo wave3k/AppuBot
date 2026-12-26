@@ -20,5 +20,5 @@ export function withFileLines(text: string, paths: string[]): string {
   return `${text.trim()}\n\n${paths.map((p) => `Files: ${p}`).join('\n')}`.trim();
 }
 
-/** Drafts survive thread switches. */
-export const drafts = new Map<string, string>();
+/** Drafts survive thread switches, and closing the app (lib/drafts.ts). */
+export { drafts } from '../../lib/drafts';

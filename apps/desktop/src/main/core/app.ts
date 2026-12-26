@@ -59,6 +59,7 @@ import { VaultService } from './services/vault';
 import { SudoService } from './services/sudo';
 import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
+import { TrashService } from './services/trash';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BotBundleService } from './services/botBundle';
@@ -111,6 +112,7 @@ export function createCore(deps: CoreDeps): Core {
   s.analytics = new AnalyticsService(ctx);
   s.bots = new BotsService(ctx);
   s.threads = new ThreadsService(ctx);
+  s.trash = new TrashService(ctx);
   s.files = new FilesService(ctx);
   s.voice = new VoiceService(ctx);
   s.liveCall = new LiveCallService(ctx);
@@ -240,6 +242,7 @@ export function createCore(deps: CoreDeps): Core {
         s.appUpdate.start();
         s.analytics.start();
         s.storage.start();
+        s.trash.start();
         s.providers.warmChoices();
         s.limits.start();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
@@ -283,6 +286,7 @@ export function createCore(deps: CoreDeps): Core {
       s.freeAgent.stop();
       s.appUpdate.stop();
       s.storage.stop();
+      s.trash.stop();
       s.characters.shutdown();
       await step('analytics', () => s.analytics.stop());
       s.providers.stopWarm();

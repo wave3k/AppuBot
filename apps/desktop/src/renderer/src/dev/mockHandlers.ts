@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type TrashItem, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
@@ -79,6 +79,9 @@ export function createHandlers(g: MockGateway): Handlers {
   let teachTimer: ReturnType<typeof setInterval> | null = null;
   let pairingTimer: ReturnType<typeof setTimeout> | null = null;
 
+  const trash: (TrashItem & { back: () => { botId: string; threadId?: string } })[] = [];
+  const trashed = (kind: TrashItem['kind'], name: string, botName: string, chats: number): TrashItem =>
+    ({ id: `trash_${Date.now()}_${trash.length}`, kind, name, botName, chats, deletedAt: Date.now(), expiresAt: Date.now() + 30 * 86_400_000 });
   const bot = (id: string): Bot => {
     const b = g.db.bots.find((x) => x.id === id);
     if (!b) throw notFound('Bot');
@@ -190,7 +193,15 @@ export function createHandlers(g: MockGateway): Handlers {
       return putBot(next);
     },
     'bots.delete': (p) => {
-      bot(p.id);
+      const gone = bot(p.id);
+      const chats = g.db.threads.filter((t) => t.botId === p.id);
+      trash.unshift({ ...trashed('bot', gone.name, gone.name, chats.length), back: () => {
+        g.db.bots = [...g.db.bots, gone];
+        g.db.threads = [...g.db.threads, ...chats];
+        g.emit('bot.updated', gone);
+        for (const t of chats) g.emit('thread.updated', t);
+        return { botId: gone.id };
+      } });
       g.db.bots = g.db.bots.filter((b) => b.id !== p.id);
       g.db.threads = g.db.threads.filter((t) => t.botId !== p.id);
       g.db.skills = g.db.skills.filter((k) => k.botId !== p.id);
@@ -242,8 +253,23 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'threads.rename': (p) => g.patchThread(p.id, { title: p.title }),
     'threads.read': () => ({ ok: true as const }),
+    'trash.list': () => ({ items: trash.map(({ back: _back, ...item }) => item) }),
+    'trash.restore': (p) => {
+      const at = trash.findIndex((x) => x.id === p.id);
+      const item = trash.splice(at, 1)[0]!;
+      return { ok: true as const, ...item.back() };
+    },
+    'trash.purge': (p) => { trash.splice(0, trash.length, ...trash.filter((x) => p.id && x.id !== p.id)); return OK; },
     'threads.delete': (p) => {
-      g.thread(p.id);
+      const gone = g.thread(p.id);
+      const said = g.messages[p.id] ?? [];
+      const owner = g.db.bots.find((b) => b.id === gone.botId)?.name ?? '';
+      if (said.length) trash.unshift({ ...trashed('thread', gone.title, owner, 1), back: () => {
+        g.db.threads = [...g.db.threads, gone];
+        g.messages[gone.id] = said;
+        g.emit('thread.updated', gone);
+        return { botId: gone.botId, threadId: gone.id };
+      } });
       g.runs.drop(p.id);
       g.db.threads = g.db.threads.filter((t) => t.id !== p.id);
       g.db.pendingPermissions = g.db.pendingPermissions.filter((x) => x.threadId !== p.id);

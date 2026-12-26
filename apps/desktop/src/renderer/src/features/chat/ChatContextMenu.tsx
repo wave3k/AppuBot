@@ -61,6 +61,8 @@ export function chatMenuRows(target: HTMLElement, threadId: string): Row[] {
 export function useChatContextMenu(threadId: string): { onContextMenu: (e: ReactMouseEvent) => void; menu: React.ReactNode } {
   const [at, setAt] = useState<{ x: number; y: number; rows: Row[]; n: number } | null>(null);
   const onContextMenu = (e: ReactMouseEvent) => {
+    // a field in a card: its own Cut, Copy and Paste (the app's menu, electron/editMenu.ts)
+    if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
     const rows = chatMenuRows(e.target as HTMLElement, threadId);
     if (!rows.length) return;
     e.preventDefault();

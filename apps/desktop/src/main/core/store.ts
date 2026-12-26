@@ -8,7 +8,7 @@
  * immutable chunk (threads/<id>.archive/<n>.json, listed in `archive` with its time range), read back lazily and
  * only for the pages that need it (`page`). Files from older versions simply have no archive yet.
  */
-import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, copyFileSync, cpSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
@@ -540,6 +540,27 @@ export class ThreadStore {
     while (this.chunks.size > this.o.chunkCache) this.chunks.delete(this.chunks.keys().next().value!);
     this.log.info(`store: archived ${moved.length} older messages of thread ${id} (chunk ${n})`);
     return true;
+  }
+
+  /** A copy of a thread's files as they are now, into `dir` (the trash, before the thread is deleted). */
+  copyTo(id: string, dir: string): void {
+    this.flushThread(id);
+    // a disk that can't take the save can't take the copy's word for what the chat holds: nothing is deleted
+    if (this.writeFailing.has(id)) throw new Error(`thread ${id} could not be saved`);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    cpSync(join(this.dir, `${id}.json`), join(dir, `${id}.json`));
+    if (existsSync(this.archiveDir(id))) cpSync(this.archiveDir(id), join(dir, `${id}.archive`), { recursive: true });
+  }
+
+  /** Puts a thread copied by `copyTo` back. */
+  restoreFrom(thread: Thread, dir: string): void {
+    cpSync(join(dir, `${thread.id}.json`), join(this.dir, `${thread.id}.json`));
+    const archive = join(dir, `${thread.id}.archive`);
+    if (existsSync(archive)) cpSync(archive, this.archiveDir(thread.id), { recursive: true });
+    this.messages.delete(thread.id);
+    this.refs.delete(thread.id);
+    this.byId.set(thread.id, thread);
+    this.persistIndex();
   }
 
   delete(id: string): void {

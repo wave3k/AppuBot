@@ -430,7 +430,7 @@ const system: SystemInfo = {
   botShapes: [...BotShape.options],
   groupPins: true,
   messageSearch: true,
-  version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
+  version: '0.1.0', trash: true, hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
   tailscale: { installed: true, running: true, ips: [TS_IP], dnsName: TS_DNS, tailnet: 'tail1234.ts.net', loginName: 'sarthak@github' },
   gateway: {

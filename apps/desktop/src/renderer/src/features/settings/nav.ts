@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
+  SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsTrash, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -91,6 +91,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('about', SettingsInfo),
   page('whats-new', SettingsSparkles),
   page('storage', SettingsDrive),
+  page('trash', SettingsTrash),
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
@@ -129,6 +130,8 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
   row('computer', 'permissions'),
   row('computer', 'storage'),
+  // deleted bots and chats (only where the computer keeps them: SettingsView)
+  row('computer', 'trash'),
   row('computer', 'server'),
   // the app itself
   row('app', 'appearance'),

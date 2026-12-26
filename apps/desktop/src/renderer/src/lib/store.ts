@@ -7,6 +7,7 @@ import type {
 import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
+import { readLastChat, writeLastChat } from './lastChat';
 import { markOnce } from './perfMarks';
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
@@ -24,7 +25,7 @@ export function setSidebarFolded(folded: boolean): void {
 }
 /** The Connect apps popup's two views. */
 export type AppsView = 'browse' | 'connected';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'server';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'server' | 'trash';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 export type ComputerActionEvent = EventPayload<'computer.action'>;
@@ -384,6 +385,14 @@ export const useStore = create<AppState>()(() => initial);
 export const getState = useStore.getState;
 export const setState = useStore.setState;
 
+useStore.subscribe((s, prev) => {
+  if (!s.hydrated || !s.selectedBotId) return;
+  if (s.selectedBotId === prev.selectedBotId && s.selectedThreadId === prev.selectedThreadId && s.selectedGroupId === prev.selectedGroupId) return;
+  // a chat the computer hasn't made yet keeps the one before it
+  if (s.selectedBotId.startsWith('local:') || s.selectedThreadId?.startsWith('local:')) return;
+  writeLastChat(activeComputer(), { botId: s.selectedBotId, threadId: s.selectedThreadId, groupId: s.selectedGroupId });
+});
+
 /* ---------- small immutable helpers ---------- */
 export function upsertBy<T>(list: T[], item: T, key: (t: T) => string): T[] {
   const k = key(item);
@@ -422,10 +431,16 @@ export function hydrate(snap: Snapshot): void {
     // a chat or bot shown here before the computer has made it (lib/actions.ts) stays until its own id comes
     const bots = [...snap.bots, ...s.bots.filter((b) => isLocalCopy(b.id))];
     const botIds = new Set(bots.map((b) => b.id));
-    const selectedBotId = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : (snap.bots[0]?.id ?? null);
+    // nothing picked yet on this computer (a launch, a switch): the chat left open there last, else its first bot
+    const kept = !!s.selectedBotId && botIds.has(s.selectedBotId);
+    const last = kept ? null : readLastChat(activeComputer());
+    const back = last && botIds.has(last.botId) ? last : null;
+    const selectedBotId = kept ? s.selectedBotId : (back?.botId ?? snap.bots[0]?.id ?? null);
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick }, selectedBotId);
-    const selectedGroupId = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
+    const threadPick = back?.threadId ? { ...s.threadPick, [back.botId]: back.threadId } : s.threadPick;
+    const selectedThreadId = threadFor({ threads, threadPick }, selectedBotId);
+    const groupWanted = s.selectedGroupId ?? back?.groupId;
+    const selectedGroupId = groupWanted && (snap.groups ?? []).some((g) => g.id === groupWanted) ? groupWanted : null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
       hydrated: true,
@@ -440,7 +455,7 @@ export function hydrate(snap: Snapshot): void {
       voice: snap.voice ?? null,
       characters: snap.characters ?? [], charactersSupported: snap.characters !== undefined,
       limits: snap.limits ?? [], limitsSupported: snap.limits !== undefined,
-      selectedBotId, selectedThreadId,
+      selectedBotId, selectedThreadId, threadPick,
     };
   });
 }

@@ -26,6 +26,7 @@ import { registerDeepLinks } from './electron/deeplinks';
 import { setCloudLinksCore } from './electron/cloudLinks';
 import { createInputWatchHost } from './electron/inputWatch';
 import { openExternalSafe, openInTerminal, registerIpc } from './electron/ipc';
+import { applySpellingLanguages, installEditMenu } from './electron/editMenu';
 import { fileLogger } from './electron/logger';
 import { installAppMenu } from './electron/menu';
 import { startLanguage } from './electron/language';
@@ -207,6 +208,8 @@ async function main(): Promise<void> {
     });
   });
 
+  // before any window: each one's right-click in a text field
+  installEditMenu();
   await app.whenReady();
   traceMark('main:ready');
   watchSystemQuit();
@@ -357,6 +360,8 @@ async function main(): Promise<void> {
   const quit = (): void => { if (core && !stopping) void requestQuit(core); };
   installAppMenu(quit);
   onLocaleChange(() => installAppMenu(quit));
+  applySpellingLanguages();
+  onLocaleChange(applySpellingLanguages);
   createTray(core, quit);
   // push to talk, the bots at the top of the screen and the dock, as Settings say
   stopFloating = startFloating(core, log);

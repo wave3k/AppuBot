@@ -59,6 +59,8 @@ interface BotState {
 }
 /** what a watch saw that is new, waiting for the bot's next wake */
 interface PendingEvent { watchId: string; what: string; why?: string; items: string; at: number }
+/** everything kept for one bot, as the trash keeps it */
+export interface BotProactiveCopy { loops: OpenLoop[]; watches: Watch[]; state?: BotState; wakes?: ProactiveWake[]; pending?: PendingEvent[] }
 interface ProactiveFile {
   loops: OpenLoop[]; bots: Record<string, BotState>; wakes?: Record<string, ProactiveWake[]>;
   watches?: Watch[]; pending?: Record<string, PendingEvent[]>;
@@ -260,6 +262,25 @@ export class ProactiveService {
   }
 
   /** a bot that is gone takes its loops and state along */
+  copyBot(botId: string): BotProactiveCopy {
+    const f = this.file.get();
+    return {
+      loops: f.loops.filter((l) => l.botId === botId), watches: (f.watches ?? []).filter((w) => w.botId === botId),
+      state: f.bots[botId], wakes: f.wakes?.[botId], pending: f.pending?.[botId],
+    };
+  }
+
+  restoreBot(botId: string, copy: BotProactiveCopy): void {
+    this.edit((f) => ({
+      ...f,
+      loops: [...f.loops, ...copy.loops],
+      watches: [...(f.watches ?? []), ...copy.watches],
+      bots: copy.state ? { ...f.bots, [botId]: copy.state } : f.bots,
+      wakes: copy.wakes ? { ...f.wakes, [botId]: copy.wakes } : f.wakes,
+      pending: copy.pending ? { ...f.pending, [botId]: copy.pending } : f.pending,
+    }));
+  }
+
   forgetBot(botId: string): void {
     this.edit((f) => {
       const { [botId]: _gone, ...bots } = f.bots;

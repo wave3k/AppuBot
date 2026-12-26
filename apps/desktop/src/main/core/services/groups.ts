@@ -98,6 +98,13 @@ export class GroupsService {
     return this.list().find((g) => g.id === ref) ?? this.list().find((g) => g.name.toLowerCase() === q);
   }
 
+  /** A bot back from the trash rejoins a group it was in (its lead again if the group has none since). */
+  rejoin(id: string, botId: string, lead: boolean): void {
+    const g = this.list().find((x) => x.id === id);
+    if (!g || g.botIds.includes(botId)) return;
+    this.save({ ...g, botIds: [...g.botIds, botId], ...(lead && !g.leadId ? { leadId: botId } : {}), updatedAt: Date.now() });
+  }
+
   private save(g: Group): Group {
     this.ctx.store.groups.update((l) => { const i = l.findIndex((x) => x.id === g.id); if (i < 0) l.push(g); else l[i] = g; });
     this.ctx.bus.emit('group.updated', g);

@@ -235,7 +235,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return bot;
     },
     'bots.update': (p) => s.bots.update(p.id, p.patch),
-    'bots.delete': (p) => s.bots.delete(p.id, p.deleteWorkspace),
+    'bots.delete': (p) => s.trash.deleteBot(p.id, p.deleteWorkspace),
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, ...(cx.member ? { member: cx.member } : {}) }),
@@ -269,7 +269,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.history': (p, cx) => { const r = s.threads.threadHistory(p.id, p); return cx.imageLinks ? { ...r, messages: s.threads.served(r.messages) } : r; },
     'threads.read': (p) => s.threads.read(p.id),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
-    'threads.delete': (p) => s.threads.delete(p.id),
+    'threads.delete': (p) => s.trash.deleteThread(p.id),
+    'trash.list': () => s.trash.list(),
+    'trash.restore': (p) => s.trash.restore(p.id),
+    'trash.purge': (p) => s.trash.purge(p.id),
     'search.messages': (p) => s.search.search(p.query, { botId: p.botId, limit: p.limit }),
     // a thread's picker changes run one at a time, in the order sent (quick High → Low → Medium lands on Medium)
     'threads.setMode': (p) => s.chat.inOrder(p.id, () => s.chat.setMode(p.id, p.modeId)),

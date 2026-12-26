@@ -154,6 +154,7 @@ export class SystemService {
     const candidates = this.candidates();
     return {
       version: this.ctx.deps.version,
+      trash: true,
       hostName: this.ctx.deps.hostName,
       platform: platform(),
       arch: arch(),

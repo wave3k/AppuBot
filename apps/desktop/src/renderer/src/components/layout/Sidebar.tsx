@@ -7,7 +7,7 @@ import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type Bot
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_RAIL, SIDEBAR_WIDTH, setSidebarFolded, setState, ui, useBotUnreadCount, useStore } from '../../lib/store';
+import { SIDEBAR_RAIL, SIDEBAR_WIDTH, getState, setSidebarFolded, setState, ui, useBotUnreadCount, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -272,7 +272,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           'separator',
           {
             label: t('sidebar.deleteBot'), icon: Trash2, danger: true,
-            onSelect: () => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') }),
+            onSelect: () => deleteBot(bot, { body: t(getState().system?.trash ? 'sidebar.deleteBot.bodyTrash' : 'sidebar.deleteBot.body'), confirmLabel: t('common.delete') }),
           },
         ]}
       />

@@ -31,6 +31,7 @@ import { VoiceSection } from './sections/Voice';
 import { UsageSection } from './sections/Usage';
 import { VaultSection } from './sections/Vault';
 import { StorageSection } from './sections/Storage';
+import { TrashSection } from './sections/Trash';
 import { AccountSection } from './sections/Account';
 import { BillingSection } from './sections/Billing';
 import { TeamSection } from './sections/Team';
@@ -63,6 +64,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   usage: UsageSection,
   vault: VaultSection,
   storage: StorageSection,
+  trash: TrashSection,
   about: AboutSection,
   'whats-new': WhatsNewSection,
   permissions: PermissionsSection,
@@ -98,7 +100,9 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
   // one of the person's own servers keeps its API (reached over Tailscale); AppuBot Cloud's computers have none
   const onOwnServer = useCloudLink((s) => s.computer === 'cloud' && isSelfHostedTarget(s.team));
-  return (id) => !(id === 'voice' && lacks.voice && !speaks)
+  // a computer from before the trash deletes for good: no page for it there
+  const hasTrash = useStore((s) => !!s.system?.trash);
+  return (id) => !(id === 'trash' && !hasTrash) && !(id === 'voice' && lacks.voice && !speaks)
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud && !onOwnServer);
 }
 

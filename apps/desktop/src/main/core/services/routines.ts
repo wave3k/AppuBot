@@ -139,6 +139,14 @@ export class RoutinesService {
     return r;
   }
 
+  /** A routine back from the trash, on its schedule again (from now: nothing missed meanwhile runs). */
+  restore(r: Routine): void {
+    this.save(r, false);
+    const next = this.schedule(r);
+    this.ctx.bus.emit('routine.updated', next);
+    this.announceNextRun();
+  }
+
   delete(id: string): { ok: true } {
     this.require(id);
     this.jobs.get(id)?.stop();
